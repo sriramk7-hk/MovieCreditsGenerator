@@ -7,6 +7,7 @@ import { VirtualizedCreditList } from '../../../components/editor/VirtualizedCre
 import { StylePanel } from '../../../components/editor/StylePanel';
 import { LivePreview } from '../../../components/editor/LivePreview';
 import { DirectorAssistant } from '../../../components/chat/DirectorAssistant';
+import { EditorSideNav } from '../../../components/editor/EditorSideNav';
 import { useCreditsStore } from '../../../store/creditsStore';
 import { useTemplateStore } from '../../../store/templateStore';
 import { useLayoutEngine } from '../../../hooks/useLayoutEngine';
@@ -51,7 +52,7 @@ export default function EditorPage() {
 
       // Use the populated template if available, otherwise fallback to the first one or DEFAULT
       let initialTemplate: TemplateObject;
-      
+
       if (credit.templateId && typeof credit.templateId === 'object') {
         initialTemplate = credit.templateId as TemplateObject;
       } else {
@@ -63,7 +64,7 @@ export default function EditorPage() {
           updatedAt: new Date().toISOString(),
         };
       }
-      
+
       setTemplate(initialTemplate);
 
       setLoading(false);
@@ -156,19 +157,8 @@ export default function EditorPage() {
 
       {/* Main Editor Layout */}
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-        {/* Left: Virtualized List */}
-        <div style={{
-          width: 340, flexShrink: 0,
-          borderRight: '1px solid var(--border-subtle)',
-          display: 'flex', flexDirection: 'column',
-          overflow: 'hidden',
-        }}>
-          <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <p className="section-label">Credit Entries</p>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{schema?.totalEntries ?? 0} entries</span>
-          </div>
-          {schema && <VirtualizedCreditList schema={schema} />}
-        </div>
+        {/* Left Sidebar (Nav + Content) */}
+        <EditorSideNav />
 
         {/* Center: Live Preview */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: 24, gap: 20, overflow: 'auto' }}>

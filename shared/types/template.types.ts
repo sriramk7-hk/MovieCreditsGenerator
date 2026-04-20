@@ -39,6 +39,7 @@ export interface LayoutConfig {
 
 export interface TemplateObject {
   id: string;
+  _id?: string;
   name: string;
   description?: string;
   genre?: string;           // 'thriller' | 'romance' | 'horror' | 'classic' | etc.

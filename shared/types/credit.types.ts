@@ -47,7 +47,8 @@ export interface ConsistencyWarning {
 import { TemplateObject } from './template.types';
 
 export interface CreditSchema {
-  id: string;
+  id?: string;
+  _id?: string;
   projectName: string;
   departments: Department[];
   totalEntries: number;
