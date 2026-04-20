@@ -30,7 +30,7 @@ export async function listCredits(req: Request, res: Response, next: NextFunctio
  */
 export async function getCreditById(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const credit = await CreditModel.findById(req.params.id);
+    const credit = await CreditModel.findById(req.params.id).populate('templateId');
     if (!credit) throw createError('Credit not found', 404);
     res.json({ success: true, data: credit });
   } catch (error) {
@@ -52,7 +52,7 @@ export async function updateCredit(req: Request, res: Response, next: NextFuncti
     if (templateId) update.templateId = templateId;
     if (templateModifications) update.templateModifications = templateModifications;
 
-    const credit = await CreditModel.findByIdAndUpdate(req.params.id, update, { new: true });
+    const credit = await CreditModel.findByIdAndUpdate(req.params.id, update, { new: true }).populate('templateId');
     if (!credit) throw createError('Credit not found', 404);
     res.json({ success: true, data: credit });
   } catch (error) {

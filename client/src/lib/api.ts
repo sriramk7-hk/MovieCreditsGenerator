@@ -48,10 +48,10 @@ export const api = {
       });
     },
     loadMock: () => request<{ creditId: string; projectName: string }>('/ingest/mock', { method: 'POST' }),
-    chat: (prompt: string) =>
-      request<{ template: Record<string, unknown>; message: string }>('/ingest/chat', {
+    chat: (prompt: string, creditId?: string) =>
+      request<{ template: Record<string, unknown>; templateId: string; message: string }>('/ingest/chat', {
         method: 'POST',
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, creditId }),
       }),
     consistencyCheck: (creditId: string) =>
       request<{ warnings: unknown[]; count: number }>(`/ingest/consistency-check/${creditId}`, { method: 'POST' }),

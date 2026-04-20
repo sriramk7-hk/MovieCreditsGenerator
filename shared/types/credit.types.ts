@@ -55,7 +55,7 @@ export interface CreditSchema {
   updatedAt: string;
   status: 'pending' | 'parsing' | 'completed' | 'failed';
   error?: string;
-  templateId?: string;
+  templateId?: string | TemplateObject;
   templateModifications?: Partial<TemplateObject>;
   consistencyWarnings?: ConsistencyWarning[];
 }

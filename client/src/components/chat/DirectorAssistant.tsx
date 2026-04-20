@@ -6,6 +6,7 @@ import { useTemplateStore } from '../../store/templateStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { useCreditsStore } from '@/store/creditsStore';
 
 interface Message {
   id: string;
@@ -23,7 +24,7 @@ const SUGGESTIONS = [
   'Dark neo-noir thriller style',
 ];
 
-export function DirectorAssistant() {
+export function DirectorAssistant({ creditId }: { creditId?: string }) {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '0',
@@ -36,7 +37,8 @@ export function DirectorAssistant() {
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { applyPartialTemplate, syncCssVars } = useTemplateStore();
+  const { setTemplate, syncCssVars } = useTemplateStore();
+  const { setSchema } = useCreditsStore();
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -51,17 +53,23 @@ export function DirectorAssistant() {
     setIsLoading(true);
 
     try {
-      const result = await api.ingest.chat(text);
-      const templateData = result.template as Record<string, unknown>;
+      const result = await api.ingest.chat(text, creditId);
 
-      // Apply the AI-generated template
-      applyPartialTemplate(templateData as Parameters<typeof applyPartialTemplate>[0]);
+      // Update template in store
+      setTemplate(result.template as any);
+
+      // Refresh schema (to get new templateId and cleared overrides)
+      if (creditId) {
+        const freshCredit = await api.credits.get(creditId);
+        setSchema(freshCredit as any);
+      }
+
       syncCssVars();
 
       const assistantMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: `✨ ${result.message}\n\nI've applied the template to your credits. Check the Style Panel to fine-tune any details.`,
+        content: `✨ ${result.message}\n\nI've applied the template to your credits and cleared all previous style overrides for a consistent look.`,
         timestamp: new Date(),
         appliedTemplate: true,
       };
@@ -77,7 +85,7 @@ export function DirectorAssistant() {
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, applyPartialTemplate, syncCssVars]);
+  }, [isLoading, creditId, setTemplate, setSchema, syncCssVars]);
 
   return (
     <div style={{ position: 'relative' }}>

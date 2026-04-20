@@ -2,7 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 import { CreditSchema } from '../types/credit.types';
 
 // ---- Document Interface ----
-export interface CreditDocument extends Omit<CreditSchema, 'id'>, Document {}
+export interface CreditDocument extends Omit<CreditSchema, 'id'>, Document { }
 
 // ---- Sub-schemas ----
 const StyleOverrideSchema = new Schema(
@@ -57,7 +57,7 @@ const CreditModelSchema = new Schema<CreditDocument>(
     projectName: { type: String, required: true, trim: true },
     departments: [DepartmentSchema],
     totalEntries: { type: Number, default: 0 },
-    templateId: String,
+    templateId: { type: Schema.Types.ObjectId, ref: 'Template' },
     templateModifications: { type: Schema.Types.Mixed, default: {} },
     consistencyWarnings: [
       {
@@ -68,10 +68,10 @@ const CreditModelSchema = new Schema<CreditDocument>(
         _id: false,
       },
     ],
-    status: { 
-      type: String, 
-      enum: ['pending', 'parsing', 'completed', 'failed'], 
-      default: 'pending' 
+    status: {
+      type: String,
+      enum: ['pending', 'parsing', 'completed', 'failed'],
+      default: 'pending'
     },
     error: String,
   },

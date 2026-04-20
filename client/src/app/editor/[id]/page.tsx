@@ -49,15 +49,22 @@ export default function EditorPage() {
       setSchema(credit);
       setAvailableTemplates(templateData as unknown as TemplateObject[]);
 
-      // Set default template
-      const templates = templateData as unknown as TemplateObject[];
-      const defaultTmpl = templates[0] ?? {
-        ...DEFAULT_TEMPLATE,
-        id: 'default',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      setTemplate(defaultTmpl);
+      // Use the populated template if available, otherwise fallback to the first one or DEFAULT
+      let initialTemplate: TemplateObject;
+      
+      if (credit.templateId && typeof credit.templateId === 'object') {
+        initialTemplate = credit.templateId as TemplateObject;
+      } else {
+        const templates = templateData as unknown as TemplateObject[];
+        initialTemplate = templates[0] ?? {
+          ...DEFAULT_TEMPLATE,
+          id: 'default',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      
+      setTemplate(initialTemplate);
 
       setLoading(false);
 
@@ -126,7 +133,7 @@ export default function EditorPage() {
         )}
 
         <div style={{ display: 'flex', gap: 8 }}>
-          <DirectorAssistant />
+          <DirectorAssistant creditId={creditId} />
           <Button
             id="save-credits-btn"
             variant="secondary"

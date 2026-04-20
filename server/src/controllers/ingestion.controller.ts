@@ -3,10 +3,12 @@ import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { CreditModel } from '../models/Credit.model';
+import { TemplateModel } from '../models/Template.model';
 import { geminiService } from '../services/gemini.service';
 import { enqueueParseJob } from '../services/render.service';
 import { createError } from '../middleware/error.middleware';
 import mockCredits from '../data/mock-credits.json';
+import { DEFAULT_TEMPLATE } from '../types/template.types';
 
 type AuthRequest = Request & { userId: string; plan: 'basic' | 'pro' };
 
@@ -70,10 +72,14 @@ export async function loadMockCredits(req: Request, res: Response, next: NextFun
       return;
     }
 
+    const template = await TemplateModel.findOne({ isBuiltIn: true });
+    if (!template) throw createError('Template not found', 404);
+
     const credit = new CreditModel({
       ...mockCredits,
       _id: undefined,
       status: 'completed',
+      templateId: template._id
     });
     await credit.save();
 
@@ -92,14 +98,65 @@ export async function loadMockCredits(req: Request, res: Response, next: NextFun
  */
 export async function chatTemplate(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { prompt } = req.body as { prompt?: string };
+    const { prompt, creditId } = req.body as { prompt?: string; creditId?: string };
     if (!prompt?.trim()) throw createError('prompt is required', 400);
+    if (!creditId) throw createError('creditId is required', 400);
+
+    const credit = await CreditModel.findById(creditId);
+    if (!credit) throw createError('Credit project not found', 404);
 
     const templateData = await geminiService.generateTemplate(prompt);
 
+    // Create a full template object by merging AI data with defaults
+    const newTemplate = new TemplateModel({
+      ...DEFAULT_TEMPLATE,
+      ...templateData,
+      isBuiltIn: false,
+      name: templateData.name || `AI: ${prompt.substring(0, 20)}...`,
+      colors: {
+        ...DEFAULT_TEMPLATE.colors,
+        ...templateData.colors,
+      },
+      fonts: {
+        ...DEFAULT_TEMPLATE.fonts,
+        ...templateData.fonts,
+      },
+      spacing: {
+        ...DEFAULT_TEMPLATE.spacing,
+        ...templateData.spacing,
+      },
+      layout: {
+        ...DEFAULT_TEMPLATE.layout,
+        ...templateData.layout,
+      },
+    });
+
+    await newTemplate.save();
+
+    // Link template to credit and CLEAR ALL OVERRIDES
+    credit.templateId = newTemplate.id;
+    credit.templateModifications = {};
+
+    // Recursively clear individual style overrides
+    credit.departments.forEach(dept => {
+      dept.styleOverride = undefined;
+      dept.roles.forEach(role => {
+        role.styleOverride = undefined;
+        role.entries.forEach(entry => {
+          entry.styleOverride = undefined;
+        });
+      });
+    });
+
+    await credit.save();
+
     res.status(200).json({
       success: true,
-      data: { template: templateData, message: `Generated template for: "${prompt}"` },
+      data: {
+        template: newTemplate,
+        templateId: newTemplate.id,
+        message: `Generated and applied template for: "${prompt}"`
+      },
     });
   } catch (error) {
     next(error);

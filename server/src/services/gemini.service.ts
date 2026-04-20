@@ -117,6 +117,7 @@ export class GeminiService {
       projectName: parsed.projectName ?? projectName ?? 'Untitled Project',
       departments: parsed.departments ?? [],
       totalEntries,
+      status: 'completed',
       consistencyWarnings: parsed.consistencyWarnings ?? [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -172,8 +173,19 @@ export class GeminiService {
                 spacing: {
                   type: 'object',
                   properties: {
-                    scrollSpeed: { type: 'number' },
                     lineHeight: { type: 'number' },
+                    departmentGap: { type: 'number' },
+                    roleGap: { type: 'number' },
+                    entryGap: { type: 'number' },
+                    topPadding: { type: 'number' },
+                    bottomPadding: { type: 'number' },
+                  },
+                },
+                layout: {
+                  type: 'object',
+                  properties: {
+                    scrollSpeed: { type: 'number' },
+                    columns: { type: 'number' },
                   },
                 },
               },
