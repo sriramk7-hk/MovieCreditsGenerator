@@ -1,0 +1,401 @@
+{
+  "id": "mock-001",
+  "projectName": "The Seventh Gate",
+  "totalEntries": 60,
+  "createdAt": "2024-11-01T00:00:00.000Z",
+  "updatedAt": "2024-11-01T00:00:00.000Z",
+  "consistencyWarnings": [],
+  "departments": [
+    {
+      "id": "dept-00",
+      "name": "Cast",
+      "order": 0,
+      "roles": [
+        {
+          "id": "role-00-01",
+          "title": "Starring",
+          "order": 1,
+          "entries": [
+            { "id": "e-000", "name": "Eleanor Voss", "styleOverride": { "fontWeight": "bold" } },
+            { "id": "e-001", "name": "Damien Cross" },
+            { "id": "e-002", "name": "Lyra Mendez" }
+          ]
+        },
+        {
+          "id": "role-00-02",
+          "title": "Also Starring",
+          "order": 2,
+          "entries": [
+            { "id": "e-003", "name": "Viktor Sorel" },
+            { "id": "e-004", "name": "Agnes Whitmore" },
+            { "id": "e-005", "name": "Cain Oduya" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-01",
+      "name": "Direction",
+      "order": 1,
+      "roles": [
+        {
+          "id": "role-01-01",
+          "title": "Directed by",
+          "order": 1,
+          "entries": [
+            { "id": "e-006", "name": "Alexandra Reed" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-02",
+      "name": "Production",
+      "order": 2,
+      "roles": [
+        {
+          "id": "role-02-01",
+          "title": "Produced by",
+          "order": 1,
+          "entries": [
+            { "id": "e-007", "name": "Marcus Webb" },
+            { "id": "e-008", "name": "Yuki Tanaka" }
+          ]
+        },
+        {
+          "id": "role-02-02",
+          "title": "Executive Producers",
+          "order": 2,
+          "entries": [
+            { "id": "e-009", "name": "Daniel Ferreira" },
+            { "id": "e-010", "name": "Sofia Papadopoulos" },
+            { "id": "e-011", "name": "James O'Reilly" }
+          ]
+        },
+        {
+          "id": "role-02-03",
+          "title": "Line Producer",
+          "order": 3,
+          "entries": [
+            { "id": "e-012", "name": "Rachel Kim" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-03",
+      "name": "Screenplay",
+      "order": 3,
+      "roles": [
+        {
+          "id": "role-03-01",
+          "title": "Written by",
+          "order": 1,
+          "entries": [
+            { "id": "e-013", "name": "Isabelle Moreau" }
+          ]
+        },
+        {
+          "id": "role-03-02",
+          "title": "Story by",
+          "order": 2,
+          "entries": [
+            { "id": "e-014", "name": "Isabelle Moreau" },
+            { "id": "e-015", "name": "Thomas Nguyen" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-04",
+      "name": "Camera & Electrical",
+      "order": 4,
+      "roles": [
+        {
+          "id": "role-04-01",
+          "title": "Director of Photography",
+          "order": 1,
+          "entries": [
+            { "id": "e-016", "name": "Carlos Esperanza" }
+          ]
+        },
+        {
+          "id": "role-04-02",
+          "title": "Camera Operators",
+          "order": 2,
+          "entries": [
+            { "id": "e-017", "name": "Priya Nair" },
+            { "id": "e-018", "name": "Lars Eriksson" }
+          ]
+        },
+        {
+          "id": "role-04-03",
+          "title": "Gaffer",
+          "order": 3,
+          "entries": [
+            { "id": "e-019", "name": "Nina Volkov" }
+          ]
+        },
+        {
+          "id": "role-04-04",
+          "title": "Best Boy Electric",
+          "order": 4,
+          "entries": [
+            { "id": "e-020", "name": "Samuel Park" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-05",
+      "name": "Art Department",
+      "order": 5,
+      "roles": [
+        {
+          "id": "role-05-01",
+          "title": "Production Designer",
+          "order": 1,
+          "entries": [
+            { "id": "e-021", "name": "Amelia Johansson" }
+          ]
+        },
+        {
+          "id": "role-05-02",
+          "title": "Art Director",
+          "order": 2,
+          "entries": [
+            { "id": "e-022", "name": "Hiroshi Watanabe" }
+          ]
+        },
+        {
+          "id": "role-05-03",
+          "title": "Set Decorator",
+          "order": 3,
+          "entries": [
+            { "id": "e-023", "name": "Cecilia Bianchi" }
+          ]
+        },
+        {
+          "id": "role-05-04",
+          "title": "Property Master",
+          "order": 4,
+          "entries": [
+            { "id": "e-024", "name": "Antonio Santos" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-06",
+      "name": "Costume & Makeup",
+      "order": 6,
+      "roles": [
+        {
+          "id": "role-06-01",
+          "title": "Costume Designer",
+          "order": 1,
+          "entries": [
+            { "id": "e-025", "name": "Grace Okafor" }
+          ]
+        },
+        {
+          "id": "role-06-02",
+          "title": "Makeup Department Head",
+          "order": 2,
+          "entries": [
+            { "id": "e-026", "name": "Lea Schreiber" }
+          ]
+        },
+        {
+          "id": "role-06-03",
+          "title": "SFX Makeup Artists",
+          "order": 3,
+          "entries": [
+            { "id": "e-027", "name": "Tobias Mayer" },
+            { "id": "e-028", "name": "Soo-Jin Park" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-07",
+      "name": "Sound",
+      "order": 7,
+      "roles": [
+        {
+          "id": "role-07-01",
+          "title": "Production Sound Mixer",
+          "order": 1,
+          "entries": [
+            { "id": "e-029", "name": "Bernard Lefebvre" }
+          ]
+        },
+        {
+          "id": "role-07-02",
+          "title": "Boom Operators",
+          "order": 2,
+          "entries": [
+            { "id": "e-030", "name": "Clara Dimitriou" },
+            { "id": "e-031", "name": "Ravi Shankar" }
+          ]
+        },
+        {
+          "id": "role-07-03",
+          "title": "Re-Recording Mixers",
+          "order": 3,
+          "entries": [
+            { "id": "e-032", "name": "Ewan McGregor-Smith" },
+            { "id": "e-033", "name": "Patricia Chung" }
+          ]
+        },
+        {
+          "id": "role-07-04",
+          "title": "Supervising Sound Editor",
+          "order": 4,
+          "entries": [
+            { "id": "e-034", "name": "Hans Becker" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-08",
+      "name": "Visual Effects",
+      "order": 8,
+      "roles": [
+        {
+          "id": "role-08-01",
+          "title": "VFX Supervisor",
+          "order": 1,
+          "entries": [
+            { "id": "e-035", "name": "Anjali Kumar" }
+          ]
+        },
+        {
+          "id": "role-08-02",
+          "title": "Lead Compositor",
+          "order": 2,
+          "entries": [
+            { "id": "e-036", "name": "Olusegun Adeyemi" }
+          ]
+        },
+        {
+          "id": "role-08-03",
+          "title": "CG Artists",
+          "order": 3,
+          "entries": [
+            { "id": "e-037", "name": "Mei Lin" },
+            { "id": "e-038", "name": "Piotr Wojcik" },
+            { "id": "e-039", "name": "Amir Hassan" },
+            { "id": "e-040", "name": "Ingrid Holm" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-09",
+      "name": "Music",
+      "order": 9,
+      "roles": [
+        {
+          "id": "role-09-01",
+          "title": "Original Score by",
+          "order": 1,
+          "entries": [
+            { "id": "e-041", "name": "Natalia Petrov" }
+          ]
+        },
+        {
+          "id": "role-09-02",
+          "title": "Music Supervisor",
+          "order": 2,
+          "entries": [
+            { "id": "e-042", "name": "Omar Saleh" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-10",
+      "name": "Post Production",
+      "order": 10,
+      "roles": [
+        {
+          "id": "role-10-01",
+          "title": "Editor",
+          "order": 1,
+          "entries": [
+            { "id": "e-043", "name": "Francois Lemaire" }
+          ]
+        },
+        {
+          "id": "role-10-02",
+          "title": "Assistant Editors",
+          "order": 2,
+          "entries": [
+            { "id": "e-044", "name": "Sasha Petrov" },
+            { "id": "e-045", "name": "Chen Wei" }
+          ]
+        },
+        {
+          "id": "role-10-03",
+          "title": "Colorist",
+          "order": 3,
+          "entries": [
+            { "id": "e-046", "name": "Bianca Rossi" }
+          ]
+        },
+        {
+          "id": "role-10-04",
+          "title": "Post Production Supervisor",
+          "order": 4,
+          "entries": [
+            { "id": "e-047", "name": "David Kowalski" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-11",
+      "name": "Stunts",
+      "order": 11,
+      "roles": [
+        {
+          "id": "role-11-01",
+          "title": "Stunt Coordinator",
+          "order": 1,
+          "entries": [
+            { "id": "e-048", "name": "Bruno Castellano" }
+          ]
+        },
+        {
+          "id": "role-11-02",
+          "title": "Stunt Performers",
+          "order": 2,
+          "entries": [
+            { "id": "e-049", "name": "Zara Nwosu" },
+            { "id": "e-050", "name": "Kai Lindqvist" },
+            { "id": "e-051", "name": "Troy Beaumont" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dept-12",
+      "name": "Special Thanks",
+      "order": 12,
+      "roles": [
+        {
+          "id": "role-12-01",
+          "title": "Special Thanks",
+          "order": 1,
+          "entries": [
+            { "id": "e-052", "name": "The City of Prague" },
+            { "id": "e-053", "name": "Ondřej Film Studios" },
+            { "id": "e-054", "name": "Every crew member who gave their heart" }
+          ]
+        }
+      ]
+    }
+  ]
+}

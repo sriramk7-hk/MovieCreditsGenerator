@@ -1,0 +1,267 @@
+'use client';
+
+import React, { useEffect, useMemo } from 'react';
+import { useCreditsStore } from '../../store/creditsStore';
+import { useTemplateStore } from '../../store/templateStore';
+import { ALL_FONT_NAMES } from '@/lib/fonts';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Slider } from '@/components/ui/slider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const GOOGLE_FONTS = ALL_FONT_NAMES;
+
+interface SliderRowProps {
+  label: string; value: number; min: number; max: number; step?: number;
+  onChange: (v: number) => void; unit?: string;
+}
+function SliderRow({ label, value, min, max, step = 1, onChange, unit = '' }: SliderRowProps) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
+        <span style={{ fontSize: 12, color: 'var(--gold-20)' }}>{value}{unit}</span>
+      </div>
+      <Slider
+        value={[value]} min={min} max={max} step={step}
+        onValueChange={(val) => onChange(Array.isArray(val) ? val[0] : val)}
+        className="[&_[data-slot=slider-range]]:bg-[var(--gold-30)] [&_[data-slot=slider-thumb]]:border-[var(--gold-30)]"
+      />
+    </div>
+  );
+}
+
+interface ColorFieldProps { label: string; value: string; onChange: (v: string) => void }
+function ColorField({ label, value, onChange }: ColorFieldProps) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'monospace' }}>{value}</span>
+        <input type="color" value={value} onChange={(e) => onChange(e.target.value)}
+          style={{ width: 28, height: 28, borderRadius: 'var(--r-xs)', border: '1px solid var(--border-default)', background: 'transparent', cursor: 'pointer', padding: 2 }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function StylePanel() {
+  const { template, syncCssVars } = useTemplateStore();
+
+  const schema = useCreditsStore((s) => s.schema);
+  const selectedItem = useCreditsStore((s) => s.selectedItem);
+
+  const updateEntryStyle = useCreditsStore((s) => s.updateEntryStyle);
+  const updateRoleStyle = useCreditsStore((s) => s.updateRoleStyle);
+  const updateDepartmentStyle = useCreditsStore((s) => s.updateDepartmentStyle);
+  const clearItemOverride = useCreditsStore((s) => s.clearItemOverride);
+  const updateTemplateModifications = useCreditsStore((s) => s.updateTemplateModifications);
+
+  // Derive active selection context
+  const activeSelection = useMemo(() => {
+    if (!schema || !selectedItem) return null;
+    if (selectedItem.type === 'dept') {
+      const dept = schema.departments.find((d) => d.id === selectedItem.id);
+      return dept ? { type: 'dept' as const, name: dept.name, data: dept } : null;
+    }
+    for (const dept of schema.departments) {
+      if (selectedItem.type === 'role') {
+        const role = dept.roles.find((r) => r.id === selectedItem.id);
+        if (role) return { type: 'role' as const, name: role.title, data: role };
+      }
+      if (selectedItem.type === 'entry') {
+        for (const role of dept.roles) {
+          const entry = role.entries.find((e) => e.id === selectedItem.id);
+          if (entry) return { type: 'entry' as const, name: entry.name, data: entry };
+        }
+      }
+    }
+    return null;
+  }, [schema, selectedItem]);
+
+  const handleOverrideChange = (mods: any) => {
+    if (!activeSelection) return;
+    if (activeSelection.type === 'entry') updateEntryStyle(activeSelection.data.id, mods);
+    if (activeSelection.type === 'role') updateRoleStyle(activeSelection.data.id, mods);
+    if (activeSelection.type === 'dept') updateDepartmentStyle(activeSelection.data.id, mods);
+  };
+
+  const handleClearOverride = () => {
+    if (!activeSelection) return;
+    clearItemOverride(activeSelection.data.id, activeSelection.type);
+  };
+
+  // Resolve template with modifications
+  const mods = schema?.templateModifications || {};
+  const currentColors = {
+    background: mods.colors?.background ?? template?.colors.background ?? '#000000',
+    entryName: mods.colors?.entryName ?? template?.colors.entryName ?? '#ffffff',
+    roleTitle: mods.colors?.roleTitle ?? template?.colors.roleTitle ?? '#a4f4aa',
+    departmentHeader: mods.colors?.departmentHeader ?? template?.colors.departmentHeader ?? '#9320df',
+    accent: mods.colors?.accent ?? template?.colors.accent ?? '#ffd700',
+  };
+  const currentFonts = {
+    departmentHeader: mods.fonts?.departmentHeader ?? template?.fonts.departmentHeader ?? { family: 'Cinzel', weight: 600, style: 'normal' },
+    roleTitle: mods.fonts?.roleTitle ?? template?.fonts.roleTitle ?? { family: 'EB Garamond', weight: 400, style: 'italic' },
+    entryName: mods.fonts?.entryName ?? template?.fonts.entryName ?? { family: 'Inter', weight: 400, style: 'normal' },
+  };
+  const currentLayout = {
+    columns: mods.layout?.columns ?? template?.layout.columns ?? 1,
+    scrollSpeed: mods.layout?.scrollSpeed ?? template?.layout.scrollSpeed ?? 100,
+    fps: mods.layout?.fps ?? template?.layout.fps ?? 60,
+    resolution: mods.layout?.resolution ?? template?.layout.resolution ?? { width: 1920, height: 1080 },
+  };
+  const currentSpacing = {
+    lineHeight: mods.spacing?.lineHeight ?? template?.spacing.lineHeight ?? 40,
+    departmentGap: mods.spacing?.departmentGap ?? template?.spacing.departmentGap ?? 60,
+    roleGap: mods.spacing?.roleGap ?? template?.spacing.roleGap ?? 40,
+    entryGap: mods.spacing?.entryGap ?? template?.spacing.entryGap ?? 20,
+    topPadding: mods.spacing?.topPadding ?? template?.spacing.topPadding ?? 100,
+    bottomPadding: mods.spacing?.bottomPadding ?? template?.spacing.bottomPadding ?? 100,
+  };
+
+  // Sync CSS vars dynamically incorporating modifications
+  useEffect(() => {
+    if (!template) return;
+    const mergedObj = {
+      ...template,
+      colors: currentColors,
+      fonts: currentFonts,
+      layout: currentLayout,
+      spacing: currentSpacing,
+    };
+    syncCssVars(mergedObj as any);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mods, template, syncCssVars]);
+
+  if (!template) return (
+    <div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 13, textAlign: 'center' }}>
+      No template selected
+    </div>
+  );
+
+  return (
+    <div style={{ padding: '0 16px', overflowY: 'auto', height: '100%' }} className="scroll-area">
+
+      {/* Selected Item Override Section */}
+      {activeSelection && (
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <p className="section-label" style={{ margin: 0 }}>Selected Override</p>
+            {activeSelection.data.styleOverride && Object.keys(activeSelection.data.styleOverride).length > 0 && (
+              <Button onClick={handleClearOverride} variant="ghost" size="xs" className="text-[10px]">
+                Clear
+              </Button>
+            )}
+          </div>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, border: '1px solid var(--border-gold)' }}>
+            <p style={{ fontSize: 10, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>{activeSelection.type}</p>
+            <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 12 }}>{activeSelection.name}</p>
+
+            <ColorField label="Text color" value={activeSelection.data.styleOverride?.color ?? (activeSelection.type === 'dept' ? currentColors.departmentHeader : activeSelection.type === 'role' ? currentColors.roleTitle : currentColors.entryName)}
+              onChange={(v) => handleOverrideChange({ color: v })} />
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              {(['light', 'normal', 'bold'] as const).map((w) => (
+                <Button key={w} size="sm"
+                  variant={activeSelection.data.styleOverride?.fontWeight === w ? 'gold' : 'ghost'}
+                  onClick={() => handleOverrideChange({ fontWeight: w })}
+                >
+                  {w}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Template Modifications Section (Project Level) */}
+      <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>
+      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+        <ColorField label="Background" value={currentColors.background} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, background: v } as any })} />
+        <ColorField label="Entry Name" value={currentColors.entryName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, entryName: v } as any })} />
+        <ColorField label="Role Title" value={currentColors.roleTitle} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, roleTitle: v } as any })} />
+        <ColorField label="Dept. Header" value={currentColors.departmentHeader} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, departmentHeader: v } as any })} />
+      </div>
+
+      <p className="section-label" style={{ marginBottom: 12 }}>Typography Mods</p>
+      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+        <div style={{ marginBottom: 12 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Header Font</p>
+          <Select value={currentFonts.departmentHeader.family}
+            onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, departmentHeader: { ...currentFonts.departmentHeader, family: val } } as any })}>
+            <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+              {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Role Font</p>
+          <Select value={currentFonts.roleTitle.family}
+            onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, family: val } } as any })}>
+            <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+              {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div style={{ marginBottom: 0 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Entry Font</p>
+          <Select value={currentFonts.entryName.family}
+            onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, family: val } } as any })}>
+            <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+              {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <p className="section-label" style={{ marginBottom: 12 }}>Timing &amp; Layout</p>
+      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+        <SliderRow label="Scroll Speed" value={currentLayout.scrollSpeed} min={10} max={200} unit=" px/s"
+          onChange={(v) => updateTemplateModifications({ layout: { ...currentLayout, scrollSpeed: v } as any })} />
+        <SliderRow label="Line Height" value={currentSpacing.lineHeight} min={24} max={120} unit="px"
+          onChange={(v) => updateTemplateModifications({ spacing: { ...currentSpacing, lineHeight: v } as any })} />
+        <SliderRow label="Dept Gap" value={currentSpacing.departmentGap} min={20} max={200} unit="px"
+          onChange={(v) => updateTemplateModifications({ spacing: { ...currentSpacing, departmentGap: v } as any })} />
+        <div style={{ marginBottom: 8 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Columns</p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {([1, 2, 3] as const).map((c) => (
+              <Button key={c} size="sm" style={{ flex: 1 }}
+                variant={currentLayout.columns === c ? 'gold' : 'secondary'}
+                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, columns: c } as any })}
+              >
+                {c} col
+              </Button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <p className="section-label" style={{ marginBottom: 12 }}>Resolution</p>
+      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 24 }}>
+        {([{ w: 1920, h: 1080, label: '1080p HD' }, { w: 3840, h: 2160, label: '4K UHD' }] as const).map((r) => (
+          <label key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, cursor: 'pointer' }}>
+            <input type="radio" name="resolution"
+              checked={currentLayout.resolution.width === r.w}
+              onChange={() => updateTemplateModifications({ layout: { ...currentLayout, resolution: { width: r.w, height: r.h } as any } })}
+              style={{ accentColor: 'var(--gold-30)' }}
+            />
+            <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{r.label}</span>
+            {r.w === 3840 && <Badge variant="gold" className="text-[9px]">Pro</Badge>}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}

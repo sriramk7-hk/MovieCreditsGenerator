@@ -1,0 +1,66 @@
+// ============================================================
+//  Shared Job Types — BullMQ job payloads and progress events
+// ============================================================
+
+export enum JobStatus {
+  WAITING = 'waiting',
+  ACTIVE = 'active',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+  DELAYED = 'delayed',
+  PAUSED = 'paused',
+}
+
+export enum JobType {
+  PARSE = 'parse',
+  RENDER = 'render',
+}
+
+// ---- Parse Job ----
+export interface ParseJobData {
+  creditId: string;
+  fileName: string;
+  fileType: 'pdf' | 'excel' | 'csv' | 'json';
+  filePath: string;      // local temp path for file
+  userId: string;
+  plan: 'basic' | 'pro';
+}
+
+// ---- Render Job ----
+export interface RenderJobData {
+  creditId: string;
+  templateId: string;
+  outputFormat: 'mp4' | 'mov';
+  codec: 'h264' | 'h265' | 'prores422' | 'prores4444';
+  resolution: {
+    width: number;
+    height: number;
+  };
+  audioUrl?: string;
+  userId: string;
+  plan: 'basic' | 'pro';
+  totalDurationFrames: number;
+  totalHeightPx: number;
+}
+
+// ---- Render Chunk (distributed rendering) ----
+export interface RenderChunk {
+  index: number;
+  startFrame: number;
+  endFrame: number;
+  status: JobStatus;
+  outputPath?: string;
+  error?: string;
+}
+
+// ---- Job Progress Event (Socket.io payload) ----
+export interface JobProgressPayload {
+  jobId: string;
+  jobType: JobType;
+  status: JobStatus;
+  progress: number;       // 0–100
+  message: string;
+  outputUrl?: string;
+  error?: string;
+  chunks?: RenderChunk[];
+}

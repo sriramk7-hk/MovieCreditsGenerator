@@ -1,0 +1,107 @@
+import { CreditSchema } from '../types/credit.types';
+import { TemplateObject, LayoutResult } from '../types/template.types';
+
+const CHUNK_DURATION_SECONDS = Number(process.env.RENDER_CHUNK_DURATION_SECONDS ?? 60);
+const MAX_PPS = 120; // pixels per second cap — below this text is unreadable
+const MIN_PPS = 20;  // pixels per second floor — below this it's too slow for long lists
+
+/**
+ * Calculate the total height in pixels of the rendered credits scroll.
+ */
+export function calculateTotalHeight(schema: CreditSchema, template: TemplateObject): number {
+  const { spacing, layout } = template;
+  let totalHeight = spacing.topPadding + spacing.bottomPadding;
+
+  for (const dept of schema.departments) {
+    totalHeight += spacing.departmentGap; // gap before department header
+    totalHeight += spacing.lineHeight;    // department header itself
+
+    for (const role of dept.roles) {
+      totalHeight += spacing.roleGap;
+      totalHeight += spacing.lineHeight; // role title line
+
+      const entriesPerColumn = Math.ceil(role.entries.length / layout.columns);
+      totalHeight += entriesPerColumn * (spacing.lineHeight + spacing.entryGap);
+    }
+  }
+
+  return totalHeight;
+}
+
+/**
+ * Core layout engine: given credits + template + optional target audio duration,
+ * compute PPS, total frames, chunks, and whether multi-column switching occurred.
+ */
+export function calculateLayout(
+  schema: CreditSchema,
+  template: TemplateObject,
+  targetAudioDurationSeconds?: number
+): LayoutResult {
+  const { layout } = template;
+  let effectiveTemplate = template;
+  let autoSwitchedToMultiColumn = false;
+
+  const totalHeightPx = calculateTotalHeight(schema, effectiveTemplate);
+
+  // If audio duration is specified, compute required PPS
+  let effectivePps = layout.scrollSpeed;
+  let columns = layout.columns;
+
+  if (targetAudioDurationSeconds) {
+    const requiredPps = totalHeightPx / targetAudioDurationSeconds;
+
+    if (requiredPps > MAX_PPS && columns === 1) {
+      // Auto-switch to 2-column layout
+      columns = 2;
+      autoSwitchedToMultiColumn = true;
+      effectiveTemplate = {
+        ...template,
+        layout: { ...layout, columns: 2 },
+      };
+      const newHeight = calculateTotalHeight(schema, effectiveTemplate);
+      effectivePps = Math.min(newHeight / targetAudioDurationSeconds, MAX_PPS);
+    } else if (requiredPps > MAX_PPS && columns === 2) {
+      // Escalate to 3-column
+      columns = 3;
+      autoSwitchedToMultiColumn = true;
+      effectiveTemplate = {
+        ...template,
+        layout: { ...layout, columns: 3 },
+      };
+      const newHeight = calculateTotalHeight(schema, effectiveTemplate);
+      effectivePps = Math.min(newHeight / targetAudioDurationSeconds, MAX_PPS);
+    } else {
+      effectivePps = Math.max(Math.min(requiredPps, MAX_PPS), MIN_PPS);
+    }
+  }
+
+  const finalHeight = calculateTotalHeight(schema, effectiveTemplate);
+  const totalDurationSeconds = finalHeight / effectivePps;
+  const totalFrames = Math.ceil(totalDurationSeconds * layout.fps);
+  const chunkCount = Math.max(1, Math.ceil(totalDurationSeconds / CHUNK_DURATION_SECONDS));
+
+  return {
+    totalHeightPx: finalHeight,
+    totalDurationSeconds,
+    totalFrames,
+    effectivePps,
+    columns,
+    autoSwitchedToMultiColumn,
+    chunkCount,
+    chunkDurationSeconds: CHUNK_DURATION_SECONDS,
+  };
+}
+
+/**
+ * Scale font sizes automatically by role hierarchy.
+ * Department headers are largest, entry names are smallest.
+ */
+export function getHierarchyFontSizes(
+  baseFontSize: number
+): { departmentHeader: number; roleTitle: number; entryName: number } {
+  return {
+    departmentHeader: Math.round(baseFontSize * 1.5),
+    roleTitle: Math.round(baseFontSize * 1.15),
+    entryName: baseFontSize,
+  };
+}

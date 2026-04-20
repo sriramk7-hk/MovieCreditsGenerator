@@ -1,0 +1,1 @@
+export type PLANS = 'basic' | 'pro' | 'enterprise';

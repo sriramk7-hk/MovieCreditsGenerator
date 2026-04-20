@@ -1,0 +1,416 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ============================================================
+   DESIGN SYSTEM — Cinema Dark Theme
+   ============================================================ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  /* Backgrounds */
+  --bg-canvas: #07070F;
+  --bg-surface: #0D0D1C;
+  --bg-elevated: #141426;
+  --bg-card: rgba(20, 20, 38, 0.85);
+  --bg-glass: rgba(20, 20, 38, 0.55);
+  --bg-overlay: rgba(7, 7, 15, 0.90);
+
+  /* Borders */
+  --border-dim: rgba(255, 255, 255, 0.04);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-gold: rgba(201, 168, 76, 0.35);
+
+  /* Cinema Gold Palette */
+  --gold-5: #F9F0DC;
+  --gold-10: #ECD8A0;
+  --gold-20: #E0C070;
+  --gold-30: #C9A84C;
+  /* main accent */
+  --gold-40: #A88A3B;
+  --gold-50: #7A641E;
+  --gold-glow: rgba(201, 168, 76, 0.18);
+  --gold-glow-strong: rgba(201, 168, 76, 0.35);
+
+  /* Text */
+  --text-primary: #EEECEA;
+  --text-secondary: #9090A8;
+  --text-muted: #505068;
+  --text-gold: var(--gold-30);
+
+  /* Semantic */
+  --success: #4AB8A0;
+  --success-bg: rgba(74, 184, 160, 0.10);
+  --error: #E05050;
+  --error-bg: rgba(224, 80, 80, 0.10);
+  --warning: #E0A040;
+  --warning-bg: rgba(224, 160, 64, 0.10);
+  --info: #5090E0;
+
+  /* Credits preview CSS vars (controlled by StylePanel) */
+  --credit-bg: #000000;
+  --credit-text-color: #FFFFFF;
+  --credit-role-color: #CCCCCC;
+  --credit-dept-color: #FFD700;
+  --credit-font-family: 'Times New Roman', serif;
+  --credit-font-size: 24px;
+  --credit-line-height: 1.8;
+  --credit-letter-spacing: 2px;
+
+  /* Radii */
+  --r-xs: 3px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-full: 9999px;
+
+  /* Transitions */
+  --t-fast: 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  --t-base: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  --t-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+  --t-spring: 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.65);
+  --shadow-gold: 0 0 20px rgba(201, 168, 76, 0.2), 0 0 60px rgba(201, 168, 76, 0.08);
+
+  /* ---- shadcn/ui variable mapping — Cinema Dark ---- */
+  --background: #07070F;
+  --foreground: #EEECEA;
+  --card: rgba(20, 20, 38, 0.85);
+  --card-foreground: #EEECEA;
+  --popover: #141426;
+  --popover-foreground: #EEECEA;
+  --primary: #C9A84C;
+  --primary-foreground: #0A0808;
+  --secondary: #141426;
+  --secondary-foreground: #EEECEA;
+  --muted: #141426;
+  --muted-foreground: #505068;
+  --accent: rgba(201, 168, 76, 0.18);
+  --accent-foreground: #E0C070;
+  --destructive: #E05050;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #C9A84C;
+  --radius: 0.625rem;
+  --chart-1: #C9A84C;
+  --chart-2: #4AB8A0;
+  --chart-3: #5090E0;
+  --chart-4: #E0A040;
+  --chart-5: #E05050;
+  --sidebar: #0D0D1C;
+  --sidebar-foreground: #EEECEA;
+  --sidebar-primary: #C9A84C;
+  --sidebar-primary-foreground: #0A0808;
+  --sidebar-accent: rgba(201, 168, 76, 0.18);
+  --sidebar-accent-foreground: #E0C070;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #C9A84C;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---- Film Grain Overlay ---- */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px;
+}
+
+/* ---- Vignette ---- */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9997;
+  background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.4) 100%);
+}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-50);
+}
+
+/* ---- Focus ---- */
+:focus-visible {
+  outline: 2px solid var(--gold-30);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+
+/* ---- Links ---- */
+a {
+  color: var(--gold-30);
+  text-decoration: none;
+  transition: color var(--t-fast);
+}
+
+a:hover {
+  color: var(--gold-10);
+}
+
+/* ---- Headings ---- */
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+/* ============================================================
+   UTILITY CLASSES
+   ============================================================ */
+
+/* Glassmorphism */
+.glass {
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--border-subtle);
+}
+
+.glass-strong {
+  background: rgba(20, 20, 38, 0.65);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--border-default);
+}
+
+/* Gold shimmer animation */
+@keyframes gold-shimmer {
+  0% {
+    background-position: -200% center;
+  }
+
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.text-gold-shimmer {
+  background: linear-gradient(90deg, var(--gold-40), var(--gold-10), var(--gold-40));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: gold-shimmer 3s linear infinite;
+}
+
+/* Fade in */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s var(--t-base) both;
+}
+
+/* Pulse glow */
+@keyframes pulse-gold {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--gold-glow);
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+.animate-pulse-gold {
+  animation: pulse-gold 2s ease-in-out infinite;
+}
+
+/* Credits scroll preview */
+@keyframes credits-scroll {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+/* Section label */
+.section-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Sidebar nav */
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  border: 1px solid transparent;
+  text-decoration: none;
+}
+
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+}
+
+.nav-item.active {
+  background: var(--gold-glow);
+  color: var(--gold-20);
+  border-color: var(--border-gold);
+}
+
+/* ============================================================
+   shadcn/ui — Cinema Dark Theme Mapping
+   ============================================================ */
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Cinema custom colors for Tailwind utilities */
+  --color-gold-5: #F9F0DC;
+  --color-gold-10: #ECD8A0;
+  --color-gold-20: #E0C070;
+  --color-gold-30: #C9A84C;
+  --color-gold-40: #A88A3B;
+  --color-gold-50: #7A641E;
+  --color-gold-glow: rgba(201, 168, 76, 0.18);
+  --color-gold-glow-strong: rgba(201, 168, 76, 0.35);
+  --color-cinema-canvas: #07070F;
+  --color-cinema-surface: #0D0D1C;
+  --color-cinema-elevated: #141426;
+  --color-cinema-card: rgba(20, 20, 38, 0.85);
+  --color-cinema-glass: rgba(20, 20, 38, 0.55);
+  --color-cinema-overlay: rgba(7, 7, 15, 0.90);
+  --color-cinema-border-dim: rgba(255, 255, 255, 0.04);
+  --color-cinema-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-cinema-border: rgba(255, 255, 255, 0.12);
+  --color-cinema-border-strong: rgba(255, 255, 255, 0.22);
+  --color-cinema-border-gold: rgba(201, 168, 76, 0.35);
+  --color-cinema-text: #EEECEA;
+  --color-cinema-text-secondary: #9090A8;
+  --color-cinema-text-muted: #505068;
+  --color-cinema-success: #4AB8A0;
+  --color-cinema-success-bg: rgba(74, 184, 160, 0.10);
+  --color-cinema-error: #E05050;
+  --color-cinema-error-bg: rgba(224, 80, 80, 0.10);
+  --color-cinema-warning: #E0A040;
+  --color-cinema-warning-bg: rgba(224, 160, 64, 0.10);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  html {
+    @apply font-sans;
+  }
+}

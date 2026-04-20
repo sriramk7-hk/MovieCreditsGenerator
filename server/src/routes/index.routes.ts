@@ -1,0 +1,18 @@
+import { Router } from "express"
+import { authMiddleware } from "../middleware/auth.middleware"
+import creditsRoutes from "./credits.routes"
+import ingestionRoutes from "./ingestion.routes"
+import renderRoutes from "./render.routes"
+import templateRoutes from "./template.routes"
+
+const WITH_TOKEN = (): Router => {
+    const router = Router()
+    router.use(authMiddleware)
+    creditsRoutes.WITH_TOKEN("/credits", router)
+    ingestionRoutes.WITH_TOKEN("/ingest", router)
+    renderRoutes.WITH_TOKEN("/render", router)
+    templateRoutes.WITH_TOKEN("/templates", router)
+    return router
+}
+
+export default { WITH_TOKEN }

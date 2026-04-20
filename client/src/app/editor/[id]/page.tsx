@@ -1,0 +1,215 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { VirtualizedCreditList } from '../../../components/editor/VirtualizedCreditList';
+import { StylePanel } from '../../../components/editor/StylePanel';
+import { LivePreview } from '../../../components/editor/LivePreview';
+import { DirectorAssistant } from '../../../components/chat/DirectorAssistant';
+import { useCreditsStore } from '../../../store/creditsStore';
+import { useTemplateStore } from '../../../store/templateStore';
+import { useLayoutEngine } from '../../../hooks/useLayoutEngine';
+import { useMergedTemplate } from '../../../hooks/useMergedTemplate';
+import { api } from '../../../lib/api';
+import type { CreditSchema } from '../../../types/credit.types';
+import type { TemplateObject } from '../../../types/template.types';
+import { DEFAULT_TEMPLATE } from '../../../types/template.types';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+
+// removed static CreditPreview
+
+export default function EditorPage() {
+  const params = useParams();
+  const router = useRouter();
+  const creditId = params.id as string;
+
+  const { schema, setSchema, setLoading, isLoading, isDirty, markClean } = useCreditsStore();
+  const { template, setTemplate, setAvailableTemplates } = useTemplateStore();
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const mergedTemplate = useMergedTemplate(schema, template);
+  const layout = useLayoutEngine(schema, mergedTemplate);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [creditData, templateData] = await Promise.all([
+        api.credits.get(creditId),
+        api.templates.list(),
+      ]);
+
+      const credit = creditData as unknown as CreditSchema;
+      setSchema(credit);
+      setAvailableTemplates(templateData as unknown as TemplateObject[]);
+
+      // Set default template
+      const templates = templateData as unknown as TemplateObject[];
+      const defaultTmpl = templates[0] ?? {
+        ...DEFAULT_TEMPLATE,
+        id: 'default',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      setTemplate(defaultTmpl);
+
+      setLoading(false);
+
+    } catch (e) {
+      console.error('Failed to load credit', e);
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [creditId]);
+
+  const handleSave = async () => {
+    if (!schema || !isDirty) return;
+    setSaveStatus('saving');
+    try {
+      await api.credits.update(creditId, {
+        departments: schema.departments,
+        templateModifications: schema.templateModifications
+      });
+      markClean();
+      setSaveStatus('saved');
+      setTimeout(() => setSaveStatus('idle'), 2000);
+    } catch {
+      setSaveStatus('error');
+    }
+  };
+
+  return (
+    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-canvas)' }}>
+      {/* Top Bar */}
+      <div style={{
+        height: 56, display: 'flex', alignItems: 'center', padding: '0 20px', gap: 16,
+        borderBottom: '1px solid var(--border-subtle)',
+        position: 'relative',
+        flexShrink: 0, zIndex: 30,
+      }}>
+        <div style={{
+          position: 'absolute', inset: 0,
+          background: 'var(--bg-overlay)', backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          zIndex: -1, pointerEvents: 'none'
+        }} />
+        <Link href="/" id="back-to-dashboard" style={{ color: 'var(--text-muted)', fontSize: 16, display: 'flex', alignItems: 'center', gap: 6 }}>
+          ← <span style={{ fontSize: 13 }}>Dashboard</span>
+        </Link>
+        <div style={{ width: 1, height: 20, background: 'var(--border-subtle)' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
+          <span style={{ fontSize: 15, color: 'var(--text-primary)' }}>
+            {schema?.projectName ?? 'Loading...'}
+          </span>
+          {isDirty && <Badge variant="outline">Unsaved changes</Badge>}
+        </div>
+
+        {/* Layout Info */}
+        {layout && (
+          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {Math.round(layout.totalDurationSeconds)}s · {layout.totalFrames} frames · {layout.chunkCount} chunk{layout.chunkCount > 1 ? 's' : ''}
+            </span>
+            {layout.autoSwitchedToMultiColumn && (
+              <Badge variant="gold" className="text-[9px]">Auto {layout.columns}-col</Badge>
+            )}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 8 }}>
+          <DirectorAssistant />
+          <Button
+            id="save-credits-btn"
+            variant="secondary"
+            size="sm"
+            onClick={handleSave}
+            disabled={!isDirty || saveStatus === 'saving'}
+          >
+            {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? '✓ Saved' : 'Save'}
+          </Button>
+          <Button
+            id="export-credits-btn"
+            variant="gold"
+            size="sm"
+            onClick={() => router.push(`/export/${creditId}`)}
+          >
+            🎬 Export
+          </Button>
+        </div>
+      </div>
+
+      {/* Main Editor Layout */}
+      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        {/* Left: Virtualized List */}
+        <div style={{
+          width: 340, flexShrink: 0,
+          borderRight: '1px solid var(--border-subtle)',
+          display: 'flex', flexDirection: 'column',
+          overflow: 'hidden',
+        }}>
+          <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <p className="section-label">Credit Entries</p>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{schema?.totalEntries ?? 0} entries</span>
+          </div>
+          {schema && <VirtualizedCreditList schema={schema} />}
+        </div>
+
+        {/* Center: Live Preview */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: 24, gap: 20, overflow: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <p className="section-label">Live Preview</p>
+            <Badge variant="outline" className="text-[9px]">CSS Variables · Instant</Badge>
+          </div>
+          <LivePreview customTemplate={mergedTemplate} customLayout={layout} />
+
+          {/* Stats */}
+          {layout && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+              {[
+                { label: 'Duration', value: `${Math.round(layout.totalDurationSeconds)}s` },
+                { label: 'Total Height', value: `${(layout.totalHeightPx / 1000).toFixed(1)}K px` },
+                { label: 'Scroll Speed', value: `${Math.round(layout.effectivePps)} px/s` },
+                { label: 'Columns', value: `${layout.columns}` },
+              ].map(({ label, value }) => (
+                <div key={label} style={{
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--r-lg)',
+                  padding: '12px 16px',
+                  textAlign: 'center',
+                }}>
+                  <p style={{ fontSize: 18, fontWeight: 600, color: 'var(--gold-20)' }}>{value}</p>
+                  <p style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginTop: 4 }}>{label}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Right: Style Panel */}
+        <div style={{
+          width: 280, flexShrink: 0,
+          borderLeft: '1px solid var(--border-subtle)',
+          display: 'flex', flexDirection: 'column',
+          overflow: 'hidden',
+        }}>
+          <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
+            <p className="section-label">Style Controls</p>
+          </div>
+          <div style={{ flex: 1, overflowY: 'auto', paddingTop: 16 }}>
+            <StylePanel />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

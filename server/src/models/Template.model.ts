@@ -1,0 +1,59 @@
+import mongoose, { Schema, Document, Model } from 'mongoose';
+import { TemplateObject } from '../types/template.types';
+
+export interface TemplateDocument extends Omit<TemplateObject, 'id'>, Document {}
+
+const FontConfigSchema = new Schema(
+  {
+    family: { type: String, required: true },
+    weight: { type: Number, required: true },
+    style: { type: String, enum: ['normal', 'italic'], default: 'normal' },
+    googleFontsUrl: String,
+    isValidated: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
+
+const TemplateModelSchema = new Schema<TemplateDocument>(
+  {
+    name: { type: String, required: true, trim: true },
+    description: String,
+    genre: String,
+    fonts: {
+      departmentHeader: FontConfigSchema,
+      roleTitle: FontConfigSchema,
+      entryName: FontConfigSchema,
+    },
+    colors: {
+      background: { type: String, required: true },
+      entryName: { type: String, required: true },
+      roleTitle: { type: String, required: true },
+      departmentHeader: { type: String, required: true },
+      accent: String,
+    },
+    spacing: {
+      lineHeight: { type: Number, required: true },
+      departmentGap: { type: Number, required: true },
+      roleGap: { type: Number, required: true },
+      entryGap: { type: Number, required: true },
+      topPadding: { type: Number, required: true },
+      bottomPadding: { type: Number, required: true },
+    },
+    layout: {
+      columns: { type: Number, enum: [1, 2, 3], default: 1 },
+      scrollSpeed: { type: Number, required: true },
+      fps: { type: Number, enum: [30, 60], default: 30 },
+      resolution: {
+        width: { type: Number, required: true },
+        height: { type: Number, required: true },
+      },
+    },
+    isBuiltIn: { type: Boolean, default: false },
+  },
+  { timestamps: true }
+);
+
+export const TemplateModel: Model<TemplateDocument> = mongoose.model<TemplateDocument>(
+  'Template',
+  TemplateModelSchema
+);

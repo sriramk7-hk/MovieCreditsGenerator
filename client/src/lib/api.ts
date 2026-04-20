@@ -1,0 +1,89 @@
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
+
+interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  error?: { message: string; statusCode: number };
+}
+
+async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE_URL}${endpoint}`, {
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    ...options,
+  });
+
+  const json = (await res.json()) as ApiResponse<T>;
+  if (!json.success) throw new Error(json.error?.message ?? 'API request failed');
+  return json.data;
+}
+
+// ---- Credits ----
+export const api = {
+  credits: {
+    list: (page = 1, limit = 12) =>
+      request<{ credits: unknown[]; total: number }>(`/credits?page=${page}&limit=${limit}`),
+    get: (id: string) => request<Record<string, unknown>>(`/credits/${id}`),
+    update: (id: string, body: Record<string, unknown>) =>
+      request<Record<string, unknown>>(`/credits/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    delete: (id: string) => request(`/credits/${id}`, { method: 'DELETE' }),
+  },
+
+  ingest: {
+    uploadFile: async (file: File, onProgress?: (p: number) => void) => {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      return new Promise<{ creditId: string; jobId: string }>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${BASE_URL}/ingest/upload`);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+        };
+        xhr.onload = () => {
+          const json = JSON.parse(xhr.responseText) as ApiResponse<{ creditId: string; jobId: string }>;
+          json.success ? resolve(json.data) : reject(new Error(json.error?.message));
+        };
+        xhr.onerror = () => reject(new Error('Upload failed'));
+        xhr.send(formData);
+      });
+    },
+    loadMock: () => request<{ creditId: string; projectName: string }>('/ingest/mock', { method: 'POST' }),
+    chat: (prompt: string) =>
+      request<{ template: Record<string, unknown>; message: string }>('/ingest/chat', {
+        method: 'POST',
+        body: JSON.stringify({ prompt }),
+      }),
+    consistencyCheck: (creditId: string) =>
+      request<{ warnings: unknown[]; count: number }>(`/ingest/consistency-check/${creditId}`, { method: 'POST' }),
+  },
+
+  templates: {
+    list: () => request<unknown[]>('/templates'),
+    get: (id: string) => request<Record<string, unknown>>(`/templates/${id}`),
+    create: (body: Record<string, unknown>) =>
+      request<Record<string, unknown>>('/templates', { method: 'POST', body: JSON.stringify(body) }),
+    update: (id: string, body: Record<string, unknown>) =>
+      request<Record<string, unknown>>(`/templates/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    delete: (id: string) => request(`/templates/${id}`, { method: 'DELETE' }),
+  },
+
+  render: {
+    previewLayout: (creditId: string, templateId?: string, audioDuration?: number) => {
+      const params = new URLSearchParams();
+      if (templateId) params.set('templateId', templateId);
+      if (audioDuration) params.set('audioDuration', String(audioDuration));
+      return request<Record<string, unknown>>(`/render/layout/${creditId}?${params}`);
+    },
+    start: (body: {
+      creditId: string;
+      templateId?: string;
+      outputFormat?: 'mp4' | 'mov';
+      codec?: string;
+      audioUrl?: string;
+      audioDuration?: number;
+    }) => request<{ jobId: string; layout: Record<string, unknown>; message: string }>('/render/start', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  },
+};
