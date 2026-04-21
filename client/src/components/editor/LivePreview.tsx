@@ -59,7 +59,16 @@ export function LivePreview({
   const currentY = elapsed * pps;
   const columns = layout?.columns ?? template.layout.columns;
 
-  console.log(currentY)
+  // Preserve visual scroll position when speed (PPS) changes
+  const lastPpsRef = useRef(pps);
+  useEffect(() => {
+    if (pps !== lastPpsRef.current && lastPpsRef.current !== 0) {
+      // Recalculate elapsed so that (elapsed * pps) remains constant
+      const scrollPos = elapsed * lastPpsRef.current;
+      setElapsed(scrollPos / pps);
+    }
+    lastPpsRef.current = pps;
+  }, [pps, layout?.totalDurationSeconds]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 12 }}>
