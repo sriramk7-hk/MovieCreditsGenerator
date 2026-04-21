@@ -2,14 +2,16 @@ import { Composition, registerRoot } from 'remotion';
 import { CreditsRoll, CreditsRollProps } from './compositions/CreditsRoll';
 import { MultiColumn, MultiColumnProps } from './compositions/MultiColumn';
 
+import { DEFAULT_TEMPLATE } from '../../../shared/types/template.types';
+
 // Default composition props for preview
 const defaultSingleProps: CreditsRollProps = {
   creditId: 'mock-001',
   templateId: 'default',
+  template: DEFAULT_TEMPLATE as any,
   totalHeightPx: 8640,
   scrollSpeed: 50,
   fps: 30,
-  backgroundColor: '#000000',
   departments: [],
 };
 

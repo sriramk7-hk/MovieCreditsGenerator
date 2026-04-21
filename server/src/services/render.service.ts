@@ -65,15 +65,24 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro
 
   if (!credit) throw new Error(`Credit ${creditId} not found`);
 
-  const template = dbTemplate?.toObject() ?? {
+  const baseTemplate = dbTemplate?.toObject() ?? {
     ...DEFAULT_TEMPLATE,
     id: 'default',
+  };
+
+  // Resolve Template with Style Precedence: modifications > base
+  const template: any = {
+    ...baseTemplate,
+    colors: { ...baseTemplate.colors, ...(credit.templateModifications?.colors || {}) },
+    fonts: { ...baseTemplate.fonts, ...(credit.templateModifications?.fonts || {}) },
+    spacing: { ...baseTemplate.spacing, ...(credit.templateModifications?.spacing || {}) },
+    layout: { ...baseTemplate.layout, ...(credit.templateModifications?.layout || {}) },
   };
 
   // 2. Calculate Layout
   const layout = calculateLayout(
     credit.toObject() as any,
-    template as any
+    template
   );
 
   const chunkDurationFrames = Math.ceil(

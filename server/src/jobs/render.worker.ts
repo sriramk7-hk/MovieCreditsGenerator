@@ -4,13 +4,9 @@ import path from 'path';
 import fs from 'fs';
 import DB from '../utils/db';
 import { CreditModel } from '../models/Credit.model';
-import { TemplateModel } from '../models/Template.model';
-import {
-  RenderChunkJobData,
-  RenderAssembleJobData,
-  JobStatus
-} from '../types/job.types';
-import { DEFAULT_TEMPLATE } from '../types/template.types';
+import { TemplateModel } from '../models/Template.model'; // Required for .populate('templateId')
+import { RenderChunkJobData, RenderAssembleJobData, JobStatus } from '../types/job.types';
+import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
 import { calculateLayout } from '../services/layout.service';
 import redisClient from '../utils/redis';
 
@@ -61,24 +57,36 @@ const chunkWorker = new Worker<RenderChunkJobData>(
 
     console.log(`👷 [ChunkWorker] Processing chunk ${chunkIndex + 1}/${totalChunks} for job ${job.id}`);
 
-    // 1. Fetch data
     const [credit, dbTemplate] = await Promise.all([
       CreditModel.findById(creditId),
       templateId !== 'default' ? TemplateModel.findById(templateId) : null,
     ]);
-
     if (!credit) throw new Error(`Credit ${creditId} not found`);
 
-    const template = dbTemplate?.toObject() ?? {
+    // 2. Resolve Template with Style Precedence:
+    // modifications (credit.templateModifications) > base (template)
+    let baseTemplate = (dbTemplate?.toObject() as TemplateObject) || {
       ...DEFAULT_TEMPLATE,
       id: 'default',
     };
 
-    // 2. Ensure bundle is ready
+    // Deep merge modifications into base template
+    const template: TemplateObject = {
+      ...baseTemplate,
+      colors: { ...baseTemplate.colors, ...(credit.templateModifications?.colors || {}) },
+      fonts: {
+        ...baseTemplate.fonts,
+        ...(credit.templateModifications?.fonts || {})
+      },
+      spacing: { ...baseTemplate.spacing, ...(credit.templateModifications?.spacing || {}) },
+      layout: { ...baseTemplate.layout, ...(credit.templateModifications?.layout || {}) },
+    };
+
+    // 3. Ensure bundle is ready
     const currentBundle = await ensureBundle();
 
-    // 3. Calculate Layout for this chunk
-    const layout = calculateLayout(credit.toObject() as any, template as any);
+    // 4. Calculate Layout (includes multi-column auto-switch logic)
+    const layout = calculateLayout(credit.toObject() as any, template);
 
     const chunkPath = path.join(outputDir, `${creditId}_chunk_${chunkIndex}.${outputFormat}`);
 
@@ -98,17 +106,11 @@ const chunkWorker = new Worker<RenderChunkJobData>(
         creditId,
         templateId,
         departments: credit.departments,
+        template, // Pass the full merged template
         totalHeightPx: layout.totalHeightPx,
-        scrollSpeed: template.layout.scrollSpeed,
+        scrollSpeed: layout.effectivePps,
+        columns: layout.columns,
         fps: template.layout.fps,
-        backgroundColor: template.colors.background,
-        fontFamily: template.fonts.entryName.family,
-        entryColor: template.colors.entryName,
-        roleTitleColor: template.colors.roleTitle,
-        departmentHeaderColor: template.colors.departmentHeader,
-        lineHeight: template.spacing.lineHeight,
-        departmentGap: template.spacing.departmentGap,
-        roleGap: template.spacing.roleGap,
       },
       browserExecutable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     });

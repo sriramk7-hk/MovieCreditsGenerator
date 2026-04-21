@@ -4,9 +4,10 @@ interface Props {
   name: string;
   color: string;
   fontFamily: string;
+  lineHeight: number;
 }
 
-export const DepartmentHeader: React.FC<Props> = ({ name, color, fontFamily }) => (
+export const DepartmentHeader: React.FC<Props> = ({ name, color, fontFamily, lineHeight }) => (
   <div
     style={{
       color,
@@ -15,9 +16,9 @@ export const DepartmentHeader: React.FC<Props> = ({ name, color, fontFamily }) =
       fontFamily,
       letterSpacing: 4,
       textTransform: 'uppercase',
-      marginBottom: 24,
-      paddingBottom: 8,
-      borderBottom: `1px solid ${color}44`,
+      height: lineHeight,
+      lineHeight: `${lineHeight}px`,
+      // borderBottom: `1px solid ${color}44`,
     }}
   >
     {name}

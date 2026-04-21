@@ -13,11 +13,22 @@ function calcTotalHeight(schema: CreditSchema, template: TemplateObject): number
   let h = spacing.topPadding + spacing.bottomPadding;
 
   for (const dept of schema.departments) {
-    h += spacing.departmentGap + spacing.lineHeight;
+    h += spacing.departmentGap;
+    h += spacing.lineHeight; // Header
+    
     for (const role of dept.roles) {
-      h += spacing.roleGap + spacing.lineHeight;
-      const rowCount = Math.ceil(role.entries.length / layout.columns);
-      h += rowCount * (spacing.lineHeight + spacing.entryGap);
+      if (role.title) {
+        h += spacing.roleGap;
+        h += spacing.lineHeight; // Role title
+      }
+
+      const entriesCount = role.entries.length;
+      if (entriesCount > 0) {
+        const rows = Math.ceil(entriesCount / layout.columns);
+        // Each row is one lineHeight. Gaps are between rows.
+        h += (rows * spacing.lineHeight) + ((rows - 1) * spacing.entryGap);
+        h += spacing.entryGap; // Gap after the role's entry block
+      }
     }
   }
   return h;

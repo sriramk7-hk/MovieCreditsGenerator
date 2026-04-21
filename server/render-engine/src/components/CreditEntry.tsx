@@ -5,10 +5,11 @@ interface Props {
   entry: CreditEntryType;
   color: string;
   lineHeight: number;
+  entryGap: number;
   fontFamily: string;
 }
 
-export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, fontFamily }) => {
+export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily }) => {
   const override = entry.styleOverride ?? {};
 
   return (
@@ -21,7 +22,8 @@ export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, fontFam
         letterSpacing: override.letterSpacing ?? 1,
         textTransform: override.textTransform ?? 'none',
         lineHeight: `${lineHeight}px`,
-        padding: '2px 0',
+        height: `${lineHeight}px`,
+        marginBottom: `${entryGap}px`,
         ...(override.isHighlighted && { textShadow: `0 0 8px ${override.color ?? color}` }),
       }}
     >
