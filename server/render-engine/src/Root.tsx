@@ -1,4 +1,4 @@
-import { Composition } from 'remotion';
+import { Composition, registerRoot } from 'remotion';
 import { CreditsRoll, CreditsRollProps } from './compositions/CreditsRoll';
 import { MultiColumn, MultiColumnProps } from './compositions/MultiColumn';
 
@@ -42,3 +42,5 @@ export const RemotionRoot: React.FC = () => {
     </>
   );
 };
+
+registerRoot(RemotionRoot);

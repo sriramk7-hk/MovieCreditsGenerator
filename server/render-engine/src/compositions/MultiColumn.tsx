@@ -24,9 +24,9 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
   roleGap = 40,
 }) => {
   const frame = useCurrentFrame();
-  const { height, width } = useVideoConfig();
+  const { height, width, fps } = useVideoConfig();
 
-  const translateY = height - (frame / 30) * scrollSpeed;
+  const translateY = height - (frame * scrollSpeed) / fps;
   const colWidth = `${Math.floor(100 / columns)}%`;
 
   return (

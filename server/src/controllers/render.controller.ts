@@ -16,9 +16,8 @@ type AuthRequest = Request & { userId: string; plan: 'basic' | 'pro' };
 export async function startRender(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const authReq = req as AuthRequest;
-    const { creditId, templateId, outputFormat = 'mp4', codec = 'h264', audioUrl, audioDuration } = req.body as {
+    const { creditId, outputFormat = 'mp4', codec = 'h264', audioUrl, audioDuration } = req.body as {
       creditId: string;
-      templateId?: string;
       outputFormat?: 'mp4' | 'mov';
       codec?: 'h264' | 'h265' | 'prores422' | 'prores4444';
       audioUrl?: string;
@@ -37,17 +36,12 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
 
     // Resolve template
     let template: TemplateObject;
-    if (templateId) {
-      const dbTemplate = await TemplateModel.findById(templateId);
+    if (credit.templateId) {
+      const dbTemplate = await TemplateModel.findById(credit.templateId);
       if (!dbTemplate) throw createError('Template not found', 404);
       template = dbTemplate.toObject() as TemplateObject;
     } else {
-      template = {
-        ...DEFAULT_TEMPLATE,
-        id: 'default',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
+      throw createError('Template not found', 404);
     }
 
     // Calculate layout
@@ -60,7 +54,7 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
     const jobId = await enqueueRenderJob(
       {
         creditId,
-        templateId: templateId ?? 'default',
+        templateId: String(credit?.templateId),
         outputFormat,
         codec,
         resolution,

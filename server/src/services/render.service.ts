@@ -1,17 +1,7 @@
 import { Queue } from 'bullmq';
-import { Redis } from 'ioredis';
+import redis from '../utils/redis';
 import { ParseJobData, RenderJobData } from '../types/job.types';
 
-// ---- Redis Connection ----
-export const redis = new Redis({
-  host: process.env.REDIS_HOST ?? 'localhost',
-  port: Number(process.env.REDIS_PORT ?? 6379),
-  password: process.env.REDIS_PASSWORD,
-  maxRetriesPerRequest: null, // Required by BullMQ
-});
-
-redis.on('connect', () => console.log('✅ Redis connected'));
-redis.on('error', (err) => console.error('❌ Redis error:', err));
 
 // ---- BullMQ Queues ----
 export const parseQueue = new Queue<ParseJobData>('parse', {

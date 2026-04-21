@@ -35,10 +35,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
   roleGap = 40,
 }) => {
   const frame = useCurrentFrame();
-  const { height } = useVideoConfig();
+  const { height, fps } = useVideoConfig();
 
   // Smooth scroll from bottom (height) to top (-totalHeightPx)
-  const translateY = height - (frame / 1) * scrollSpeed / 30;
+  const translateY = height - (frame * scrollSpeed) / fps;
 
   return (
     <div

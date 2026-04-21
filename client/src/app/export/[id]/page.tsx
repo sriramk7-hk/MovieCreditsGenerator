@@ -92,6 +92,61 @@ export default function ExportPage() {
           Configure your output settings. BullMQ will distribute the rendering across workers.
         </p>
 
+        {/* Rendering Progress */}
+        {(isRendering || isComplete || renderJob.status === 'failed') && (
+          <div style={{
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--r-lg)',
+            padding: 32,
+            textAlign: 'center', marginBottom: 24
+          }}>
+            <div style={{ fontSize: 48, marginBottom: 20 }}>
+              {isComplete ? '✅' : renderJob.status === 'failed' ? '❌' : '🎬'}
+            </div>
+            <h2 style={{ fontFamily: 'Cinzel, serif', fontSize: 22, color: 'var(--text-primary)', marginBottom: 12 }}>
+              {isComplete ? 'Render Complete!' : renderJob.status === 'failed' ? 'Render Failed' : 'Rendering...'}
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 24 }}>{renderJob.message || 'Processing chunks via BullMQ workers...'}</p>
+
+            {isRendering && (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Job: {jobId}</span>
+                  <span style={{ fontSize: 12, color: 'var(--gold-20)', fontWeight: 600 }}>{renderJob.progress}%</span>
+                </div>
+                <div style={{ marginBottom: 24 }}>
+                  <Progress value={renderJob.progress} className="[&_[data-slot=progress-track]]:bg-[var(--bg-elevated)] [&_[data-slot=progress-indicator]]:bg-gradient-to-r [&_[data-slot=progress-indicator]]:from-gold-40 [&_[data-slot=progress-indicator]]:to-gold-20" />
+                </div>
+              </>
+            )}
+
+            {isComplete && renderJob.outputUrl && (
+              <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+                <a
+                  id="download-output-btn"
+                  href={`http://localhost:5000${renderJob.outputUrl}`}
+                  download
+                >
+                  <Button variant="gold" size="lg">
+                    ⬇ Download .{outputFormat.toUpperCase()}
+                  </Button>
+                </a>
+                <Button variant="secondary" size="lg" onClick={() => router.push('/')}>
+                  New Project
+                </Button>
+              </div>
+            )}
+
+            {renderJob.status === 'failed' && (
+              <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+                <Button variant="destructive" onClick={() => { setJobId(null); }}>Try Again</Button>
+                <Button variant="ghost" onClick={() => router.push(`/editor/${creditId}`)}>Back to Editor</Button>
+              </div>
+            )}
+          </div>
+        )}
+
         {!isRendering && !isComplete && (
           <>
             {/* Output Format */}
@@ -182,61 +237,6 @@ export default function ExportPage() {
               {isStarting ? '⏳ Starting render...' : '🎬 Start Render'}
             </Button>
           </>
-        )}
-
-        {/* Rendering Progress */}
-        {(isRendering || isComplete || renderJob.status === 'failed') && (
-          <div style={{
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--r-lg)',
-            padding: 32,
-            textAlign: 'center',
-          }}>
-            <div style={{ fontSize: 48, marginBottom: 20 }}>
-              {isComplete ? '✅' : renderJob.status === 'failed' ? '❌' : '🎬'}
-            </div>
-            <h2 style={{ fontFamily: 'Cinzel, serif', fontSize: 22, color: 'var(--text-primary)', marginBottom: 12 }}>
-              {isComplete ? 'Render Complete!' : renderJob.status === 'failed' ? 'Render Failed' : 'Rendering...'}
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 24 }}>{renderJob.message || 'Processing chunks via BullMQ workers...'}</p>
-
-            {isRendering && (
-              <>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Job: {jobId}</span>
-                  <span style={{ fontSize: 12, color: 'var(--gold-20)', fontWeight: 600 }}>{renderJob.progress}%</span>
-                </div>
-                <div style={{ marginBottom: 24 }}>
-                  <Progress value={renderJob.progress} className="[&_[data-slot=progress-track]]:bg-[var(--bg-elevated)] [&_[data-slot=progress-indicator]]:bg-gradient-to-r [&_[data-slot=progress-indicator]]:from-gold-40 [&_[data-slot=progress-indicator]]:to-gold-20" />
-                </div>
-              </>
-            )}
-
-            {isComplete && renderJob.outputUrl && (
-              <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-                <a
-                  id="download-output-btn"
-                  href={`http://localhost:5000${renderJob.outputUrl}`}
-                  download
-                >
-                  <Button variant="gold" size="lg">
-                    ⬇ Download .{outputFormat.toUpperCase()}
-                  </Button>
-                </a>
-                <Button variant="secondary" size="lg" onClick={() => router.push('/')}>
-                  New Project
-                </Button>
-              </div>
-            )}
-
-            {renderJob.status === 'failed' && (
-              <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-                <Button variant="destructive" onClick={() => { setJobId(null); }}>Try Again</Button>
-                <Button variant="ghost" onClick={() => router.push(`/editor/${creditId}`)}>Back to Editor</Button>
-              </div>
-            )}
-          </div>
         )}
       </div>
     </div>
