@@ -24,20 +24,36 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="CreditsRoll"
         component={CreditsRoll}
-        durationInFrames={Math.ceil((defaultSingleProps.totalHeightPx / defaultSingleProps.scrollSpeed) * defaultSingleProps.fps)}
-        fps={defaultSingleProps.fps}
+        durationInFrames={100} // Placeholder, overridden by calculateMetadata
+        fps={30}
         width={1920}
         height={1080}
         defaultProps={defaultSingleProps}
+        calculateMetadata={({ props }) => {
+          const fps = props.fps || 30;
+          const duration = Math.ceil((props.totalHeightPx / props.scrollSpeed) * fps);
+          return {
+            durationInFrames: Math.max(1, duration),
+            fps,
+          };
+        }}
       />
       <Composition
         id="MultiColumn"
         component={MultiColumn}
-        durationInFrames={Math.ceil((defaultMultiProps.totalHeightPx / defaultMultiProps.scrollSpeed) * defaultMultiProps.fps)}
-        fps={defaultMultiProps.fps}
+        durationInFrames={100}
+        fps={30}
         width={1920}
         height={1080}
         defaultProps={defaultMultiProps}
+        calculateMetadata={({ props }) => {
+          const fps = props.fps || 30;
+          const duration = Math.ceil((props.totalHeightPx / props.scrollSpeed) * fps);
+          return {
+            durationInFrames: Math.max(1, duration),
+            fps,
+          };
+        }}
       />
     </>
   );

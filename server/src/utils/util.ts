@@ -29,7 +29,8 @@ async function seedBuiltInTemplates(): Promise<void> {
 
 function addQueueEvents() {
     attachQueueEvents('parse', JobType.PARSE);
-    attachQueueEvents('render', JobType.RENDER);
+    attachQueueEvents('render-chunks', JobType.RENDER);
+    attachQueueEvents('render-assemble', JobType.RENDER);
 }
 
 

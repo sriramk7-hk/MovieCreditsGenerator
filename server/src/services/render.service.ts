@@ -1,7 +1,15 @@
-import { Queue } from 'bullmq';
+import { Queue, FlowProducer } from 'bullmq';
 import redis from '../utils/redis';
-import { ParseJobData, RenderJobData } from '../types/job.types';
-
+import {
+  ParseJobData,
+  RenderJobData,
+  RenderChunkJobData,
+  RenderAssembleJobData
+} from '../types/job.types';
+import { CreditModel } from '../models/Credit.model';
+import { TemplateModel } from '../models/Template.model';
+import { DEFAULT_TEMPLATE } from '../types/template.types';
+import { calculateLayout } from './layout.service';
 
 // ---- BullMQ Queues ----
 export const parseQueue = new Queue<ParseJobData>('parse', {
@@ -14,25 +22,106 @@ export const parseQueue = new Queue<ParseJobData>('parse', {
   },
 });
 
-export const renderQueue = new Queue<RenderJobData>('render', {
+export const renderChunkQueue = new Queue<RenderChunkJobData>('render-chunks', {
   connection: redis,
   defaultJobOptions: {
     attempts: 2,
     backoff: { type: 'fixed', delay: 5000 },
-    removeOnComplete: { count: 20 },
-    removeOnFail: { count: 10 },
+    removeOnComplete: { count: 100 },
+    removeOnFail: { count: 50 },
   },
 });
 
+export const renderAssembleQueue = new Queue<RenderAssembleJobData>('render-assemble', {
+  connection: redis,
+  defaultJobOptions: {
+    attempts: 1, // Only try once, if it fails something is wrong with FFmpeg
+    removeOnComplete: { count: 20 },
+    removeOnFail: { count: 20 },
+  },
+});
+
+// ---- Flow Producer ----
+export const flowProducer = new FlowProducer({ connection: redis });
+
 // ---- Enqueue Helpers ----
 export async function enqueueParseJob(data: ParseJobData, plan: 'basic' | 'pro'): Promise<string> {
-  const priority = plan === 'pro' ? 1 : 10; // Lower number = higher priority in BullMQ
+  const priority = plan === 'pro' ? 1 : 10;
   const job = await parseQueue.add(`parse:${data.creditId}`, data, { priority });
   return job.id ?? data.creditId;
 }
 
+/**
+ * Enqueue a rendering flow using BullMQ Parent-Child relationships.
+ */
 export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro'): Promise<string> {
-  const priority = plan === 'pro' ? 1 : 10;
-  const job = await renderQueue.add(`render:${data.creditId}`, data, { priority });
-  return job.id ?? data.creditId;
+  const { creditId, templateId } = data;
+
+  // 1. Fetch data for layout calculation
+  const [credit, dbTemplate] = await Promise.all([
+    CreditModel.findById(creditId),
+    templateId !== 'default' ? TemplateModel.findById(templateId) : null,
+  ]);
+
+  if (!credit) throw new Error(`Credit ${creditId} not found`);
+
+  const template = dbTemplate?.toObject() ?? {
+    ...DEFAULT_TEMPLATE,
+    id: 'default',
+  };
+
+  // 2. Calculate Layout
+  const layout = calculateLayout(
+    credit.toObject() as any,
+    template as any
+  );
+
+  const chunkDurationFrames = Math.ceil(
+    layout.chunkDurationSeconds * template.layout.fps
+  );
+
+  const parentId = `assemble:${creditId}:${Date.now()}`;
+
+  // 3. Build Children (Chunks)
+  const children = [];
+  for (let i = 0; i < layout.chunkCount; i++) {
+    const startFrame = i * chunkDurationFrames;
+    const endFrame = Math.min(startFrame + chunkDurationFrames - 1, layout.totalFrames - 1);
+
+    children.push({
+      name: `chunk:${creditId}:${i}`,
+      queueName: 'render-chunks',
+      data: {
+        ...data,
+        startFrame,
+        endFrame,
+        chunkIndex: i,
+        totalChunks: layout.chunkCount,
+        totalDurationFrames: layout.totalFrames,
+        totalHeightPx: layout.totalHeightPx,
+        parentId,
+      } as RenderChunkJobData,
+      opts: {
+        priority: plan === 'pro' ? 1 : 10,
+        removeOnComplete: true,
+      }
+    });
+  }
+
+  // 4. Create the Flow with Parent (Assembler)
+  console.log(`🌊 Creating flow for credit ${creditId} with ${layout.chunkCount} chunks. Parent ID: ${parentId}`);
+  const flow = await flowProducer.add({
+    name: `assemble:${creditId}`,
+    queueName: 'render-assemble',
+    data: {
+      ...data,
+      totalChunks: layout.chunkCount,
+      totalDurationFrames: layout.totalFrames,
+      totalHeightPx: layout.totalHeightPx,
+    } as RenderAssembleJobData,
+    opts: { jobId: parentId },
+    children,
+  });
+
+  return flow.job.id ?? creditId;
 }

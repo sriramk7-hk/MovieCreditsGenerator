@@ -43,6 +43,20 @@ export interface RenderJobData {
   totalHeightPx: number;
 }
 
+// ---- Render Chunk Job (Child) ----
+export interface RenderChunkJobData extends RenderJobData {
+  startFrame: number;
+  endFrame: number;
+  chunkIndex: number;
+  totalChunks: number;
+  parentId?: string;
+}
+
+// ---- Render Assemble Job (Parent) ----
+export interface RenderAssembleJobData extends RenderJobData {
+  totalChunks: number;
+}
+
 // ---- Render Chunk (distributed rendering) ----
 export interface RenderChunk {
   index: number;

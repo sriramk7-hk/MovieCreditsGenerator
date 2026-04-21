@@ -1,1 +1,1 @@
-export { JobStatus, JobType, ParseJobData, RenderJobData, RenderChunk, JobProgressPayload } from '../../../shared/types/job.types';
+export { JobStatus, JobType, ParseJobData, RenderJobData, RenderChunk, JobProgressPayload, RenderAssembleJobData, RenderChunkJobData } from '../../../shared/types/job.types';
