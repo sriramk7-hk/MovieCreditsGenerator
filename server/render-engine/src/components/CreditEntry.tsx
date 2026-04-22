@@ -9,6 +9,8 @@ interface Props {
   fontFamily: string;
 }
 
+import { getFontFamily } from './FontLoader';
+
 export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily }) => {
   const override = entry.styleOverride ?? {};
 
@@ -18,7 +20,7 @@ export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGa
         color: override.color ?? color,
         fontSize: override.fontSize ?? 24,
         fontWeight: override.fontWeight === 'bold' ? 700 : override.fontWeight === 'light' ? 300 : 400,
-        fontFamily: override.fontFamily ?? fontFamily,
+        fontFamily: getFontFamily(override.fontFamily ?? fontFamily),
         letterSpacing: override.letterSpacing ?? 1,
         textTransform: override.textTransform ?? 'none',
         lineHeight: `${lineHeight}px`,

@@ -5,6 +5,7 @@ import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
 import { DepartmentHeader } from '../components/DepartmentHeader';
 
 import { TemplateObject } from '../../../../shared/types/template.types';
+import { FontLoader, getFontFamily } from '../components/FontLoader';
 
 export interface CreditsRollProps {
   creditId: string;
@@ -27,6 +28,27 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
 
   const { colors, fonts, spacing } = template;
 
+  // Collect all unique fonts to load
+  const usedFonts = React.useMemo(() => {
+    const set = new Set<string>();
+    // Template defaults
+    set.add(fonts.departmentHeader.family);
+    set.add(fonts.roleTitle.family);
+    set.add(fonts.entryName.family);
+    
+    // Overrides
+    departments.forEach(d => {
+      if (d.styleOverride?.fontFamily) set.add(d.styleOverride.fontFamily);
+      d.roles.forEach(r => {
+        if (r.styleOverride?.fontFamily) set.add(r.styleOverride.fontFamily);
+        r.entries.forEach(e => {
+          if (e.styleOverride?.fontFamily) set.add(e.styleOverride.fontFamily);
+        });
+      });
+    });
+    return Array.from(set);
+  }, [fonts, departments]);
+
   // Smooth scroll from bottom (height) to top (-totalHeightPx)
   const translateY = height - (frame * scrollSpeed) / fps;
 
@@ -40,6 +62,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
         position: 'relative',
       }}
     >
+      <FontLoader fonts={usedFonts} />
       <div
         style={{
           position: 'absolute',
@@ -63,7 +86,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                   <div
                     style={{
                       color: role.styleOverride?.color ?? colors.roleTitle,
-                      fontFamily: role.styleOverride?.fontFamily ?? fonts.roleTitle.family,
+                      fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? fonts.roleTitle.family),
                       fontSize: role.styleOverride?.fontSize ?? 28,
                       fontStyle: 'italic',
                       height: spacing.lineHeight,

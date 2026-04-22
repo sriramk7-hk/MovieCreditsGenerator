@@ -7,13 +7,15 @@ interface Props {
   lineHeight: number;
 }
 
+import { getFontFamily } from './FontLoader';
+
 export const DepartmentHeader: React.FC<Props> = ({ name, color, fontFamily, lineHeight }) => (
   <div
     style={{
       color,
       fontSize: 36,
       fontWeight: 700,
-      fontFamily,
+      fontFamily: getFontFamily(fontFamily),
       letterSpacing: 4,
       textTransform: 'uppercase',
       height: lineHeight,

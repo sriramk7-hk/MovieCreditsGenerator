@@ -1,3 +1,4 @@
+import React from 'react';
 import { Composition, registerRoot } from 'remotion';
 import { CreditsRoll, CreditsRollProps } from './compositions/CreditsRoll';
 import { MultiColumn, MultiColumnProps } from './compositions/MultiColumn';
@@ -25,13 +26,13 @@ export const RemotionRoot: React.FC = () => {
     <>
       <Composition
         id="CreditsRoll"
-        component={CreditsRoll}
+        component={CreditsRoll as any}
         durationInFrames={100} // Placeholder, overridden by calculateMetadata
         fps={30}
         width={1920}
         height={1080}
         defaultProps={defaultSingleProps}
-        calculateMetadata={({ props }) => {
+        calculateMetadata={({ props }: any) => {
           const fps = props.fps || 30;
           const duration = Math.ceil((props.totalHeightPx / props.scrollSpeed) * fps);
           return {
@@ -42,13 +43,13 @@ export const RemotionRoot: React.FC = () => {
       />
       <Composition
         id="MultiColumn"
-        component={MultiColumn}
+        component={MultiColumn as any}
         durationInFrames={100}
         fps={30}
         width={1920}
         height={1080}
         defaultProps={defaultMultiProps}
-        calculateMetadata={({ props }) => {
+        calculateMetadata={({ props }: any) => {
           const fps = props.fps || 30;
           const duration = Math.ceil((props.totalHeightPx / props.scrollSpeed) * fps);
           return {
