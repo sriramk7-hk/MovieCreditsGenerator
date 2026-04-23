@@ -1,5 +1,5 @@
 import React from 'react';
-import { CreditEntry as CreditEntryType } from '../../../../shared/types/credit.types';
+import { CreditEntry as CreditEntryType } from '@shared/types/credit.types';
 
 interface Props {
   entry: CreditEntryType;

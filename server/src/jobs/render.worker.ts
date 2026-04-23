@@ -25,7 +25,7 @@ async function ensureBundle() {
   if (bundlePromise) return bundlePromise;
 
   bundlePromise = (async () => {
-    console.log('📦 [RenderWorker] Bundling cinematic assets...');
+    console.log('📦 [RenderWorker] Bundling cinematic assets...', path.resolve(__dirname, '../../../client/packages/shared'));
     return await bundle({
       entryPoint,
       onProgress: (p: any) => {
@@ -34,9 +34,16 @@ async function ensureBundle() {
           console.log(`Bundling: ${Math.round(p * 100)}%`);
         }
       },
-      webpackConfig: (config: any) => ({
+      webpackOverride: (config: any) => ({
         ...config,
         cache: false,
+        resolve: {
+          ...config.resolve,
+          alias: {
+            ...(config.resolve?.alias || {}),
+            '@shared': path.resolve(__dirname, '../../../client/packages/shared'),
+          },
+        },
       }),
     } as any);
   })();
@@ -99,9 +106,16 @@ const chunkWorker = new Worker<RenderChunkJobData>(
       parentId, // Pass parentId so the socket bridge can forward it
     });
 
+    let compositionId = 'CreditsRoll';
+    if (template.layout.layoutType === 'title-cards') {
+      compositionId = 'TitleCards';
+    } else if (layout.columns > 1) {
+      compositionId = 'MultiColumn';
+    }
+
     const composition = await selectComposition({
       serveUrl: currentBundle,
-      id: layout.columns > 1 ? 'MultiColumn' : 'CreditsRoll',
+      id: compositionId,
       inputProps: {
         creditId,
         templateId,

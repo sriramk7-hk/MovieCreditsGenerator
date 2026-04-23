@@ -31,6 +31,9 @@ export interface LayoutConfig {
   columns: 1 | 2 | 3;
   scrollSpeed: number;      // pixels per second
   fps: 30 | 60;
+  layoutType?: 'scroll' | 'title-cards' | 'split-screen' | 'kinetic';
+  animationType?: 'fade' | 'slide' | 'zoom';
+  secondsPerCard?: number;
   resolution: {
     width: 1920 | 3840 | 7680;
     height: 1080 | 2160 | 4320;
@@ -97,6 +100,7 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     columns: 1,
     scrollSpeed: 50,
     fps: 30,
+    layoutType: 'scroll',
     resolution: { width: 1920, height: 1080 },
   },
 };

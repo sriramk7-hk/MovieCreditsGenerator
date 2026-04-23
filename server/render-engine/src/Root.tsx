@@ -2,8 +2,9 @@ import React from 'react';
 import { Composition, registerRoot } from 'remotion';
 import { CreditsRoll, CreditsRollProps } from './compositions/CreditsRoll';
 import { MultiColumn, MultiColumnProps } from './compositions/MultiColumn';
+import { TitleCardLayout } from './compositions/TitleCardLayout';
 
-import { DEFAULT_TEMPLATE } from '../../../shared/types/template.types';
+import { DEFAULT_TEMPLATE } from '@shared/types/template.types';
 
 // Default composition props for preview
 const defaultSingleProps: CreditsRollProps = {
@@ -52,6 +53,32 @@ export const RemotionRoot: React.FC = () => {
         calculateMetadata={({ props }: any) => {
           const fps = props.fps || 30;
           const duration = Math.ceil((props.totalHeightPx / props.scrollSpeed) * fps);
+          return {
+            durationInFrames: Math.max(1, duration),
+            fps,
+          };
+        }}
+      />
+      <Composition
+        id="TitleCards"
+        component={TitleCardLayout as any}
+        durationInFrames={100}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={defaultSingleProps}
+        calculateMetadata={({ props }: any) => {
+          const fps = props.fps || 30;
+          const secondsPerCard = props.template?.layout?.secondsPerCard || 3;
+
+          // Count total cards (1 per dept + 1 per role)
+          let cardCount = 0;
+          props.departments?.forEach((d: any) => {
+            cardCount += 1; // Dept header
+            cardCount += d.roles.length; // Each role card
+          });
+
+          const duration = Math.ceil(cardCount * secondsPerCard * fps);
           return {
             durationInFrames: Math.max(1, duration),
             fps,

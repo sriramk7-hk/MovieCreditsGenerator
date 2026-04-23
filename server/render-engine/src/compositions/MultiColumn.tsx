@@ -1,6 +1,6 @@
 import React from 'react';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
-import { Department } from '../../../../shared/types/credit.types';
+import { Department } from '@shared/types/credit.types';
 import { CreditsRollProps } from './CreditsRoll';
 import { DepartmentHeader } from '../components/DepartmentHeader';
 import { CreditEntry } from '../components/CreditEntry';
@@ -28,7 +28,7 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
     set.add(fonts.departmentHeader.family);
     set.add(fonts.roleTitle.family);
     set.add(fonts.entryName.family);
-    
+
     departments.forEach(d => {
       if (d.styleOverride?.fontFamily) set.add(d.styleOverride.fontFamily);
       d.roles.forEach(r => {
@@ -58,10 +58,10 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
         <div style={{ height: spacing.topPadding }} />
         {departments.map((dept) => (
           <div key={dept.id} style={{ marginBottom: spacing.departmentGap }}>
-            <DepartmentHeader 
-              name={dept.name} 
-              color={dept.styleOverride?.color ?? colors.departmentHeader} 
-              fontFamily={dept.styleOverride?.fontFamily ?? fonts.departmentHeader.family} 
+            <DepartmentHeader
+              name={dept.name}
+              color={dept.styleOverride?.color ?? colors.departmentHeader}
+              fontFamily={dept.styleOverride?.fontFamily ?? fonts.departmentHeader.family}
               lineHeight={spacing.lineHeight}
             />
             {dept.roles.map((role) => (
@@ -84,12 +84,12 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>
                   {role.entries.map((entry) => (
                     <div key={entry.id} style={{ width: colWidth, boxSizing: 'border-box', padding: '0 8px' }}>
-                      <CreditEntry 
-                        entry={entry} 
-                        color={entry.styleOverride?.color ?? colors.entryName} 
-                        lineHeight={spacing.lineHeight} 
+                      <CreditEntry
+                        entry={entry}
+                        color={entry.styleOverride?.color ?? colors.entryName}
+                        lineHeight={spacing.lineHeight}
                         entryGap={spacing.entryGap}
-                        fontFamily={entry.styleOverride?.fontFamily ?? fonts.entryName.family} 
+                        fontFamily={entry.styleOverride?.fontFamily ?? fonts.entryName.family}
                       />
                     </div>
                   ))}

@@ -1,10 +1,10 @@
 import React from 'react';
 import { useCurrentFrame, useVideoConfig, interpolate, Easing } from 'remotion';
-import { Department } from '../../../../shared/types/credit.types';
+import { Department } from '@shared/types/credit.types';
 import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
 import { DepartmentHeader } from '../components/DepartmentHeader';
 
-import { TemplateObject } from '../../../../shared/types/template.types';
+import { TemplateObject } from '@shared/types/template.types';
 import { FontLoader, getFontFamily } from '../components/FontLoader';
 
 export interface CreditsRollProps {
@@ -35,7 +35,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
     set.add(fonts.departmentHeader.family);
     set.add(fonts.roleTitle.family);
     set.add(fonts.entryName.family);
-    
+
     // Overrides
     departments.forEach(d => {
       if (d.styleOverride?.fontFamily) set.add(d.styleOverride.fontFamily);
@@ -74,10 +74,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
         <div style={{ height: spacing.topPadding }} />
         {departments.map((dept) => (
           <div key={dept.id} style={{ marginBottom: spacing.departmentGap }}>
-            <DepartmentHeader 
-              name={dept.name} 
-              color={dept.styleOverride?.color ?? colors.departmentHeader} 
-              fontFamily={dept.styleOverride?.fontFamily ?? fonts.departmentHeader.family} 
+            <DepartmentHeader
+              name={dept.name}
+              color={dept.styleOverride?.color ?? colors.departmentHeader}
+              fontFamily={dept.styleOverride?.fontFamily ?? fonts.departmentHeader.family}
               lineHeight={spacing.lineHeight}
             />
             {dept.roles.map((role) => (
@@ -98,13 +98,13 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                   </div>
                 )}
                 {role.entries.map((entry) => (
-                  <CreditEntryComp 
-                    key={entry.id} 
-                    entry={entry} 
-                    color={entry.styleOverride?.color ?? colors.entryName} 
-                    lineHeight={spacing.lineHeight} 
+                  <CreditEntryComp
+                    key={entry.id}
+                    entry={entry}
+                    color={entry.styleOverride?.color ?? colors.entryName}
+                    lineHeight={spacing.lineHeight}
                     entryGap={spacing.entryGap}
-                    fontFamily={entry.styleOverride?.fontFamily ?? fonts.entryName.family} 
+                    fontFamily={entry.styleOverride?.fontFamily ?? fonts.entryName.family}
                   />
                 ))}
               </div>

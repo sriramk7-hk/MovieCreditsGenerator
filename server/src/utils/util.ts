@@ -11,6 +11,30 @@ async function seedBuiltInTemplates(): Promise<void> {
         { ...DEFAULT_TEMPLATE, name: 'Classic Cinema', genre: 'classic' },
         {
             ...DEFAULT_TEMPLATE,
+            name: 'Epic Opening',
+            genre: 'classic',
+            layout: { ...DEFAULT_TEMPLATE.layout, layoutType: 'title-cards', secondsPerCard: 4, animationType: 'zoom' },
+            colors: { ...DEFAULT_TEMPLATE.colors, departmentHeader: '#FFD700', roleTitle: '#C0C0C0' },
+            fonts: {
+                departmentHeader: { family: 'Cinzel', weight: 700, style: 'normal' },
+                roleTitle: { family: 'EB Garamond', weight: 400, style: 'italic' },
+                entryName: { family: 'Cinzel', weight: 400, style: 'normal' },
+            }
+        },
+        {
+            ...DEFAULT_TEMPLATE,
+            name: 'VFX Master',
+            genre: 'action',
+            layout: { ...DEFAULT_TEMPLATE.layout, layoutType: 'scroll', columns: 3, scrollSpeed: 80 },
+            spacing: { ...DEFAULT_TEMPLATE.spacing, lineHeight: 40, departmentGap: 100, roleGap: 20 },
+            fonts: {
+                departmentHeader: { family: 'Inter', weight: 800, style: 'normal' },
+                roleTitle: { family: 'Inter', weight: 600, style: 'normal' },
+                entryName: { family: 'Inter', weight: 400, style: 'normal' },
+            }
+        },
+        {
+            ...DEFAULT_TEMPLATE,
             name: 'Horror Night',
             genre: 'horror',
             colors: { background: '#000000', entryName: '#F0F0F0', roleTitle: '#AA0000', departmentHeader: '#8B0000', accent: '#FF0000' },

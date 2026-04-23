@@ -40,8 +40,19 @@ const TemplateModelSchema = new Schema<TemplateDocument>(
       bottomPadding: { type: Number, required: true },
     },
     layout: {
+      layoutType: { 
+        type: String, 
+        enum: ['scroll', 'title-cards', 'split-screen', 'kinetic'], 
+        default: 'scroll' 
+      },
       columns: { type: Number, enum: [1, 2, 3], default: 1 },
       scrollSpeed: { type: Number, required: true },
+      secondsPerCard: { type: Number, default: 3 },
+      animationType: { 
+        type: String, 
+        enum: ['fade', 'slide', 'zoom'], 
+        default: 'fade' 
+      },
       fps: { type: Number, enum: [30, 60], default: 30 },
       resolution: {
         width: { type: Number, required: true },

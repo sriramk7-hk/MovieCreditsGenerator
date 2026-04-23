@@ -42,12 +42,19 @@ Output format:
 const TEMPLATE_SYSTEM_PROMPT = `
 You are a cinematographic design assistant. When asked to create a credits template, you must call the "apply_template" function with a valid TemplateObject JSON. 
 
-Always respond with a function call - never plain text. Base fonts and colors on the genre/mood described.
-Common genre palettes:
-- Horror: #000000 bg, blood red headers (#8B0000), ghostly white text
-- Romance: dark rose bg (#1a0a0f), gold headers, soft cream text
-- Sci-Fi: deep navy bg, cyan headers (#00FFFF), white text
-- Classic: pure black bg, gold headers (#FFD700), white text
+Always respond with a function call - never plain text. 
+
+LAYOUT TYPES:
+1. "scroll": Classic vertical moving credits. Focus on scrollSpeed (50-100) and readability.
+2. "title-cards": Names appear one by one. Focus on secondsPerCard (2.5-4.0) and animationType ('fade', 'zoom'). Perfect for Main Cast.
+3. "split-screen": Credits on one side, placeholder on other.
+4. "kinetic": High-energy animated typography.
+
+Base fonts and colors on the genre/mood described.
+- Horror: #000000 bg, blood red headers (#8B0000), ghostly white text. Use "kinetic" or "scroll".
+- Romance: dark rose bg (#1a0a0f), gold headers, soft cream text. Use "title-cards" or "scroll".
+- Sci-Fi: deep navy bg, cyan headers (#00FFFF), white text. Use "kinetic".
+- Classic: pure black bg, gold headers (#FFD700), white text. Use "scroll".
 `;
 
 export class GeminiService {
@@ -57,7 +64,6 @@ export class GeminiService {
     if (this.model) return this.model;
 
     const apiKey = process.env.GEMINI_API_KEY;
-    console.log("API KEY", apiKey);
     if (!apiKey || apiKey === 'your_gemini_api_key_here') {
       throw new Error('GEMINI_API_KEY is not configured or is a placeholder');
     }
@@ -127,7 +133,7 @@ export class GeminiService {
   /**
    * Generate a TemplateObject from a natural language description (Director's Assistant).
    */
-  async generateTemplate(userPrompt: string): Promise<Partial<TemplateObject>> {
+  async generateTemplate(userPrompt: string, preferredLayoutType?: string): Promise<Partial<TemplateObject>> {
     const model = this.getModel();
 
     const tools = [
@@ -184,7 +190,10 @@ export class GeminiService {
                 layout: {
                   type: 'object',
                   properties: {
+                    layoutType: { type: 'string', enum: ['scroll', 'title-cards', 'split-screen', 'kinetic'] },
                     scrollSpeed: { type: 'number' },
+                    secondsPerCard: { type: 'number' },
+                    animationType: { type: 'string', enum: ['fade', 'slide', 'zoom'] },
                     columns: { type: 'number' },
                   },
                 },
@@ -196,8 +205,10 @@ export class GeminiService {
       },
     ];
 
+    const typeContext = preferredLayoutType ? `The user specifically wants the "${preferredLayoutType}" format.` : "";
+
     const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: `${TEMPLATE_SYSTEM_PROMPT}\n\nUser request: "${userPrompt}"` }] }],
+      contents: [{ role: 'user', parts: [{ text: `${TEMPLATE_SYSTEM_PROMPT}\n\n${typeContext}\n\nUser request: "${userPrompt}"` }] }],
       tools: tools as Parameters<GenerativeModel['generateContent']>[0] extends { tools?: infer T } ? T : never,
     });
 

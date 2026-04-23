@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { connectSocket, disconnectSocket, joinJobRoom, onJobProgress, onJobCompleted, onJobFailed } from '../lib/socket';
+import { api } from '@/lib/api';
 import { FileDropzone } from '../components/upload/FileDropzone';
+import { RecentProjectsList } from '../components/home/RecentProjectsList';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 
@@ -14,18 +16,30 @@ const FEATURES = [
   { icon: '🎭', title: 'Director\'s Assistant', desc: 'Describe a genre or mood. The AI generates a matching template via function calling.' },
 ];
 
-const SAMPLE_PROJECTS = [
-  { id: 'sample-1', name: 'The Seventh Gate', entries: 60, genre: 'Fantasy Epic', color: '#C9A84C' },
-  { id: 'sample-2', name: 'Midnight Protocol', entries: 124, genre: 'Sci-Fi Thriller', color: '#00D4FF' },
-  { id: 'sample-3', name: 'La Dernière Valse', entries: 48, genre: 'Romance', color: '#E85D9A' },
-];
-
 export default function DashboardPage() {
   const router = useRouter();
   const [parseJobId, setParseJobId] = useState<string | null>(null);
   const [parseStatus, setParseStatus] = useState<'idle' | 'parsing' | 'done'>('idle');
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState('AI is parsing your crew list...');
+  
+  const [projects, setProjects] = useState<any[]>([]);
+  const [isLoadingProjects, setIsLoadingProjects] = useState(true);
+
+  const fetchProjects = useCallback(async () => {
+    try {
+      const data = await api.credits.list();
+      setProjects(data.credits);
+    } catch (e) {
+      console.error('Failed to fetch projects', e);
+    } finally {
+      setIsLoadingProjects(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
 
   const handleJobStarted = useCallback((creditId: string, jobId: string) => {
     setParseJobId(jobId);
@@ -67,7 +81,7 @@ export default function DashboardPage() {
   }, [router]);
 
   return (
-    <main style={{ minHeight: '100vh', background: 'var(--bg-canvas)', paddingBottom: 10 }}>
+    <main style={{ minHeight: '100vh', background: 'var(--bg-canvas)', paddingBottom: 60 }}>
       {/* Ambient glow */}
       <div style={{
         position: 'fixed', top: -200, left: '50%', transform: 'translateX(-50%)',
@@ -152,6 +166,8 @@ export default function DashboardPage() {
           </div>
         </section>
 
+        {/* Recent Projects Section */}
+        <RecentProjectsList projects={projects} isLoading={isLoadingProjects} />
 
         {/* Features */}
         <section style={{ marginBottom: 80 }}>

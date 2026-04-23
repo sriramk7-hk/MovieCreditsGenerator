@@ -6,30 +6,14 @@ import { useTemplateStore } from '../../store/templateStore';
 import { ALL_FONT_NAMES } from '@/lib/fonts';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const GOOGLE_FONTS = ALL_FONT_NAMES;
+// Modular Settings Components
+import { ScrollSettings } from './settings/ScrollSettings';
+import { CardSettings } from './settings/CardSettings';
+import { SpacingSettings } from './settings/SpacingSettings';
 
-interface SliderRowProps {
-  label: string; value: number; min: number; max: number; step?: number;
-  onChange: (v: number) => void; unit?: string;
-}
-function SliderRow({ label, value, min, max, step = 1, onChange, unit = '' }: SliderRowProps) {
-  return (
-    <div style={{ marginBottom: 14 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
-        <span style={{ fontSize: 12, color: 'var(--gold-20)' }}>{value}{unit}</span>
-      </div>
-      <Slider
-        value={[value]} min={min} max={max} step={step}
-        onValueChange={(val) => onChange(Array.isArray(val) ? val[0] : val)}
-        className="[&_[data-slot=slider-range]]:bg-[var(--gold-30)] [&_[data-slot=slider-thumb]]:border-[var(--gold-30)]"
-      />
-    </div>
-  );
-}
+const GOOGLE_FONTS = ALL_FONT_NAMES;
 
 interface ColorFieldProps { label: string; value: string; onChange: (v: string) => void }
 function ColorField({ label, value, onChange }: ColorFieldProps) {
@@ -107,18 +91,21 @@ export function StylePanel() {
     entryName: mods.fonts?.entryName ?? template?.fonts.entryName ?? { family: 'Inter', weight: 400, style: 'normal' },
   };
   const currentLayout = {
+    layoutType: mods.layout?.layoutType ?? template?.layout.layoutType ?? 'scroll',
     columns: mods.layout?.columns ?? template?.layout.columns ?? 1,
-    scrollSpeed: mods.layout?.scrollSpeed ?? template?.layout.scrollSpeed ?? 100,
-    fps: mods.layout?.fps ?? template?.layout.fps ?? 60,
+    scrollSpeed: mods.layout?.scrollSpeed ?? template?.layout.scrollSpeed ?? 50,
+    secondsPerCard: mods.layout?.secondsPerCard ?? template?.layout.secondsPerCard ?? 3,
+    animationType: mods.layout?.animationType ?? template?.layout.animationType ?? 'fade',
+    fps: mods.layout?.fps ?? template?.layout.fps ?? 30,
     resolution: mods.layout?.resolution ?? template?.layout.resolution ?? { width: 1920, height: 1080 },
   };
   const currentSpacing = {
-    lineHeight: mods.spacing?.lineHeight ?? template?.spacing.lineHeight ?? 40,
-    departmentGap: mods.spacing?.departmentGap ?? template?.spacing.departmentGap ?? 60,
+    lineHeight: mods.spacing?.lineHeight ?? template?.spacing.lineHeight ?? 48,
+    departmentGap: mods.spacing?.departmentGap ?? template?.spacing.departmentGap ?? 80,
     roleGap: mods.spacing?.roleGap ?? template?.spacing.roleGap ?? 40,
-    entryGap: mods.spacing?.entryGap ?? template?.spacing.entryGap ?? 20,
-    topPadding: mods.spacing?.topPadding ?? template?.spacing.topPadding ?? 100,
-    bottomPadding: mods.spacing?.bottomPadding ?? template?.spacing.bottomPadding ?? 100,
+    entryGap: mods.spacing?.entryGap ?? template?.spacing.entryGap ?? 12,
+    topPadding: mods.spacing?.topPadding ?? template?.spacing.topPadding ?? 1080,
+    bottomPadding: mods.spacing?.bottomPadding ?? template?.spacing.bottomPadding ?? 1080,
   };
 
   // Sync CSS vars dynamically incorporating modifications
@@ -227,25 +214,36 @@ export function StylePanel() {
 
       <p className="section-label" style={{ marginBottom: 12 }}>Timing &amp; Layout</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        <SliderRow label="Scroll Speed" value={currentLayout.scrollSpeed} min={10} max={200} unit=" px/s"
-          onChange={(v) => updateTemplateModifications({ layout: { ...currentLayout, scrollSpeed: v } as any })} />
-        <SliderRow label="Line Height" value={currentSpacing.lineHeight} min={24} max={120} unit="px"
-          onChange={(v) => updateTemplateModifications({ spacing: { ...currentSpacing, lineHeight: v } as any })} />
-        <SliderRow label="Dept Gap" value={currentSpacing.departmentGap} min={20} max={200} unit="px"
-          onChange={(v) => updateTemplateModifications({ spacing: { ...currentSpacing, departmentGap: v } as any })} />
-        <div style={{ marginBottom: 8 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Columns</p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {([1, 2, 3] as const).map((c) => (
-              <Button key={c} size="sm" style={{ flex: 1 }}
-                variant={currentLayout.columns === c ? 'gold' : 'secondary'}
-                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, columns: c } as any })}
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Layout Mode</p>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {(['scroll', 'title-cards', 'kinetic'] as const).map((type) => (
+              <Button key={type} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                variant={currentLayout.layoutType === type ? 'gold' : 'secondary'}
+                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, layoutType: type } as any })}
               >
-                {c} col
+                {type === 'title-cards' ? 'Cards' : type.charAt(0).toUpperCase() + type.slice(1)}
               </Button>
             ))}
           </div>
         </div>
+
+        {currentLayout.layoutType === 'scroll' ? (
+          <ScrollSettings 
+            currentLayout={currentLayout} 
+            updateLayout={(l) => updateTemplateModifications({ layout: l })} 
+          />
+        ) : (
+          <CardSettings 
+            currentLayout={currentLayout} 
+            updateLayout={(l) => updateTemplateModifications({ layout: l })} 
+          />
+        )}
+
+        <SpacingSettings 
+            currentSpacing={currentSpacing} 
+            updateSpacing={(s) => updateTemplateModifications({ spacing: s })} 
+        />
       </div>
 
       <p className="section-label" style={{ marginBottom: 12 }}>Resolution</p>
