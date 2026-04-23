@@ -109,6 +109,10 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     let compositionId = 'CreditsRoll';
     if (template.layout.layoutType === 'title-cards') {
       compositionId = 'TitleCards';
+    } else if (template.layout.layoutType === 'kinetic') {
+      compositionId = 'Kinetic';
+    } else if (template.layout.layoutType === 'split-screen') {
+      compositionId = 'SplitScreen';
     } else if (layout.columns > 1) {
       compositionId = 'MultiColumn';
     }

@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { CardPreview } from './CardPreview';
 import { ScrollPreview } from './ScrollPreview';
+import { KineticPreview } from './KineticPreview';
+import { SplitScreenPreview } from './SplitScreenPreview';
 
 
 export function LivePreview({
@@ -119,6 +121,19 @@ export function LivePreview({
         <div style={{ width: '100%', height: '100%' }}>
             {layoutType === 'scroll' ? (
                 <ScrollPreview 
+                    schema={schema}
+                    template={template}
+                    currentY={currentY}
+                    columns={columns}
+                />
+            ) : layoutType === 'kinetic' ? (
+                <KineticPreview 
+                    schema={schema}
+                    template={template}
+                    elapsed={elapsed}
+                />
+            ) : layoutType === 'split-screen' ? (
+                <SplitScreenPreview 
                     schema={schema}
                     template={template}
                     currentY={currentY}

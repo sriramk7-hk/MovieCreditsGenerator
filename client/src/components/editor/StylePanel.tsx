@@ -216,19 +216,21 @@ export function StylePanel() {
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
         <div style={{ marginBottom: 16 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Layout Mode</p>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {(['scroll', 'title-cards', 'kinetic'] as const).map((type) => (
-              <Button key={type} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {(['scroll', 'title-cards', 'kinetic', 'split-screen'] as const).map((type) => (
+              <Button key={type} size="sm" style={{ flex: '1 1 45%', fontSize: 10, padding: '0 4px', marginBottom: 4 }}
                 variant={currentLayout.layoutType === type ? 'gold' : 'secondary'}
                 onClick={() => updateTemplateModifications({ layout: { ...currentLayout, layoutType: type } as any })}
               >
-                {type === 'title-cards' ? 'Cards' : type.charAt(0).toUpperCase() + type.slice(1)}
+                {type === 'title-cards' ? 'Cards' : 
+                 type === 'split-screen' ? 'Split' :
+                 type.charAt(0).toUpperCase() + type.slice(1)}
               </Button>
             ))}
           </div>
         </div>
 
-        {currentLayout.layoutType === 'scroll' ? (
+        {(currentLayout.layoutType === 'scroll' || currentLayout.layoutType === 'split-screen') ? (
           <ScrollSettings 
             currentLayout={currentLayout} 
             updateLayout={(l) => updateTemplateModifications({ layout: l })} 
