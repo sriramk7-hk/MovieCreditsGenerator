@@ -34,6 +34,8 @@ export interface LayoutConfig {
   layoutType?: 'scroll' | 'title-cards' | 'split-screen' | 'kinetic';
   animationType?: 'fade' | 'slide' | 'zoom';
   secondsPerCard?: number;
+  splitPosition?: 'left' | 'right' | 'top' | 'bottom';
+  splitRatio?: number; // 0.1 to 0.9, defines the visual side percentage
   resolution: {
     width: 1920 | 3840 | 7680;
     height: 1080 | 2160 | 4320;
@@ -101,6 +103,8 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     scrollSpeed: 50,
     fps: 30,
     layoutType: 'scroll',
+    splitPosition: 'right',
+    splitRatio: 0.5,
     resolution: { width: 1920, height: 1080 },
   },
 };

@@ -45,6 +45,24 @@ async function seedBuiltInTemplates(): Promise<void> {
             genre: 'scifi',
             colors: { background: '#050A18', entryName: '#E0FFFF', roleTitle: '#00D4FF', departmentHeader: '#00FFFF', accent: '#7B2FBE' },
         },
+        {
+            ...DEFAULT_TEMPLATE,
+            name: 'Modern Broadcast',
+            genre: 'modern',
+            layout: { 
+                ...DEFAULT_TEMPLATE.layout, 
+                layoutType: 'split-screen', 
+                splitPosition: 'bottom', 
+                splitRatio: 0.7,
+                scrollSpeed: 100
+            },
+            colors: { background: '#1A1A1A', entryName: '#FFFFFF', roleTitle: '#00D4FF', departmentHeader: '#FFFFFF', accent: '#00D4FF' },
+            fonts: {
+                departmentHeader: { family: 'Inter', weight: 800, style: 'normal' },
+                roleTitle: { family: 'Inter', weight: 400, style: 'normal' },
+                entryName: { family: 'Inter', weight: 600, style: 'normal' },
+            }
+        },
     ];
 
     await TemplateModel.insertMany(builtIns.map((t) => ({ ...t, createdAt: new Date(), updatedAt: new Date() })));

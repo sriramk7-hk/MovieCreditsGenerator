@@ -138,6 +138,7 @@ export function LivePreview({
                     template={template}
                     currentY={currentY}
                     columns={columns}
+                    elapsed={elapsed}
                 />
             ) : (
                 <CardPreview 

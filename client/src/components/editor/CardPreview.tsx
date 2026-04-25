@@ -73,7 +73,28 @@ export function CardPreview({
   
   // Simple internal progress for the card animation
   const cardProgress = (elapsed % secondsPerCard) / secondsPerCard;
-  const opacity = cardProgress < 0.1 ? cardProgress * 10 : cardProgress > 0.9 ? (1 - cardProgress) * 10 : 1;
+  const animationType = template.layout.animationType || 'fade';
+
+  // Calculate generic fade (often combined with other effects for smoothness)
+  const fadeOpacity = cardProgress < 0.1 ? cardProgress * 10 : cardProgress > 0.9 ? (1 - cardProgress) * 10 : 1;
+  
+  let opacity = 1;
+  let transform = 'none';
+
+  if (animationType === 'fade') {
+    opacity = fadeOpacity;
+    transform = `scale(${1 + cardProgress * 0.05})`; // subtle zoom even on fade
+  } else if (animationType === 'slide') {
+    opacity = fadeOpacity;
+    // Slide up: starts lower, ends higher
+    const slideOffset = cardProgress < 0.1 ? (1 - cardProgress * 10) * 50 : cardProgress > 0.9 ? -(cardProgress - 0.9) * 10 * 50 : 0;
+    transform = `translateY(${slideOffset}px)`;
+  } else if (animationType === 'zoom') {
+    opacity = fadeOpacity;
+    // Zoom in: starts small, ends large
+    const scaleValue = cardProgress < 0.1 ? 0.8 + (cardProgress * 10 * 0.2) : cardProgress > 0.9 ? 1 + ((cardProgress - 0.9) * 10 * 0.2) : 1;
+    transform = `scale(${scaleValue})`;
+  }
 
   return (
     <div 
@@ -87,10 +108,11 @@ export function CardPreview({
         background: template.colors.background,
         textAlign: 'center',
         padding: 40,
+        overflow: 'hidden',
       }}
     >
       {activeCard && (
-        <div style={{ opacity, transition: 'opacity 0.3s ease-out', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ opacity, transform, willChange: 'opacity, transform', display: 'flex', flexDirection: 'column', gap: 16 }}>
           {activeCard.type === 'header' ? (
             <h1 style={{ ...activeCard.style, margin: 0 }}>{activeCard.title}</h1>
           ) : (

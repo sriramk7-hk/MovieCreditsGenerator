@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ScrollSettings } from './settings/ScrollSettings';
 import { CardSettings } from './settings/CardSettings';
 import { SpacingSettings } from './settings/SpacingSettings';
+import { SplitScreenSettings } from './settings/SplitScreenSettings';
 
 const GOOGLE_FONTS = ALL_FONT_NAMES;
 
@@ -97,6 +98,8 @@ export function StylePanel() {
     secondsPerCard: mods.layout?.secondsPerCard ?? template?.layout.secondsPerCard ?? 3,
     animationType: mods.layout?.animationType ?? template?.layout.animationType ?? 'fade',
     fps: mods.layout?.fps ?? template?.layout.fps ?? 30,
+    splitPosition: mods.layout?.splitPosition ?? template?.layout.splitPosition ?? 'right',
+    splitRatio: mods.layout?.splitRatio ?? template?.layout.splitRatio ?? 0.5,
     resolution: mods.layout?.resolution ?? template?.layout.resolution ?? { width: 1920, height: 1080 },
   };
   const currentSpacing = {
@@ -231,10 +234,18 @@ export function StylePanel() {
         </div>
 
         {(currentLayout.layoutType === 'scroll' || currentLayout.layoutType === 'split-screen') ? (
-          <ScrollSettings 
-            currentLayout={currentLayout} 
-            updateLayout={(l) => updateTemplateModifications({ layout: l })} 
-          />
+          <>
+            <ScrollSettings 
+              currentLayout={currentLayout} 
+              updateLayout={(l) => updateTemplateModifications({ layout: l })} 
+            />
+            {currentLayout.layoutType === 'split-screen' && (
+              <SplitScreenSettings 
+                currentLayout={currentLayout} 
+                updateLayout={(l) => updateTemplateModifications({ layout: l })} 
+              />
+            )}
+          </>
         ) : (
           <CardSettings 
             currentLayout={currentLayout} 

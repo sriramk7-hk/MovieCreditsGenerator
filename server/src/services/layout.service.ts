@@ -83,7 +83,28 @@ export function calculateLayout(
   }
 
   const finalHeight = calculateTotalHeight(schema, effectiveTemplate);
-  const totalDurationSeconds = finalHeight / effectivePps;
+  let totalDurationSeconds = finalHeight / effectivePps;
+
+  // Adjust duration for non-scroll formats based on item counts
+  const layoutType = effectiveTemplate.layout.layoutType || 'scroll';
+  if (layoutType === 'title-cards') {
+    const secondsPerCard = effectiveTemplate.layout.secondsPerCard || 3;
+    let cardCount = 0;
+    schema.departments.forEach((d) => {
+      cardCount += 1; // Dept header
+      cardCount += d.roles.length; // Role cards
+    });
+    totalDurationSeconds = cardCount * secondsPerCard;
+  } else if (layoutType === 'kinetic') {
+    const secondsPerItem = 2.5; // Matches KineticLayout logic
+    let itemCount = 0;
+    schema.departments.forEach((d) => {
+      itemCount += 1;
+      itemCount += d.roles.length;
+    });
+    totalDurationSeconds = itemCount * secondsPerItem;
+  }
+
   const totalFrames = Math.ceil(totalDurationSeconds * layout.fps);
   const chunkCount = Math.max(1, Math.ceil(totalDurationSeconds / CHUNK_DURATION_SECONDS));
 

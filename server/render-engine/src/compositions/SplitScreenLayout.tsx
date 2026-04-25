@@ -3,6 +3,7 @@ import { AbsoluteFill } from 'remotion';
 import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { CreditsRoll } from './CreditsRoll';
+import { HorizontalTicker } from '../components/HorizontalTicker';
 
 export interface SplitScreenProps {
   departments: Department[];
@@ -13,39 +14,64 @@ export interface SplitScreenProps {
 }
 
 export const SplitScreenLayout: React.FC<SplitScreenProps> = (props) => {
-  const { template } = props;
+  const { template, scrollSpeed, departments } = props;
   
-  // For now, let's assume a 50/50 split. 
-  // Credits on the right, Placeholder/Image on the left.
-  
+  const position = template.layout.splitPosition || 'right';
+  const ratio = template.layout.splitRatio || 0.5;
+
+  const isHorizontal = position === 'top' || position === 'bottom';
+  const visualFlex = ratio;
+  const creditsFlex = 1 - ratio;
+
+  // Determine flex direction based on position
+  let flexDirection: 'row' | 'row-reverse' | 'column' | 'column-reverse' = 'row';
+  if (position === 'left') flexDirection = 'row-reverse'; // Visual on right, Credits on left
+  if (position === 'right') flexDirection = 'row';        // Visual on left, Credits on right
+  if (position === 'top') flexDirection = 'column-reverse'; // Visual on bottom, Credits on top
+  if (position === 'bottom') flexDirection = 'column';      // Visual on top, Credits on bottom
+
   return (
-    <AbsoluteFill style={{ background: template.colors.background, display: 'flex', flexDirection: 'row' }}>
-      {/* Visual Content Side (Left) */}
+    <AbsoluteFill style={{ background: template.colors.background, display: 'flex', flexDirection }}>
+      {/* Visual Content Side */}
       <div style={{ 
-        flex: 1, 
-        height: '100%', 
+        flex: visualFlex, 
+        width: isHorizontal ? '100%' : 'auto',
+        height: isHorizontal ? 'auto' : '100%',
         background: 'linear-gradient(135deg, #111 0%, #000 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        borderRight: '1px solid rgba(255,255,255,0.1)'
+        borderRight: !isHorizontal ? '1px solid rgba(255,255,255,0.1)' : 'none',
+        borderBottom: isHorizontal ? '1px solid rgba(255,255,255,0.1)' : 'none'
       }}>
          <div style={{ textAlign: 'center', opacity: 0.3 }}>
-            <div style={{ fontSize: 80, marginBottom: 20 }}>🎬</div>
-            <p style={{ color: '#fff', fontSize: 18, letterSpacing: '0.2em', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: isHorizontal ? 40 : 80, marginBottom: 20 }}>🎬</div>
+            <p style={{ color: '#fff', fontSize: isHorizontal ? 12 : 18, letterSpacing: '0.2em', textTransform: 'uppercase' }}>
                 B-Roll Placeholder
             </p>
          </div>
       </div>
 
-      {/* Credits Side (Right) */}
-      <div style={{ flex: 1, height: '100%', position: 'relative' }}>
-        <CreditsRoll {...props} />
+      {/* Credits Side */}
+      <div style={{ 
+          flex: creditsFlex, 
+          position: 'relative', 
+          overflow: 'hidden',
+          width: isHorizontal ? '100%' : 'auto',
+          height: isHorizontal ? 'auto' : '100%',
+      }}>
+        {isHorizontal ? (
+           <HorizontalTicker departments={departments} template={template} scrollSpeed={scrollSpeed * 2} />
+        ) : (
+           <CreditsRoll {...props} />
+        )}
         
         {/* Subtle vignette for the credits side */}
         <div style={{ 
             position: 'absolute', inset: 0, 
-            background: 'linear-gradient(to right, rgba(0,0,0,0.4) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.4) 100%)',
+            background: isHorizontal 
+                ? 'linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.4) 100%)'
+                : 'linear-gradient(to right, rgba(0,0,0,0.4) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.4) 100%)',
             pointerEvents: 'none'
         }} />
       </div>

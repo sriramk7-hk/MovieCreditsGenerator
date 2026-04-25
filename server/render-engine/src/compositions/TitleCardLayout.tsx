@@ -74,21 +74,44 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, templat
 
   const frameInCard = frame % framesPerCard;
 
-  // Cinematic Fade Animation
-  const opacity = interpolate(
+  const animationType = template.layout.animationType || 'fade';
+
+  // Cinematic Fade Animation (baseline for all effects)
+  const fadeOpacity = interpolate(
     frameInCard,
     [0, 15, framesPerCard - 15, framesPerCard],
     [0, 1, 1, 0],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
 
-  // Subtle Zoom-in Animation
-  const scale = interpolate(
-    frameInCard,
-    [0, framesPerCard],
-    [1, 1.05],
-    { easing: Easing.out(Easing.quad) }
-  );
+  let opacity = 1;
+  let transform = 'none';
+
+  if (animationType === 'fade') {
+    opacity = fadeOpacity;
+    const scale = interpolate(frameInCard, [0, framesPerCard], [1, 1.05], { easing: Easing.out(Easing.quad) });
+    transform = `scale(${scale})`;
+  } else if (animationType === 'slide') {
+    opacity = fadeOpacity;
+    // Slide up: starts lower (+50px), ends higher (-50px)
+    const translateY = interpolate(
+      frameInCard,
+      [0, 15, framesPerCard - 15, framesPerCard],
+      [50, 0, 0, -50],
+      { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.25, 0.1, 0.25, 1) }
+    );
+    transform = `translateY(${translateY}px)`;
+  } else if (animationType === 'zoom') {
+    opacity = fadeOpacity;
+    // Zoom in: starts small (0.8), ends large (1.2)
+    const scale = interpolate(
+      frameInCard,
+      [0, 15, framesPerCard - 15, framesPerCard],
+      [0.8, 1, 1, 1.2],
+      { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.25, 0.1, 0.25, 1) }
+    );
+    transform = `scale(${scale})`;
+  }
 
   return (
     <div

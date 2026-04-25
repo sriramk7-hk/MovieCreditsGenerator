@@ -9,34 +9,45 @@ export interface KineticProps {
   template: TemplateObject;
 }
 
-const KineticEntry: React.FC<{
+export const KineticEntry: React.FC<{
   title: string;
   subtitle?: string;
   style: any;
-  frame: number;
   fps: number;
   duration: number;
-}> = ({ title, subtitle, style, frame, fps, duration }) => {
-  // Entrance animation (0 to 20 frames)
-  const entranceProgress = interpolate(frame, [0, 20], [0, 1], {
-    easing: Easing.out(Easing.exp),
-    extrapolateRight: 'clamp',
-  });
+}> = ({ title, subtitle, style, fps, duration }) => {
+  const frame = useCurrentFrame();
 
-  // Exit animation (duration-20 to duration)
-  const exitProgress = interpolate(frame, [duration - 15, duration], [0, 1], {
-    easing: Easing.in(Easing.exp),
-    extrapolateLeft: 'clamp',
-  });
+  // Base timing (staggered)
+  const roleEntrance = interpolate(frame, [0, 15], [0, 1], { easing: Easing.out(Easing.exp), extrapolateRight: 'clamp' });
+  const nameEntrance = interpolate(frame, [5, 20], [0, 1], { easing: Easing.out(Easing.exp), extrapolateRight: 'clamp' }); // 5 frames delayed
 
-  const opacity = entranceProgress * (1 - exitProgress);
-  const translateY = interpolate(entranceProgress, [0, 1], [40, 0]) + interpolate(exitProgress, [0, 1], [0, -40]);
-  const scale = interpolate(entranceProgress, [0, 1], [0.95, 1]);
+  const roleExit = interpolate(frame, [duration - 20, duration - 5], [0, 1], { easing: Easing.in(Easing.exp), extrapolateLeft: 'clamp' });
+  const nameExit = interpolate(frame, [duration - 15, duration], [0, 1], { easing: Easing.in(Easing.exp), extrapolateLeft: 'clamp' });
+
+  // Role: Slides from Left to Center, then Center to Left
+  const roleOpacity = roleEntrance * (1 - roleExit);
+  const roleTranslateX = interpolate(roleEntrance, [0, 1], [-100, 0]) + interpolate(roleExit, [0, 1], [0, -100]);
+
+  // Name: Slides from Right to Center, then Center to Right
+  const nameOpacity = nameEntrance * (1 - nameExit);
+  const nameTranslateX = interpolate(nameEntrance, [0, 1], [100, 0]) + interpolate(nameExit, [0, 1], [0, 100]);
+
+  // Determine correct style based on whether this is a header or an entry
+  const isHeader = !subtitle;
+  const mainStyle = isHeader ? style : style.name;
+  const roleStyle = isHeader ? undefined : style.role;
 
   return (
-    <div style={{ opacity, transform: `translateY(${translateY}px) scale(${scale})`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-      {subtitle && <span style={{ ...style.role }}>{subtitle}</span>}
-      <h2 style={{ ...style.name, margin: 0 }}>{title}</h2>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+      {!isHeader && (
+        <span style={{ ...roleStyle, opacity: roleOpacity, transform: `translateX(${roleTranslateX}px)` }}>
+          {subtitle}
+        </span>
+      )}
+      <h2 style={{ ...mainStyle, margin: 0, opacity: nameOpacity, transform: `translateX(${nameTranslateX}px)` }}>
+        {title}
+      </h2>
     </div>
   );
 };
@@ -105,7 +116,6 @@ export const KineticLayout: React.FC<KineticProps> = ({ departments, template })
               title={item.title} 
               subtitle={item.subtitle} 
               style={item.style} 
-              frame={useCurrentFrame()} // Note: this is relative to Sequence
               fps={fps}
               duration={framesPerItem}
             />
