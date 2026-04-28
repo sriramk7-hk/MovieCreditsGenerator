@@ -34,8 +34,8 @@ export function ScrollPreview({
         <div key={dept.id}>
           {/* Department Header Spacer */}
           <div style={{ height: template.spacing.departmentGap }} />
-          
-          <div style={{
+
+          {/* <div style={{
             color: dept.styleOverride?.color ?? template.colors.departmentHeader,
             fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
             fontWeight: dept.styleOverride?.fontWeight === 'bold' ? 700 : dept.styleOverride?.fontWeight === 'light' ? 300 : template.fonts.departmentHeader.weight,
@@ -47,14 +47,14 @@ export function ScrollPreview({
             textTransform: (dept.styleOverride?.textTransform as any) ?? 'uppercase'
           }}>
             {dept.name}
-          </div>
+          </div> */}
 
           {dept.roles.map(role => (
             <div key={role.id}>
               {role.title && (
                 <>
                   {/* Role Gap */}
-                  <div style={{ height: template.spacing.roleGap }} />
+                  {/* <div style={{ height: template.spacing.roleGap }} /> */}
                   <div style={{
                     color: role.styleOverride?.color ?? template.colors.roleTitle,
                     fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
@@ -82,7 +82,7 @@ export function ScrollPreview({
                 {role.entries.map((entry, idx) => {
                   const override = entry.styleOverride || {};
                   const isLastInRow = (idx + 1) % columns === 0 || (idx + 1) === role.entries.length;
-                  
+
                   return (
                     <React.Fragment key={entry.id}>
                       <div style={{

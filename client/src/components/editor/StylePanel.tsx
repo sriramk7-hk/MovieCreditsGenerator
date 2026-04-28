@@ -172,12 +172,12 @@ export function StylePanel() {
         <ColorField label="Background" value={currentColors.background} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, background: v } as any })} />
         <ColorField label="Entry Name" value={currentColors.entryName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, entryName: v } as any })} />
         <ColorField label="Role Title" value={currentColors.roleTitle} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, roleTitle: v } as any })} />
-        <ColorField label="Dept. Header" value={currentColors.departmentHeader} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, departmentHeader: v } as any })} />
+        {/* <ColorField label="Dept. Header" value={currentColors.departmentHeader} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, departmentHeader: v } as any })} /> */}
       </div>
 
       <p className="section-label" style={{ marginBottom: 12 }}>Typography Mods</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        <div style={{ marginBottom: 12 }}>
+        {/* <div style={{ marginBottom: 12 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Header Font</p>
           <Select value={currentFonts.departmentHeader.family}
             onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, departmentHeader: { ...currentFonts.departmentHeader, family: val } } as any })}>
@@ -188,7 +188,7 @@ export function StylePanel() {
               {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
             </SelectContent>
           </Select>
-        </div>
+        </div> */}
         <div style={{ marginBottom: 12 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Role Font</p>
           <Select value={currentFonts.roleTitle.family}
@@ -225,9 +225,9 @@ export function StylePanel() {
                 variant={currentLayout.layoutType === type ? 'gold' : 'secondary'}
                 onClick={() => updateTemplateModifications({ layout: { ...currentLayout, layoutType: type } as any })}
               >
-                {type === 'title-cards' ? 'Cards' : 
-                 type === 'split-screen' ? 'Split' :
-                 type.charAt(0).toUpperCase() + type.slice(1)}
+                {type === 'title-cards' ? 'Cards' :
+                  type === 'split-screen' ? 'Split' :
+                    type.charAt(0).toUpperCase() + type.slice(1)}
               </Button>
             ))}
           </div>
@@ -235,27 +235,27 @@ export function StylePanel() {
 
         {(currentLayout.layoutType === 'scroll' || currentLayout.layoutType === 'split-screen') ? (
           <>
-            <ScrollSettings 
-              currentLayout={currentLayout} 
-              updateLayout={(l) => updateTemplateModifications({ layout: l })} 
+            <ScrollSettings
+              currentLayout={currentLayout}
+              updateLayout={(l) => updateTemplateModifications({ layout: l })}
             />
             {currentLayout.layoutType === 'split-screen' && (
-              <SplitScreenSettings 
-                currentLayout={currentLayout} 
-                updateLayout={(l) => updateTemplateModifications({ layout: l })} 
+              <SplitScreenSettings
+                currentLayout={currentLayout}
+                updateLayout={(l) => updateTemplateModifications({ layout: l })}
               />
             )}
           </>
         ) : (
-          <CardSettings 
-            currentLayout={currentLayout} 
-            updateLayout={(l) => updateTemplateModifications({ layout: l })} 
+          <CardSettings
+            currentLayout={currentLayout}
+            updateLayout={(l) => updateTemplateModifications({ layout: l })}
           />
         )}
 
-        <SpacingSettings 
-            currentSpacing={currentSpacing} 
-            updateSpacing={(s) => updateTemplateModifications({ spacing: s })} 
+        <SpacingSettings
+          currentSpacing={currentSpacing}
+          updateSpacing={(s) => updateTemplateModifications({ spacing: s })}
         />
       </div>
 

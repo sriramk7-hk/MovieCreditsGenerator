@@ -21,18 +21,18 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, templat
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any, fontList: string[] }[] = [];
 
     departments.forEach(dept => {
-      sequence.push({
-        type: 'header',
-        title: dept.name,
-        fontList: [dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family],
-        style: {
-          color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-          fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-          fontSize: 80,
-          textTransform: 'uppercase',
-          letterSpacing: 12,
-        }
-      });
+      // sequence.push({
+      //   type: 'header',
+      //   title: dept.name,
+      //   fontList: [dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family],
+      //   style: {
+      //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
+      //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
+      //     fontSize: 80,
+      //     textTransform: 'uppercase',
+      //     letterSpacing: 12,
+      //   }
+      // });
 
       dept.roles.forEach(role => {
         const fontList = [

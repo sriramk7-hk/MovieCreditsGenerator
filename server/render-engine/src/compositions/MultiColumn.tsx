@@ -58,12 +58,12 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
         <div style={{ height: spacing.topPadding }} />
         {departments.map((dept) => (
           <div key={dept.id} style={{ marginBottom: spacing.departmentGap }}>
-            <DepartmentHeader
+            {/* <DepartmentHeader
               name={dept.name}
               color={dept.styleOverride?.color ?? colors.departmentHeader}
               fontFamily={dept.styleOverride?.fontFamily ?? fonts.departmentHeader.family}
               lineHeight={spacing.lineHeight}
-            />
+            /> */}
             {dept.roles.map((role) => (
               <div key={role.id} style={{ marginBottom: spacing.roleGap }}>
                 {role.title && (

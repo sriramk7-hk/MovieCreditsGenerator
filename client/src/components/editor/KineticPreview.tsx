@@ -17,23 +17,23 @@ export function KineticPreview({
   elapsed,
 }: KineticPreviewProps) {
   const secondsPerItem = 2.5;
-  
+
   const items = useMemo(() => {
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any }[] = [];
 
     schema.departments.forEach(dept => {
-      sequence.push({
-        type: 'header',
-        title: dept.name,
-        style: {
-          color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-          fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-          fontSize: '4vw',
-          textTransform: 'uppercase',
-          letterSpacing: '0.4em',
-          fontWeight: 800,
-        }
-      });
+      // sequence.push({
+      //   type: 'header',
+      //   title: dept.name,
+      //   style: {
+      //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
+      //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
+      //     fontSize: '4vw',
+      //     textTransform: 'uppercase',
+      //     letterSpacing: '0.4em',
+      //     fontWeight: 800,
+      //   }
+      // });
 
       dept.roles.forEach(role => {
         sequence.push({
@@ -64,7 +64,7 @@ export function KineticPreview({
 
   const currentIndex = Math.floor(elapsed / secondsPerItem);
   const activeItem = items[currentIndex];
-  
+
   if (!activeItem) return null;
 
   // Simulate backend timing
@@ -104,15 +104,15 @@ export function KineticPreview({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2vh' }}>
         {activeItem.type === 'header' ? (
           <h1 style={{ ...activeItem.style, margin: 0, opacity: roleOpacity, transform: `translateX(${roleTranslateX}px)` }}>
-              {activeItem.title}
+            {activeItem.title}
           </h1>
         ) : (
           <>
             <span style={{ ...activeItem.style.role, opacity: roleOpacity, transform: `translateX(${roleTranslateX}px)` }}>
-                {activeItem.subtitle}
+              {activeItem.subtitle}
             </span>
             <h2 style={{ ...activeItem.style.name, margin: 0, opacity: nameOpacity, transform: `translateX(${nameTranslateX}px)` }}>
-                {activeItem.title}
+              {activeItem.title}
             </h2>
           </>
         )}

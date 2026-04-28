@@ -61,19 +61,19 @@ export const KineticLayout: React.FC<KineticProps> = ({ departments, template })
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any, fontList: string[] }[] = [];
 
     departments.forEach(dept => {
-      sequence.push({
-        type: 'header',
-        title: dept.name,
-        fontList: [dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family],
-        style: {
-          color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-          fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-          fontSize: 72,
-          textTransform: 'uppercase',
-          letterSpacing: 16,
-          fontWeight: 800,
-        }
-      });
+      // sequence.push({
+      //   type: 'header',
+      //   title: dept.name,
+      //   fontList: [dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family],
+      //   style: {
+      //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
+      //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
+      //     fontSize: 72,
+      //     textTransform: 'uppercase',
+      //     letterSpacing: 16,
+      //     fontWeight: 800,
+      //   }
+      // });
 
       dept.roles.forEach(role => {
         sequence.push({
@@ -112,10 +112,10 @@ export const KineticLayout: React.FC<KineticProps> = ({ departments, template })
         <Sequence key={i} from={i * framesPerItem} durationInFrames={framesPerItem}>
           <AbsoluteFill style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
             <FontLoader fonts={item.fontList} />
-            <KineticEntry 
-              title={item.title} 
-              subtitle={item.subtitle} 
-              style={item.style} 
+            <KineticEntry
+              title={item.title}
+              subtitle={item.subtitle}
+              style={item.style}
               fps={fps}
               duration={framesPerItem}
             />

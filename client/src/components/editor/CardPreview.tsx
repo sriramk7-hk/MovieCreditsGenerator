@@ -21,25 +21,25 @@ export function CardPreview({
   isPlaying,
 }: CardPreviewProps) {
   const secondsPerCard = template.layout.secondsPerCard || 3;
-  
+
   // Flatten departments/roles into a sequence of "Cards"
   const cards = React.useMemo(() => {
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any }[] = [];
-    
+
     departments.forEach(dept => {
       // Add Department Header Card
-      sequence.push({
-        type: 'header',
-        title: dept.name,
-        style: {
-          color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-          fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-          fontSize: 48,
-          textTransform: 'uppercase',
-          letterSpacing: 8,
-        }
-      });
-      
+      // sequence.push({
+      //   type: 'header',
+      //   title: dept.name,
+      //   style: {
+      //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
+      //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
+      //     fontSize: 48,
+      //     textTransform: 'uppercase',
+      //     letterSpacing: 8,
+      //   }
+      // });
+
       dept.roles.forEach(role => {
         // For Title Cards, we often group entries by role
         sequence.push({
@@ -48,36 +48,36 @@ export function CardPreview({
           subtitle: role.title,
           style: {
             name: {
-                color: role.entries[0]?.styleOverride?.color ?? template.colors.entryName,
-                fontFamily: getFontFamily(role.entries[0]?.styleOverride?.fontFamily ?? template.fonts.entryName.family),
-                fontSize: 64,
+              color: role.entries[0]?.styleOverride?.color ?? template.colors.entryName,
+              fontFamily: getFontFamily(role.entries[0]?.styleOverride?.fontFamily ?? template.fonts.entryName.family),
+              fontSize: 64,
             },
             role: {
-                color: role.styleOverride?.color ?? template.colors.roleTitle,
-                fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
-                fontSize: 24,
-                textTransform: 'uppercase',
-                letterSpacing: 4,
-                fontStyle: 'italic'
+              color: role.styleOverride?.color ?? template.colors.roleTitle,
+              fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
+              fontSize: 24,
+              textTransform: 'uppercase',
+              letterSpacing: 4,
+              fontStyle: 'italic'
             }
           }
         });
       });
     });
-    
+
     return sequence;
   }, [departments, template]);
 
   const currentIndex = Math.floor(elapsed / secondsPerCard);
   const activeCard = cards[currentIndex % cards.length];
-  
+
   // Simple internal progress for the card animation
   const cardProgress = (elapsed % secondsPerCard) / secondsPerCard;
   const animationType = template.layout.animationType || 'fade';
 
   // Calculate generic fade (often combined with other effects for smoothness)
   const fadeOpacity = cardProgress < 0.1 ? cardProgress * 10 : cardProgress > 0.9 ? (1 - cardProgress) * 10 : 1;
-  
+
   let opacity = 1;
   let transform = 'none';
 
@@ -97,13 +97,13 @@ export function CardPreview({
   }
 
   return (
-    <div 
-      style={{ 
-        width: '100%', 
-        height: '100%', 
-        display: 'flex', 
-        flexDirection: 'column', 
-        alignItems: 'center', 
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
         justifyContent: 'center',
         background: template.colors.background,
         textAlign: 'center',
@@ -117,13 +117,13 @@ export function CardPreview({
             <h1 style={{ ...activeCard.style, margin: 0 }}>{activeCard.title}</h1>
           ) : (
             <>
-               <span style={{ ...activeCard.style.role }}>{activeCard.subtitle}</span>
-               <h2 style={{ ...activeCard.style.name, margin: 0 }}>{activeCard.title}</h2>
+              <span style={{ ...activeCard.style.role }}>{activeCard.subtitle}</span>
+              <h2 style={{ ...activeCard.style.name, margin: 0 }}>{activeCard.title}</h2>
             </>
           )}
         </div>
       )}
-      
+
       {/* Indicator */}
       <div style={{ position: 'absolute', bottom: 20, right: 20, fontSize: 10, opacity: 0.3, color: template.colors.entryName }}>
         CARD {currentIndex + 1} / {cards.length}

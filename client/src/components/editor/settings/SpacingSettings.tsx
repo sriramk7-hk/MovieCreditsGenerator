@@ -27,21 +27,21 @@ function SliderRow({ label, value, min, max, step = 1, onChange, unit = '' }: an
 export function SpacingSettings({ currentSpacing, updateSpacing }: SpacingSettingsProps) {
   return (
     <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginTop: 4 }}>
-      <SliderRow 
-        label="Line Height" 
-        value={currentSpacing.lineHeight} 
-        min={24} 
-        max={120} 
+      <SliderRow
+        label="Line Height"
+        value={currentSpacing.lineHeight}
+        min={24}
+        max={120}
         unit="px"
-        onChange={(v: number) => updateSpacing({ ...currentSpacing, lineHeight: v })} 
+        onChange={(v: number) => updateSpacing({ ...currentSpacing, lineHeight: v })}
       />
-      <SliderRow 
-        label="Dept Gap" 
-        value={currentSpacing.departmentGap} 
-        min={20} 
-        max={200} 
+      <SliderRow
+        label="Dept Gap"
+        value={currentSpacing.departmentGap}
+        min={0}
+        max={200}
         unit="px"
-        onChange={(v: number) => updateSpacing({ ...currentSpacing, departmentGap: v })} 
+        onChange={(v: number) => updateSpacing({ ...currentSpacing, departmentGap: v })}
       />
     </div>
   );
