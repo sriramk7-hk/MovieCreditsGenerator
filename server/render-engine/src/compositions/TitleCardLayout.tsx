@@ -3,15 +3,31 @@ import { useCurrentFrame, useVideoConfig, interpolate, Easing } from 'remotion';
 import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { getFontFamily, FontLoader } from '../components/FontLoader';
+import { ElementOverride } from '@shared/types/project.types';
+import { buildOverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
 
 export interface TitleCardProps {
   departments: Department[];
   template: TemplateObject;
+  departmentOverrides?: ElementOverride[];
+  roleOverrides?: ElementOverride[];
+  entryOverrides?: ElementOverride[];
 }
 
-export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, template }) => {
+export const TitleCardLayout: React.FC<TitleCardProps> = ({
+  departments,
+  template,
+  departmentOverrides,
+  roleOverrides,
+  entryOverrides,
+}) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+
+  const overrideMap = React.useMemo(
+    () => buildOverrideMap(departmentOverrides, roleOverrides, entryOverrides),
+    [departmentOverrides, roleOverrides, entryOverrides]
+  );
 
   const secondsPerCard = template.layout.secondsPerCard || 3;
   const framesPerCard = secondsPerCard * fps;
@@ -21,23 +37,13 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, templat
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any, fontList: string[] }[] = [];
 
     departments.forEach(dept => {
-      // sequence.push({
-      //   type: 'header',
-      //   title: dept.name,
-      //   fontList: [dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family],
-      //   style: {
-      //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-      //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-      //     fontSize: 80,
-      //     textTransform: 'uppercase',
-      //     letterSpacing: 12,
-      //   }
-      // });
-
       dept.roles.forEach(role => {
+        const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+        const firstEntryOverride = role.entries[0] ? getOverride(overrideMap, 'entry', role.entries[0]._id || role.entries[0].id) : undefined;
+
         const fontList = [
-          role.entries[0]?.styleOverride?.fontFamily ?? template.fonts.entryName.family,
-          role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family
+          resolveStyle(firstEntryOverride, 'fontFamily', template.fonts.entryName.family),
+          resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family),
         ];
 
         sequence.push({
@@ -47,13 +53,13 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, templat
           fontList,
           style: {
             name: {
-              color: role.entries[0]?.styleOverride?.color ?? template.colors.entryName,
-              fontFamily: getFontFamily(role.entries[0]?.styleOverride?.fontFamily ?? template.fonts.entryName.family),
+              color: resolveStyle(firstEntryOverride, 'color', template.colors.entryName),
+              fontFamily: getFontFamily(resolveStyle(firstEntryOverride, 'fontFamily', template.fonts.entryName.family)),
               fontSize: 100,
             },
             role: {
-              color: role.styleOverride?.color ?? template.colors.roleTitle,
-              fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
+              color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
+              fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
               fontSize: 32,
               textTransform: 'uppercase',
               letterSpacing: 6,
@@ -65,7 +71,7 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, templat
     });
 
     return sequence;
-  }, [departments, template]);
+  }, [departments, template, overrideMap]);
 
   const currentIndex = Math.floor(frame / framesPerCard);
   const activeCard = cards[currentIndex];
@@ -93,7 +99,6 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, templat
     transform = `scale(${scale})`;
   } else if (animationType === 'slide') {
     opacity = fadeOpacity;
-    // Slide up: starts lower (+50px), ends higher (-50px)
     const translateY = interpolate(
       frameInCard,
       [0, 15, framesPerCard - 15, framesPerCard],
@@ -103,7 +108,6 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, templat
     transform = `translateY(${translateY}px)`;
   } else if (animationType === 'zoom') {
     opacity = fadeOpacity;
-    // Zoom in: starts small (0.8), ends large (1.2)
     const scale = interpolate(
       frameInCard,
       [0, 15, framesPerCard - 15, framesPerCard],
@@ -128,7 +132,7 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({ departments, templat
     >
       <FontLoader fonts={activeCard.fontList} />
 
-      <div style={{ opacity, transform: `scale(${scale})`, display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <div style={{ opacity, transform, display: 'flex', flexDirection: 'column', gap: 24 }}>
         {activeCard.type === 'header' ? (
           <h1 style={{ ...activeCard.style, margin: 0 }}>{activeCard.title}</h1>
         ) : (

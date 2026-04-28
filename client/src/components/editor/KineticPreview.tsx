@@ -4,17 +4,20 @@ import React, { useMemo } from 'react';
 import { CreditSchema } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
 import { getFontFamily } from '@/lib/fonts';
+import { OverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
 
 interface KineticPreviewProps {
   schema: CreditSchema;
   template: TemplateObject;
   elapsed: number;
+  overrideMap: OverrideMap;
 }
 
 export function KineticPreview({
   schema,
   template,
   elapsed,
+  overrideMap,
 }: KineticPreviewProps) {
   const secondsPerItem = 2.5;
 
@@ -22,34 +25,24 @@ export function KineticPreview({
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any }[] = [];
 
     schema.departments.forEach(dept => {
-      // sequence.push({
-      //   type: 'header',
-      //   title: dept.name,
-      //   style: {
-      //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-      //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-      //     fontSize: '4vw',
-      //     textTransform: 'uppercase',
-      //     letterSpacing: '0.4em',
-      //     fontWeight: 800,
-      //   }
-      // });
-
       dept.roles.forEach(role => {
+        const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+        const firstEntryOverride = role.entries[0] ? getOverride(overrideMap, 'entry', role.entries[0]._id || role.entries[0].id) : undefined;
+
         sequence.push({
           type: 'entry',
           title: role.entries.map(e => e.name).join(' & '),
           subtitle: role.title,
           style: {
             name: {
-              color: role.entries[0]?.styleOverride?.color ?? template.colors.entryName,
-              fontFamily: getFontFamily(role.entries[0]?.styleOverride?.fontFamily ?? template.fonts.entryName.family),
+              color: resolveStyle(firstEntryOverride, 'color', template.colors.entryName),
+              fontFamily: getFontFamily(resolveStyle(firstEntryOverride, 'fontFamily', template.fonts.entryName.family)),
               fontSize: '6vw',
               fontWeight: 700,
             },
             role: {
-              color: role.styleOverride?.color ?? template.colors.roleTitle,
-              fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
+              color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
+              fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
               fontSize: '1.5vw',
               textTransform: 'uppercase',
               letterSpacing: '0.2em',
@@ -60,7 +53,7 @@ export function KineticPreview({
     });
 
     return sequence;
-  }, [schema, template]);
+  }, [schema, template, overrideMap]);
 
   const currentIndex = Math.floor(elapsed / secondsPerItem);
   const activeItem = items[currentIndex];

@@ -4,6 +4,7 @@ import creditsRoutes from "./credits.routes"
 import ingestionRoutes from "./ingestion.routes"
 import renderRoutes from "./render.routes"
 import templateRoutes from "./template.routes"
+import projectRoutes from "./project.routes"
 
 const WITH_TOKEN = (): Router => {
     const router = Router()
@@ -12,6 +13,7 @@ const WITH_TOKEN = (): Router => {
     ingestionRoutes.WITH_TOKEN("/ingest", router)
     renderRoutes.WITH_TOKEN("/render", router)
     templateRoutes.WITH_TOKEN("/templates", router)
+    projectRoutes.WITH_TOKEN("/projects", router)
     return router
 }
 

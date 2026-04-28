@@ -4,6 +4,7 @@ import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { CreditsRoll } from './CreditsRoll';
 import { HorizontalTicker } from '../components/HorizontalTicker';
+import { ElementOverride } from '@shared/types/project.types';
 
 export interface SplitScreenProps {
   departments: Department[];
@@ -11,6 +12,9 @@ export interface SplitScreenProps {
   totalHeightPx: number;
   scrollSpeed: number;
   fps: number;
+  departmentOverrides?: ElementOverride[];
+  roleOverrides?: ElementOverride[];
+  entryOverrides?: ElementOverride[];
 }
 
 export const SplitScreenLayout: React.FC<SplitScreenProps> = (props) => {

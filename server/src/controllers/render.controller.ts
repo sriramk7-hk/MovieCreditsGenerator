@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
+import { ProjectModel } from '../models/Project.model';
 import { calculateLayout } from '../services/layout.service';
 import { enqueueRenderJob } from '../services/render.service';
 import { createError } from '../middleware/error.middleware';
@@ -16,33 +17,43 @@ type AuthRequest = Request & { userId: string; plan: 'basic' | 'pro' };
 export async function startRender(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const authReq = req as AuthRequest;
-    const { creditId, outputFormat = 'mp4', codec = 'h264', audioUrl, audioDuration } = req.body as {
-      creditId: string;
+    const { projectId, videoId, outputFormat = 'mp4', codec = 'h264', audioUrl, audioDuration } = req.body as {
+      projectId: string;
+      videoId: string;
       outputFormat?: 'mp4' | 'mov';
       codec?: 'h264' | 'h265' | 'prores422' | 'prores4444';
       audioUrl?: string;
       audioDuration?: number;
     };
 
-    if (!creditId) throw createError('creditId is required', 400);
+    if (!projectId || !videoId) throw createError('projectId and videoId are required', 400);
 
     // Plan validation
     if (authReq.plan === 'basic' && (codec === 'prores422' || codec === 'prores4444')) {
       throw createError('ProRes codecs require a Pro plan', 403);
     }
 
-    const credit = await CreditModel.findById(creditId);
-    if (!credit) throw createError('Credit not found', 404);
+    const project = await ProjectModel.findById(projectId).populate('creditId');
+    if (!project) throw createError('Project not found', 404);
+
+    const video = (project.videos as any).id(videoId);
+    if (!video) throw createError('Video not found', 404);
+
+    const credit = project.creditId as any; // Populated CreditDocument
 
     // Resolve template
-    let template: TemplateObject;
-    if (credit.templateId) {
-      const dbTemplate = await TemplateModel.findById(credit.templateId);
-      if (!dbTemplate) throw createError('Template not found', 404);
-      template = dbTemplate.toObject() as TemplateObject;
-    } else {
-      throw createError('Template not found', 404);
-    }
+    const dbTemplate = await TemplateModel.findById(video.baseTemplateId);
+    if (!dbTemplate) throw createError('Base Template not found', 404);
+    
+    // Merge modifications deeply to preserve base settings
+    const baseTemplate = dbTemplate.toObject();
+    const template: any = {
+      ...baseTemplate,
+      colors: { ...baseTemplate.colors, ...(video.templateModifications?.colors || {}) },
+      fonts: { ...baseTemplate.fonts, ...(video.templateModifications?.fonts || {}) },
+      spacing: { ...baseTemplate.spacing, ...(video.templateModifications?.spacing || {}) },
+      layout: { ...baseTemplate.layout, ...(video.templateModifications?.layout || {}) },
+    };
 
     // Calculate layout
     const layout = calculateLayout(credit.toObject() as Parameters<typeof calculateLayout>[0], template, audioDuration);
@@ -53,8 +64,10 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
 
     const jobId = await enqueueRenderJob(
       {
-        creditId,
-        templateId: String(credit?.templateId),
+        creditId: String(credit._id),
+        projectId: String(project._id),
+        videoId: String(video._id),
+        templateId: String(video.baseTemplateId),
         outputFormat,
         codec,
         resolution,
@@ -83,25 +96,33 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
 }
 
 /**
- * GET /api/render/layout/:creditId
+ * GET /api/render/layout/:projectId/:videoId
  * Preview the calculated layout without starting a render.
  */
 export async function previewLayout(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { creditId } = req.params;
-    const { templateId, audioDuration } = req.query as { templateId?: string; audioDuration?: string };
+    const { projectId, videoId } = req.params;
+    const { audioDuration } = req.query as { audioDuration?: string };
 
-    const credit = await CreditModel.findById(creditId);
-    if (!credit) throw createError('Credit not found', 404);
+    const project = await ProjectModel.findById(projectId).populate('creditId');
+    if (!project) throw createError('Project not found', 404);
 
-    let template: TemplateObject;
-    if (templateId) {
-      const dbTemplate = await TemplateModel.findById(templateId);
-      if (!dbTemplate) throw createError('Template not found', 404);
-      template = dbTemplate.toObject() as TemplateObject;
-    } else {
-      template = { ...DEFAULT_TEMPLATE, id: 'default', createdAt: '', updatedAt: '' };
-    }
+    const video = (project.videos as any).id(videoId);
+    if (!video) throw createError('Video not found', 404);
+
+    const credit = project.creditId as any;
+
+    const dbTemplate = await TemplateModel.findById(video.baseTemplateId);
+    if (!dbTemplate) throw createError('Base Template not found', 404);
+
+    const baseTemplate = dbTemplate.toObject();
+    const template: any = {
+      ...baseTemplate,
+      colors: { ...baseTemplate.colors, ...(video.templateModifications?.colors || {}) },
+      fonts: { ...baseTemplate.fonts, ...(video.templateModifications?.fonts || {}) },
+      spacing: { ...baseTemplate.spacing, ...(video.templateModifications?.spacing || {}) },
+      layout: { ...baseTemplate.layout, ...(video.templateModifications?.layout || {}) },
+    };
 
     const layout = calculateLayout(
       credit.toObject() as Parameters<typeof calculateLayout>[0],

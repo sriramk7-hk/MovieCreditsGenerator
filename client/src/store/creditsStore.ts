@@ -3,8 +3,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { subscribeWithSelector } from 'zustand/middleware';
-import type { CreditSchema, Department, Role, CreditEntry, StyleOverride } from '../types/credit.types';
-import type { TemplateObject } from '../types/template.types';
+import type { CreditSchema } from '@shared/types/credit.types';
 
 export type SelectedItem = { id: string; type: 'entry' | 'role' | 'dept' } | null;
 
@@ -18,12 +17,6 @@ interface CreditsState {
   setSchema: (schema: CreditSchema) => void;
   setLoading: (loading: boolean) => void;
   setSelectedItem: (item: SelectedItem) => void;
-  updateProjectName: (name: string) => void;
-  updateEntryStyle: (entryId: string, override: Partial<StyleOverride>) => void;
-  updateRoleStyle: (roleId: string, override: Partial<StyleOverride>) => void;
-  updateDepartmentStyle: (deptId: string, override: Partial<StyleOverride>) => void;
-  clearItemOverride: (id: string, type: 'entry' | 'role' | 'dept') => void;
-  updateTemplateModifications: (mods: Partial<TemplateObject>) => void;
   updateEntryName: (entryId: string, name: string) => void;
   reorderDepartment: (fromIndex: number, toIndex: number) => void;
   markClean: () => void;
@@ -54,96 +47,12 @@ export const useCreditsStore = create<CreditsState>()(
           state.selectedItem = item;
         }),
 
-      updateProjectName: (name) =>
-        set((state) => {
-          if (state.schema) {
-            state.schema.projectName = name;
-            state.isDirty = true;
-          }
-        }),
-
-      updateEntryStyle: (entryId, override) =>
-        set((state) => {
-          if (!state.schema) return;
-          outer: for (const dept of state.schema.departments) {
-            for (const role of dept.roles) {
-              const entry = role.entries.find((e) => e.id === entryId);
-              if (entry) {
-                entry.styleOverride = { ...(entry.styleOverride ?? {}), ...override };
-                state.isDirty = true;
-                break outer;
-              }
-            }
-          }
-        }),
-
-      updateRoleStyle: (roleId, override) =>
-        set((state) => {
-          if (!state.schema) return;
-          outer: for (const dept of state.schema.departments) {
-            const role = dept.roles.find((r) => r.id === roleId);
-            if (role) {
-              role.styleOverride = { ...(role.styleOverride ?? {}), ...override };
-              state.isDirty = true;
-              break outer;
-            }
-          }
-        }),
-
-      updateDepartmentStyle: (deptId, override) =>
-        set((state) => {
-          if (!state.schema) return;
-          const dept = state.schema.departments.find((d) => d.id === deptId);
-          if (dept) {
-            dept.styleOverride = { ...(dept.styleOverride ?? {}), ...override };
-            state.isDirty = true;
-          }
-        }),
-
-      clearItemOverride: (id, type) =>
-        set((state) => {
-          if (!state.schema) return;
-          if (type === 'dept') {
-            const dept = state.schema.departments.find((d) => d.id === id);
-            if (dept) dept.styleOverride = undefined;
-          } else if (type === 'role') {
-            for (const dept of state.schema.departments) {
-              const role = dept.roles.find((r) => r.id === id);
-              if (role) {
-                role.styleOverride = undefined;
-                break;
-              }
-            }
-          } else if (type === 'entry') {
-            for (const dept of state.schema.departments) {
-              for (const role of dept.roles) {
-                const entry = role.entries.find((e) => e.id === id);
-                if (entry) {
-                  entry.styleOverride = undefined;
-                  break;
-                }
-              }
-            }
-          }
-          state.isDirty = true;
-        }),
-
-      updateTemplateModifications: (mods) =>
-        set((state) => {
-          if (!state.schema) return;
-          state.schema.templateModifications = {
-            ...(state.schema.templateModifications ?? {}),
-            ...mods,
-          };
-          state.isDirty = true;
-        }),
-
       updateEntryName: (entryId, name) =>
         set((state) => {
           if (!state.schema) return;
           outer: for (const dept of state.schema.departments) {
             for (const role of dept.roles) {
-              const entry = role.entries.find((e) => e.id === entryId);
+              const entry = role.entries.find((e) => e.id === entryId || e._id === entryId);
               if (entry) {
                 entry.name = name;
                 state.isDirty = true;
@@ -185,3 +94,5 @@ export const selectTotalEntries = (schema: CreditSchema | null) =>
     (total, d) => total + d.roles.reduce((rt, r) => rt + r.entries.length, 0),
     0
   ) ?? 0;
+
+

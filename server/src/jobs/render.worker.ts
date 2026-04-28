@@ -3,12 +3,14 @@ import { Worker, Job } from 'bullmq';
 import path from 'path';
 import fs from 'fs';
 import DB from '../utils/db';
-import { CreditModel } from '../models/Credit.model';
-import { TemplateModel } from '../models/Template.model'; // Required for .populate('templateId')
+import redisClient from '../utils/redis';
+
+// Explicitly import models to ensure they are registered with Mongoose
+import { CreditModel, TemplateModel, ProjectModel } from '../models';
+
 import { RenderChunkJobData, RenderAssembleJobData, JobStatus } from '../types/job.types';
 import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
 import { calculateLayout } from '../services/layout.service';
-import redisClient from '../utils/redis';
 
 import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
@@ -58,21 +60,27 @@ const chunkWorker = new Worker<RenderChunkJobData>(
   'render-chunks',
   async (job: Job<RenderChunkJobData>) => {
     const {
-      creditId, templateId, outputFormat, codec,
+      projectId, videoId, creditId, templateId, outputFormat, codec,
       startFrame, endFrame, chunkIndex, totalChunks, parentId
     } = job.data;
 
     console.log(`👷 [ChunkWorker] Processing chunk ${chunkIndex + 1}/${totalChunks} for job ${job.id}`);
 
-    const [credit, dbTemplate] = await Promise.all([
-      CreditModel.findById(creditId),
+
+    const [project, dbTemplate] = await Promise.all([
+      ProjectModel.findById(projectId).populate('creditId'),
       templateId !== 'default' ? TemplateModel.findById(templateId) : null,
     ]);
-    if (!credit) throw new Error(`Credit ${creditId} not found`);
+    if (!project) throw new Error(`Project ${projectId} not found`);
+
+    const video = (project.videos as any).id(videoId);
+    if (!video) throw new Error(`Video ${videoId} not found`);
+
+    const credit = project.creditId as any;
 
     // 2. Resolve Template with Style Precedence:
-    // modifications (credit.templateModifications) > base (template)
-    let baseTemplate = (dbTemplate?.toObject() as TemplateObject) || {
+    // modifications (video.templateModifications) > base (template)
+    let baseTemplate = (dbTemplate?.toObject() as any) || {
       ...DEFAULT_TEMPLATE,
       id: 'default',
     };
@@ -80,13 +88,13 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     // Deep merge modifications into base template
     const template: TemplateObject = {
       ...baseTemplate,
-      colors: { ...baseTemplate.colors, ...(credit.templateModifications?.colors || {}) },
+      colors: { ...baseTemplate.colors, ...(video.templateModifications?.colors || {}) },
       fonts: {
         ...baseTemplate.fonts,
-        ...(credit.templateModifications?.fonts || {})
+        ...(video.templateModifications?.fonts || {})
       },
-      spacing: { ...baseTemplate.spacing, ...(credit.templateModifications?.spacing || {}) },
-      layout: { ...baseTemplate.layout, ...(credit.templateModifications?.layout || {}) },
+      spacing: { ...baseTemplate.spacing, ...(video.templateModifications?.spacing || {}) },
+      layout: { ...baseTemplate.layout, ...(video.templateModifications?.layout || {}) },
     };
 
     // 3. Ensure bundle is ready
@@ -95,7 +103,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     // 4. Calculate Layout (includes multi-column auto-switch logic)
     const layout = calculateLayout(credit.toObject() as any, template);
 
-    const chunkPath = path.join(outputDir, `${creditId}_chunk_${chunkIndex}.${outputFormat}`);
+    const chunkPath = path.join(outputDir, `${videoId}_chunk_${chunkIndex}.${outputFormat}`);
 
     const baseProgress = 15;
     const chunkShare = 75 / totalChunks;
@@ -129,6 +137,9 @@ const chunkWorker = new Worker<RenderChunkJobData>(
         scrollSpeed: layout.effectivePps,
         columns: layout.columns,
         fps: template.layout.fps,
+        departmentOverrides: video.departmentOverrides,
+        roleOverrides: video.roleOverrides,
+        entryOverrides: video.entryOverrides,
       },
       browserExecutable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     });
@@ -162,9 +173,9 @@ const chunkWorker = new Worker<RenderChunkJobData>(
 const assemblerWorker = new Worker<RenderAssembleJobData>(
   'render-assemble',
   async (job: Job<RenderAssembleJobData>) => {
-    const { creditId, outputFormat } = job.data;
+    const { projectId, videoId, creditId, outputFormat } = job.data;
 
-    console.log(`🎬 [AssemblerWorker] Starting assembly for job ${job.id} (Credit: ${creditId})`);
+    console.log(`🎬 [AssemblerWorker] Starting assembly for job ${job.id} (Video: ${videoId})`);
 
     await job.updateProgress({ progress: 92, message: '🎞️ Assembling final cinematic roll...' });
 
@@ -174,8 +185,8 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
     // Sort chunks by index to ensure correct order
     const chunks = Object.values(childrenValues).sort((a: any, b: any) => a.chunkIndex - b.chunkIndex);
 
-    const finalOutputPath = path.join(outputDir, `${creditId}_final.${outputFormat}`);
-    const listFilePath = path.join(outputDir, `concat_${creditId}.txt`);
+    const finalOutputPath = path.join(outputDir, `${videoId}_final.${outputFormat}`);
+    const listFilePath = path.join(outputDir, `concat_${videoId}.txt`);
 
     try {
       const fileList = chunks.map((c: any) => `file '${path.resolve(c.chunkPath)}'`).join('\n');
@@ -195,8 +206,8 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
 
       await job.updateProgress({ progress: 100, message: '✅ Cinematic credits ready!' });
 
-      const outputUrl = `/output/${creditId}_final.${outputFormat}`;
-      return { creditId, outputUrl };
+      const outputUrl = `/output/${videoId}_final.${outputFormat}`;
+      return { creditId, projectId, videoId, outputUrl };
     } catch (err) {
       console.error('Assembly Error:', err);
       throw err;

@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { TemplateObject } from '../types/template.types';
 
-export interface TemplateDocument extends Omit<TemplateObject, 'id'>, Document {}
+export interface TemplateDocument extends Omit<TemplateObject, 'id' | '_id'>, Document {}
 
 const FontConfigSchema = new Schema(
   {
@@ -14,7 +14,7 @@ const FontConfigSchema = new Schema(
   { _id: false }
 );
 
-const TemplateModelSchema = new Schema<TemplateDocument>(
+const TemplateModelSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     description: String,

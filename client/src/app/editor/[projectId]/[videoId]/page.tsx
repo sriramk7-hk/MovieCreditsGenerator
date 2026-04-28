@@ -3,30 +3,32 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { VirtualizedCreditList } from '../../../components/editor/VirtualizedCreditList';
-import { StylePanel } from '../../../components/editor/StylePanel';
-import { LivePreview } from '../../../components/editor/LivePreview';
-import { DirectorAssistant } from '../../../components/chat/DirectorAssistant';
-import { EditorSideNav } from '../../../components/editor/EditorSideNav';
-import { useCreditsStore } from '../../../store/creditsStore';
-import { useTemplateStore } from '../../../store/templateStore';
-import { useLayoutEngine } from '../../../hooks/useLayoutEngine';
-import { useMergedTemplate } from '../../../hooks/useMergedTemplate';
-import { api } from '../../../lib/api';
-import type { CreditSchema } from '../../../types/credit.types';
-import type { TemplateObject } from '../../../types/template.types';
-import { DEFAULT_TEMPLATE } from '../../../types/template.types';
+import { VirtualizedCreditList } from '../../../../components/editor/VirtualizedCreditList';
+import { StylePanel } from '../../../../components/editor/StylePanel';
+import { LivePreview } from '../../../../components/editor/LivePreview';
+import { DirectorAssistant } from '../../../../components/chat/DirectorAssistant';
+import { EditorSideNav } from '../../../../components/editor/EditorSideNav';
+import { useCreditsStore } from '../../../../store/creditsStore';
+import { useTemplateStore } from '../../../../store/templateStore';
+import { useProjectStore } from '../../../../store/projectStore';
+import { useLayoutEngine } from '../../../../hooks/useLayoutEngine';
+import { useMergedTemplate } from '../../../../hooks/useMergedTemplate';
+import { api } from '../../../../lib/api';
+import type { CreditSchema } from '@shared/types/credit.types';
+import type { TemplateObject } from '@shared/types/template.types';
+import type { ProjectSchema } from '@shared/types/project.types';
+import { DEFAULT_TEMPLATE } from '@shared/types/template.types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
-// removed static CreditPreview
-
-export default function EditorPage() {
+export default function ScopedEditorPage() {
   const params = useParams();
   const router = useRouter();
-  const creditId = params.id as string;
+  const projectId = params.projectId as string;
+  const videoId = params.videoId as string;
 
-  const { schema, setSchema, setLoading, isLoading, isDirty, markClean } = useCreditsStore();
+  const { schema, setSchema } = useCreditsStore();
+  const { project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean } = useProjectStore();
   const { template, setTemplate, setAvailableTemplates } = useTemplateStore();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isMounted, setIsMounted] = useState(false);
@@ -35,26 +37,37 @@ export default function EditorPage() {
     setIsMounted(true);
   }, []);
 
-  const mergedTemplate = useMergedTemplate(schema, template);
+  // Compute the current custom template for THIS video
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+
+  // Create a merged template for the preview and layout engine
+  const mergedTemplate = useMergedTemplate(template);
   const layout = useLayoutEngine(schema, mergedTemplate);
 
   async function load() {
-    setLoading(true);
     try {
-      const [creditData, templateData] = await Promise.all([
-        api.credits.get(creditId),
+      const [projectData, templateData] = await Promise.all([
+        api.projects.get(projectId),
         api.templates.list(),
       ]);
 
-      const credit = creditData as unknown as CreditSchema;
+      const proj = (projectData as any).project as ProjectSchema;
+      setProject(proj);
+      setActiveVideoId(videoId);
+
+      // The backend populated creditId with the actual Credit document
+      const credit = proj.creditId as unknown as CreditSchema;
       setSchema(credit);
+
       setAvailableTemplates(templateData as unknown as TemplateObject[]);
 
-      // Use the populated template if available, otherwise fallback to the first one or DEFAULT
-      let initialTemplate: TemplateObject;
+      const video = proj.videos.find(v => (v._id || v.id) === videoId);
 
-      if (credit.templateId && typeof credit.templateId === 'object') {
-        initialTemplate = credit.templateId as TemplateObject;
+      let initialTemplate: TemplateObject;
+      if (video && video.baseTemplateId) {
+        // Find it in templates
+        const dbTmpl = (templateData as any[]).find(t => t._id === video.baseTemplateId || t.id === video.baseTemplateId);
+        initialTemplate = dbTmpl || { ...DEFAULT_TEMPLATE, id: 'default', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
       } else {
         const templates = templateData as unknown as TemplateObject[];
         initialTemplate = templates[0] ?? {
@@ -66,26 +79,28 @@ export default function EditorPage() {
       }
 
       setTemplate(initialTemplate);
-
-      setLoading(false);
-
     } catch (e) {
-      console.error('Failed to load credit', e);
-      setLoading(false);
+      console.error('Failed to load project context', e);
     }
   }
 
   useEffect(() => {
     load();
-  }, [creditId]);
+  }, [projectId, videoId]);
 
   const handleSave = async () => {
-    if (!schema || !isDirty) return;
+    if (!project || !activeVideoId || !isDirty) return;
     setSaveStatus('saving');
     try {
-      await api.credits.update(creditId, {
-        departments: schema.departments,
-        templateModifications: schema.templateModifications
+      const video = project.videos.find(v => (v._id || v.id) === activeVideoId);
+      if (!video) throw new Error("Active video not found");
+
+      await api.projects.updateVideo(projectId, activeVideoId, {
+        baseTemplateId: video.baseTemplateId,
+        templateModifications: video.templateModifications,
+        departmentOverrides: video.departmentOverrides,
+        roleOverrides: video.roleOverrides,
+        entryOverrides: video.entryOverrides
       });
       markClean();
       setSaveStatus('saved');
@@ -110,13 +125,16 @@ export default function EditorPage() {
           WebkitBackdropFilter: 'blur(20px)',
           zIndex: -1, pointerEvents: 'none'
         }} />
-        <Link href="/" id="back-to-dashboard" style={{ color: 'var(--text-muted)', fontSize: 16, display: 'flex', alignItems: 'center', gap: 6 }}>
-          ← <span style={{ fontSize: 13 }}>Dashboard</span>
+        <Link href="/projects" id="back-to-dashboard" style={{ color: 'var(--text-muted)', fontSize: 16, display: 'flex', alignItems: 'center', gap: 6 }}>
+          ← <span style={{ fontSize: 13 }}>Workspace</span>
         </Link>
         <div style={{ width: 1, height: 20, background: 'var(--border-subtle)' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
           <span style={{ fontSize: 15, color: 'var(--text-primary)' }}>
-            {schema?.projectName ?? 'Loading...'}
+            {project?.projectName ?? 'Loading...'}
+          </span>
+          <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+            / {activeVideo?.videoName ?? '...'}
           </span>
           {isDirty && <Badge variant="outline">Unsaved changes</Badge>}
         </div>
@@ -134,7 +152,7 @@ export default function EditorPage() {
         )}
 
         <div style={{ display: 'flex', gap: 8 }}>
-          <DirectorAssistant creditId={creditId} />
+          <DirectorAssistant creditId={schema?._id || schema?.id || ''} />
           <Button
             id="save-credits-btn"
             variant="secondary"
@@ -142,13 +160,13 @@ export default function EditorPage() {
             onClick={handleSave}
             disabled={!isDirty || saveStatus === 'saving'}
           >
-            {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? '✓ Saved' : 'Save'}
+            {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? '✓ Saved' : 'Save Video'}
           </Button>
           <Button
             id="export-credits-btn"
             variant="gold"
             size="sm"
-            onClick={() => router.push(`/export/${creditId}`)}
+            onClick={() => router.push(`/export/${projectId}/${videoId}`)}
           >
             🎬 Export
           </Button>
@@ -163,7 +181,7 @@ export default function EditorPage() {
         {/* Center: Live Preview */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: 24, gap: 20, overflow: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-            <p className="section-label">Live Preview</p>
+            <p className="section-label">Live Preview ({activeVideo?.videoName})</p>
             <Badge variant="outline" className="text-[9px]">CSS Variables · Instant</Badge>
           </div>
           <LivePreview customTemplate={mergedTemplate} customLayout={layout} />

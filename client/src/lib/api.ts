@@ -67,16 +67,23 @@ export const api = {
     delete: (id: string) => request(`/templates/${id}`, { method: 'DELETE' }),
   },
 
+  projects: {
+    list: () => request<{ projects: unknown[] }>('/projects'),
+    get: (id: string) => request<{ data: unknown }>(`/projects/${id}`),
+    create: (body: { projectName: string; creditId: string }) => request<{ data: unknown }>('/projects', { method: 'POST', body: JSON.stringify(body) }),
+    addVideo: (projectId: string, body: { videoName: string; baseTemplateId: string }) => request<{ data: unknown }>(`/projects/${projectId}/videos`, { method: 'POST', body: JSON.stringify(body) }),
+    updateVideo: (projectId: string, videoId: string, body: Record<string, unknown>) => request<{ data: unknown }>(`/projects/${projectId}/videos/${videoId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  },
+
   render: {
-    previewLayout: (creditId: string, templateId?: string, audioDuration?: number) => {
+    previewLayout: (projectId: string, videoId: string, audioDuration?: number) => {
       const params = new URLSearchParams();
-      if (templateId) params.set('templateId', templateId);
       if (audioDuration) params.set('audioDuration', String(audioDuration));
-      return request<Record<string, unknown>>(`/render/layout/${creditId}?${params}`);
+      return request<Record<string, unknown>>(`/render/layout/${projectId}/${videoId}?${params}`);
     },
     start: (body: {
-      creditId: string;
-      templateId?: string;
+      projectId: string;
+      videoId: string;
       outputFormat?: 'mp4' | 'mov';
       codec?: string;
       audioUrl?: string;

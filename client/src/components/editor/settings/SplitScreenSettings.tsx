@@ -5,7 +5,7 @@ import { LayoutConfig } from '@shared/types/template.types';
 
 interface SplitScreenSettingsProps {
   currentLayout: LayoutConfig;
-  updateLayout: (layout: Partial<LayoutConfig>) => void;
+  updateLayout: (layout: LayoutConfig) => void;
 }
 
 export function SplitScreenSettings({ currentLayout, updateLayout }: SplitScreenSettingsProps) {

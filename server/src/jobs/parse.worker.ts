@@ -5,7 +5,7 @@ import fs from 'fs';
 import pdfParse from 'pdf-parse';
 import * as XLSX from 'xlsx';
 import DB from '../utils/db';
-import { CreditModel } from '../models/Credit.model';
+import { CreditModel, ProjectModel } from '../models';
 import { geminiService } from '../services/gemini.service';
 import { ParseJobData, JobStatus, JobType, JobProgressPayload } from '../types/job.types';
 
@@ -41,7 +41,7 @@ async function extractText(filePath: string, fileType: ParseJobData['fileType'])
 const worker = new Worker<ParseJobData>(
   'parse',
   async (job: Job<ParseJobData>) => {
-    const { creditId, filePath, fileType, plan } = job.data;
+    const { creditId, projectId, filePath, fileType, plan } = job.data;
 
     console.log(`🚀 [ParseWorker] Processing job ${job.id} for credit ${creditId}`);
 
@@ -108,20 +108,27 @@ const worker = new Worker<ParseJobData>(
     await job.updateProgress(progressPayload);
     console.log(`📊 [ParseWorker] Progress: 90%`);
 
-    credit.projectName = creditSchema.projectName;
+    // Save parsed departments to the Credit document
     credit.departments = creditSchema.departments as typeof credit.departments;
     credit.consistencyWarnings = (creditSchema.consistencyWarnings ?? []) as typeof credit.consistencyWarnings;
     credit.status = 'completed';
     await credit.save();
     console.log(`✅ [ParseWorker] Credit ${creditId} saved to DB`);
 
-    // 5. Cleanup temp file
+    // 5. Update the Project with the AI-parsed movie name
+    const aiProjectName = creditSchema.projectName || 'Untitled Project';
+    if (projectId) {
+      await ProjectModel.findByIdAndUpdate(projectId, { projectName: aiProjectName });
+      console.log(`✅ [ParseWorker] Project ${projectId} name updated to "${aiProjectName}"`);
+    }
+
+    // 6. Cleanup temp file
     try { fs.unlinkSync(filePath); } catch { /* ignore */ }
 
     progressPayload.progress = 100;
     progressPayload.message = 'Success!';
     await job.updateProgress(progressPayload);
-    return { creditId, projectName: credit.projectName, totalEntries: credit.totalEntries };
+    return { creditId, projectId, projectName: aiProjectName, totalEntries: credit.totalEntries };
   },
   { connection, concurrency: 2 }
 );

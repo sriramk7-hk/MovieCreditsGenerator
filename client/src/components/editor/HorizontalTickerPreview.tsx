@@ -43,8 +43,8 @@ export function HorizontalTickerPreview({
       dept.roles.forEach((role) => {
         const entryNames = role.entries.map((entry) => (
           <span key={entry.id} style={{
-            color: entry.styleOverride?.color ?? template.colors.entryName,
-            fontFamily: getFontFamily(entry.styleOverride?.fontFamily ?? template.fonts.entryName.family),
+            color: template.colors.entryName,
+            fontFamily: getFontFamily(template.fonts.entryName.family),
             fontWeight: 400,
           }}>
             {entry.name}
@@ -54,8 +54,8 @@ export function HorizontalTickerPreview({
         elements.push(
           <span key={`role-${role.id}`} style={{ marginRight: 40, display: 'inline-block' }}>
             <span style={{
-              color: role.styleOverride?.color ?? template.colors.roleTitle,
-              fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
+              color: template.colors.roleTitle,
+              fontFamily: getFontFamily(template.fonts.roleTitle.family),
               fontWeight: 400,
               fontStyle: 'italic',
               marginRight: 16

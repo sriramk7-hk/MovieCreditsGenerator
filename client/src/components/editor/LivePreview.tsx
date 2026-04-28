@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useCreditsStore } from '../../store/creditsStore';
+import { useProjectStore } from '../../store/projectStore';
 import type { TemplateObject, LayoutResult } from '../../types/template.types';
 import { getFontFamily } from '@/lib/fonts';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { CardPreview } from './CardPreview';
 import { ScrollPreview } from './ScrollPreview';
 import { KineticPreview } from './KineticPreview';
 import { SplitScreenPreview } from './SplitScreenPreview';
+import { buildOverrideMap, OverrideMap } from '@shared/utils/resolveOverride';
 
 
 export function LivePreview({
@@ -23,6 +25,17 @@ export function LivePreview({
   const template = customTemplate;
   const layout = customLayout;
 
+  const { project, activeVideoId } = useProjectStore();
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+
+  // Build override map from the active video deliverable
+  const overrideMap: OverrideMap = useMemo(() => {
+    return buildOverrideMap(
+      activeVideo?.departmentOverrides,
+      activeVideo?.roleOverrides,
+      activeVideo?.entryOverrides,
+    );
+  }, [activeVideo?.departmentOverrides, activeVideo?.roleOverrides, activeVideo?.entryOverrides]);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0); // in seconds
@@ -125,12 +138,14 @@ export function LivePreview({
                     template={template}
                     currentY={currentY}
                     columns={columns}
+                    overrideMap={overrideMap}
                 />
             ) : layoutType === 'kinetic' ? (
                 <KineticPreview 
                     schema={schema}
                     template={template}
                     elapsed={elapsed}
+                    overrideMap={overrideMap}
                 />
             ) : layoutType === 'split-screen' ? (
                 <SplitScreenPreview 
@@ -139,6 +154,7 @@ export function LivePreview({
                     currentY={currentY}
                     columns={columns}
                     elapsed={elapsed}
+                    overrideMap={overrideMap}
                 />
             ) : (
                 <CardPreview 
@@ -146,7 +162,8 @@ export function LivePreview({
                     template={template} 
                     elapsed={elapsed} 
                     setElapsed={setElapsed} 
-                    isPlaying={isPlaying} 
+                    isPlaying={isPlaying}
+                    overrideMap={overrideMap}
                 />
             )}
         </div>

@@ -5,6 +5,7 @@ import { CreditSchema } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
 import { ScrollPreview } from './ScrollPreview';
 import { HorizontalTickerPreview } from './HorizontalTickerPreview';
+import { OverrideMap } from '@shared/utils/resolveOverride';
 
 interface SplitScreenPreviewProps {
   schema: CreditSchema;
@@ -12,6 +13,7 @@ interface SplitScreenPreviewProps {
   currentY: number;
   columns: number;
   elapsed: number;
+  overrideMap: OverrideMap;
 }
 
 export function SplitScreenPreview({
@@ -19,7 +21,8 @@ export function SplitScreenPreview({
   template,
   currentY,
   columns,
-  elapsed
+  elapsed,
+  overrideMap,
 }: SplitScreenPreviewProps) {
 
   const position = template.layout.splitPosition || 'right';
@@ -79,6 +82,7 @@ export function SplitScreenPreview({
                 template={template}
                 currentY={currentY}
                 columns={columns}
+                overrideMap={overrideMap}
             />
         )}
         

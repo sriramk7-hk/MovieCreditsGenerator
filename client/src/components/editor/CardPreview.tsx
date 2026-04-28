@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Department } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
 import { getFontFamily } from '@/lib/fonts';
+import { OverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
 
 interface CardPreviewProps {
   departments: Department[];
@@ -11,6 +12,7 @@ interface CardPreviewProps {
   elapsed: number;
   setElapsed: (val: number) => void;
   isPlaying: boolean;
+  overrideMap: OverrideMap;
 }
 
 export function CardPreview({
@@ -19,6 +21,7 @@ export function CardPreview({
   elapsed,
   setElapsed,
   isPlaying,
+  overrideMap,
 }: CardPreviewProps) {
   const secondsPerCard = template.layout.secondsPerCard || 3;
 
@@ -27,34 +30,23 @@ export function CardPreview({
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any }[] = [];
 
     departments.forEach(dept => {
-      // Add Department Header Card
-      // sequence.push({
-      //   type: 'header',
-      //   title: dept.name,
-      //   style: {
-      //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-      //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-      //     fontSize: 48,
-      //     textTransform: 'uppercase',
-      //     letterSpacing: 8,
-      //   }
-      // });
-
       dept.roles.forEach(role => {
-        // For Title Cards, we often group entries by role
+        const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+        const firstEntryOverride = role.entries[0] ? getOverride(overrideMap, 'entry', role.entries[0]._id || role.entries[0].id) : undefined;
+
         sequence.push({
           type: 'entry',
           title: role.entries.map(e => e.name).join(' & '),
           subtitle: role.title,
           style: {
             name: {
-              color: role.entries[0]?.styleOverride?.color ?? template.colors.entryName,
-              fontFamily: getFontFamily(role.entries[0]?.styleOverride?.fontFamily ?? template.fonts.entryName.family),
+              color: resolveStyle(firstEntryOverride, 'color', template.colors.entryName),
+              fontFamily: getFontFamily(resolveStyle(firstEntryOverride, 'fontFamily', template.fonts.entryName.family)),
               fontSize: 64,
             },
             role: {
-              color: role.styleOverride?.color ?? template.colors.roleTitle,
-              fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
+              color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
+              fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
               fontSize: 24,
               textTransform: 'uppercase',
               letterSpacing: 4,
@@ -66,7 +58,7 @@ export function CardPreview({
     });
 
     return sequence;
-  }, [departments, template]);
+  }, [departments, template, overrideMap]);
 
   const currentIndex = Math.floor(elapsed / secondsPerCard);
   const activeCard = cards[currentIndex % cards.length];
@@ -86,12 +78,10 @@ export function CardPreview({
     transform = `scale(${1 + cardProgress * 0.05})`; // subtle zoom even on fade
   } else if (animationType === 'slide') {
     opacity = fadeOpacity;
-    // Slide up: starts lower, ends higher
     const slideOffset = cardProgress < 0.1 ? (1 - cardProgress * 10) * 50 : cardProgress > 0.9 ? -(cardProgress - 0.9) * 10 * 50 : 0;
     transform = `translateY(${slideOffset}px)`;
   } else if (animationType === 'zoom') {
     opacity = fadeOpacity;
-    // Zoom in: starts small, ends large
     const scaleValue = cardProgress < 0.1 ? 0.8 + (cardProgress * 10 * 0.2) : cardProgress > 0.9 ? 1 + ((cardProgress - 0.9) * 10 * 0.2) : 1;
     transform = `scale(${scaleValue})`;
   }

@@ -1,1 +1,1 @@
-export { CreditEntry, Role, Department, ConsistencyWarning, CreditSchema, StyleOverride } from '@shared/types/credit.types';
+export { CreditEntry, Role, Department, ConsistencyWarning, CreditSchema } from '@shared/types/credit.types';

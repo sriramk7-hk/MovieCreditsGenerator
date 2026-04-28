@@ -19,6 +19,7 @@ export enum JobType {
 // ---- Parse Job ----
 export interface ParseJobData {
   creditId: string;
+  projectId: string;     // The Project container to update with the AI-parsed movie name
   fileName: string;
   fileType: 'pdf' | 'excel' | 'csv' | 'json';
   filePath: string;      // local temp path for file
@@ -28,8 +29,10 @@ export interface ParseJobData {
 
 // ---- Render Job ----
 export interface RenderJobData {
+  projectId: string;
+  videoId: string;
   creditId: string;
-  templateId: string;
+  templateId: string; // The baseTemplateId
   outputFormat: 'mp4' | 'mov';
   codec: 'h264' | 'h265' | 'prores422' | 'prores4444';
   resolution: {

@@ -3,10 +3,15 @@ import { useCurrentFrame, useVideoConfig, interpolate, Easing, AbsoluteFill, Seq
 import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { getFontFamily, FontLoader } from '../components/FontLoader';
+import { ElementOverride } from '@shared/types/project.types';
+import { buildOverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
 
 export interface KineticProps {
   departments: Department[];
   template: TemplateObject;
+  departmentOverrides?: ElementOverride[];
+  roleOverrides?: ElementOverride[];
+  entryOverrides?: ElementOverride[];
 }
 
 export const KineticEntry: React.FC<{
@@ -52,48 +57,48 @@ export const KineticEntry: React.FC<{
   );
 };
 
-export const KineticLayout: React.FC<KineticProps> = ({ departments, template }) => {
+export const KineticLayout: React.FC<KineticProps> = ({
+  departments,
+  template,
+  departmentOverrides,
+  roleOverrides,
+  entryOverrides,
+}) => {
   const { fps } = useVideoConfig();
   const secondsPerItem = 2.5; // Kinetic is usually faster
   const framesPerItem = Math.floor(secondsPerItem * fps);
+
+  const overrideMap = React.useMemo(
+    () => buildOverrideMap(departmentOverrides, roleOverrides, entryOverrides),
+    [departmentOverrides, roleOverrides, entryOverrides]
+  );
 
   const items = React.useMemo(() => {
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any, fontList: string[] }[] = [];
 
     departments.forEach(dept => {
-      // sequence.push({
-      //   type: 'header',
-      //   title: dept.name,
-      //   fontList: [dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family],
-      //   style: {
-      //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-      //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-      //     fontSize: 72,
-      //     textTransform: 'uppercase',
-      //     letterSpacing: 16,
-      //     fontWeight: 800,
-      //   }
-      // });
-
       dept.roles.forEach(role => {
+        const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+        const firstEntryOverride = role.entries[0] ? getOverride(overrideMap, 'entry', role.entries[0]._id || role.entries[0].id) : undefined;
+
         sequence.push({
           type: 'entry',
           title: role.entries.map(e => e.name).join(' & '),
           subtitle: role.title,
           fontList: [
-            role.entries[0]?.styleOverride?.fontFamily ?? template.fonts.entryName.family,
-            role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family
+            resolveStyle(firstEntryOverride, 'fontFamily', template.fonts.entryName.family),
+            resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family),
           ],
           style: {
             name: {
-              color: role.entries[0]?.styleOverride?.color ?? template.colors.entryName,
-              fontFamily: getFontFamily(role.entries[0]?.styleOverride?.fontFamily ?? template.fonts.entryName.family),
+              color: resolveStyle(firstEntryOverride, 'color', template.colors.entryName),
+              fontFamily: getFontFamily(resolveStyle(firstEntryOverride, 'fontFamily', template.fonts.entryName.family)),
               fontSize: 110,
               fontWeight: 700,
             },
             role: {
-              color: role.styleOverride?.color ?? template.colors.roleTitle,
-              fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
+              color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
+              fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
               fontSize: 28,
               textTransform: 'uppercase',
               letterSpacing: 8,
@@ -104,7 +109,7 @@ export const KineticLayout: React.FC<KineticProps> = ({ departments, template })
     });
 
     return sequence;
-  }, [departments, template]);
+  }, [departments, template, overrideMap]);
 
   return (
     <AbsoluteFill style={{ background: template.colors.background }}>

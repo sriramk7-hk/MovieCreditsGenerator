@@ -3,9 +3,10 @@ import { useCurrentFrame, useVideoConfig, interpolate, Easing } from 'remotion';
 import { Department } from '@shared/types/credit.types';
 import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
 import { DepartmentHeader } from '../components/DepartmentHeader';
-
 import { TemplateObject } from '@shared/types/template.types';
 import { FontLoader, getFontFamily } from '../components/FontLoader';
+import { ElementOverride } from '@shared/types/project.types';
+import { buildOverrideMap, getOverride, resolveStyle, fontWeightToNumber } from '@shared/utils/resolveOverride';
 
 export interface CreditsRollProps {
   creditId: string;
@@ -15,6 +16,9 @@ export interface CreditsRollProps {
   scrollSpeed: number;    // pixels per second
   fps: number;
   departments: Department[];
+  departmentOverrides?: ElementOverride[];
+  roleOverrides?: ElementOverride[];
+  entryOverrides?: ElementOverride[];
 }
 
 export const CreditsRoll: React.FC<CreditsRollProps> = ({
@@ -22,11 +26,19 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
   totalHeightPx,
   scrollSpeed,
   departments,
+  departmentOverrides,
+  roleOverrides,
+  entryOverrides,
 }) => {
   const frame = useCurrentFrame();
   const { height, fps } = useVideoConfig();
 
   const { colors, fonts, spacing } = template;
+
+  const overrideMap = React.useMemo(
+    () => buildOverrideMap(departmentOverrides, roleOverrides, entryOverrides),
+    [departmentOverrides, roleOverrides, entryOverrides]
+  );
 
   // Collect all unique fonts to load
   const usedFonts = React.useMemo(() => {
@@ -37,17 +49,12 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
     set.add(fonts.entryName.family);
 
     // Overrides
-    departments.forEach(d => {
-      if (d.styleOverride?.fontFamily) set.add(d.styleOverride.fontFamily);
-      d.roles.forEach(r => {
-        if (r.styleOverride?.fontFamily) set.add(r.styleOverride.fontFamily);
-        r.entries.forEach(e => {
-          if (e.styleOverride?.fontFamily) set.add(e.styleOverride.fontFamily);
-        });
-      });
-    });
+    overrideMap.department.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
+    overrideMap.role.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
+    overrideMap.entry.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
+
     return Array.from(set);
-  }, [fonts, departments]);
+  }, [fonts, overrideMap]);
 
   // Smooth scroll from bottom (height) to top (-totalHeightPx)
   const translateY = height - (frame * scrollSpeed) / fps;
@@ -72,45 +79,52 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
         }}
       >
         <div style={{ height: spacing.topPadding }} />
-        {departments.map((dept) => (
-          <div key={dept.id} style={{ marginBottom: spacing.departmentGap }}>
-            {/* <DepartmentHeader
-              name={dept.name}
-              color={dept.styleOverride?.color ?? colors.departmentHeader}
-              fontFamily={dept.styleOverride?.fontFamily ?? fonts.departmentHeader.family}
-              lineHeight={spacing.lineHeight}
-            /> */}
-            {dept.roles.map((role) => (
-              <div key={role.id} style={{ marginBottom: true ? 0 : spacing.roleGap }}>
-                {role.title && (
-                  <div
-                    style={{
-                      color: role.styleOverride?.color ?? colors.roleTitle,
-                      fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? fonts.roleTitle.family),
-                      fontSize: role.styleOverride?.fontSize ?? 28,
-                      fontStyle: 'italic',
-                      height: spacing.lineHeight,
-                      lineHeight: `${spacing.lineHeight}px`,
-                      marginBottom: spacing.entryGap,
-                    }}
-                  >
-                    {role.title}
+        {departments.map((dept) => {
+          const deptOverride = getOverride(overrideMap, 'department', dept._id || dept.id);
+
+          return (
+            <div key={dept.id} style={{ marginBottom: spacing.departmentGap }}>
+              {dept.roles.map((role) => {
+                const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+
+                return (
+                  <div key={role.id} style={{ marginBottom: 0 }}>
+                    {role.title && (
+                      <div
+                        style={{
+                          color: resolveStyle(roleOverride, 'color', colors.roleTitle),
+                          fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
+                          fontSize: resolveStyle(roleOverride, 'fontSize', 28),
+                          fontStyle: 'italic',
+                          height: spacing.lineHeight,
+                          lineHeight: `${spacing.lineHeight}px`,
+                          marginBottom: spacing.entryGap,
+                        }}
+                      >
+                        {role.title}
+                      </div>
+                    )}
+                    {role.entries.map((entry) => {
+                      const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
+
+                      return (
+                        <CreditEntryComp
+                          key={entry.id}
+                          entry={entry}
+                          color={resolveStyle(entryOverride, 'color', colors.entryName)}
+                          lineHeight={spacing.lineHeight}
+                          entryGap={spacing.entryGap}
+                          fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                          overrideStyle={entryOverride}
+                        />
+                      );
+                    })}
                   </div>
-                )}
-                {role.entries.map((entry) => (
-                  <CreditEntryComp
-                    key={entry.id}
-                    entry={entry}
-                    color={entry.styleOverride?.color ?? colors.entryName}
-                    lineHeight={spacing.lineHeight}
-                    entryGap={spacing.entryGap}
-                    fontFamily={entry.styleOverride?.fontFamily ?? fonts.entryName.family}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        ))}
+                );
+              })}
+            </div>
+          );
+        })}
         <div style={{ height: spacing.bottomPadding }} />
       </div>
     </div>

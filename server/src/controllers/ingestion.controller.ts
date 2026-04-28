@@ -4,6 +4,7 @@ import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
+import { ProjectModel } from '../models/Project.model';
 import { geminiService } from '../services/gemini.service';
 import { enqueueParseJob } from '../services/render.service';
 import { createError } from '../middleware/error.middleware';
@@ -30,18 +31,40 @@ export async function uploadFile(req: Request, res: Response, next: NextFunction
 
     const fileType = ext === '.pdf' ? 'pdf' : ext === '.csv' ? 'csv' : 'excel';
 
-    // Create a placeholder Credit document
+    // 1. Create a placeholder Credit document
     const credit = new CreditModel({
-      projectName: path.basename(file.originalname, ext),
+      userId: authReq.userId,
       departments: [],
       totalEntries: 0,
     });
     await credit.save();
 
-    // Enqueue parse job
+    // 2. Find a default built-in template for the initial video deliverable
+    const defaultTemplate = await TemplateModel.findOne({ isBuiltIn: true });
+    if (!defaultTemplate) throw createError('No built-in template found. Please seed templates first.', 500);
+
+    // 3. Create a Project container with a placeholder name (will be updated by parse worker)
+    const project = new ProjectModel({
+      projectName: file.originalname.replace(/\.[^/.]+$/, ''), // Use filename as temp name
+      creditId: credit._id,
+      videos: [
+        {
+          videoName: 'Default Export',
+          baseTemplateId: defaultTemplate._id,
+          templateModifications: {},
+          departmentOverrides: [],
+          roleOverrides: [],
+          entryOverrides: [],
+        },
+      ],
+    });
+    await project.save();
+
+    // 4. Enqueue parse job with projectId so the worker can update the project name
     const jobId = await enqueueParseJob(
       {
         creditId: credit.id as string,
+        projectId: project.id as string,
         fileName: file.originalname,
         fileType,
         filePath: file.path,
@@ -53,7 +76,13 @@ export async function uploadFile(req: Request, res: Response, next: NextFunction
 
     res.status(202).json({
       success: true,
-      data: { creditId: credit.id, jobId, message: 'File uploaded. Parsing started.' },
+      data: {
+        creditId: credit.id,
+        projectId: project.id,
+        videoId: (project.videos[0] as any)._id,
+        jobId,
+        message: 'File uploaded. Parsing started.',
+      },
     });
   } catch (error) {
     next(error);
@@ -66,26 +95,46 @@ export async function uploadFile(req: Request, res: Response, next: NextFunction
  */
 export async function loadMockCredits(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const existing = await CreditModel.findOne({ projectName: mockCredits.projectName });
-    if (existing) {
-      res.status(200).json({ success: true, data: { creditId: existing.id, loaded: 'existing' } });
-      return;
-    }
+    const authReq = req as AuthRequest;
 
-    const template = await TemplateModel.findOne({ isBuiltIn: true });
-    if (!template) throw createError('Template not found', 404);
-
+    // 1. Create Credit from mock data
     const credit = new CreditModel({
-      ...mockCredits,
-      _id: undefined,
+      userId: authReq.userId,
+      departments: mockCredits.departments,
       status: 'completed',
-      templateId: template._id
     });
     await credit.save();
 
+    // 2. Find default template
+    const defaultTemplate = await TemplateModel.findOne({ isBuiltIn: true });
+    if (!defaultTemplate) throw createError('No built-in template found. Please seed templates first.', 500);
+
+    // 3. Create Project with the known mock movie name
+    const project = new ProjectModel({
+      projectName: (mockCredits as any).projectName || 'Mock Project',
+      creditId: credit._id,
+      videos: [
+        {
+          videoName: 'Default Export',
+          baseTemplateId: defaultTemplate._id,
+          templateModifications: {},
+          departmentOverrides: [],
+          roleOverrides: [],
+          entryOverrides: [],
+        },
+      ],
+    });
+    await project.save();
+
     res.status(201).json({
       success: true,
-      data: { creditId: credit.id, projectName: credit.projectName, loaded: 'fresh' },
+      data: {
+        creditId: credit.id,
+        projectId: project.id,
+        videoId: (project.videos[0] as any)._id,
+        projectName: project.projectName,
+        loaded: 'fresh',
+      },
     });
   } catch (error) {
     next(error);
@@ -98,12 +147,15 @@ export async function loadMockCredits(req: Request, res: Response, next: NextFun
  */
 export async function chatTemplate(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { prompt, creditId } = req.body as { prompt?: string; creditId?: string };
+    const { prompt, projectId, videoId } = req.body as { prompt?: string; projectId?: string; videoId?: string };
     if (!prompt?.trim()) throw createError('prompt is required', 400);
-    if (!creditId) throw createError('creditId is required', 400);
+    if (!projectId || !videoId) throw createError('projectId and videoId are required', 400);
 
-    const credit = await CreditModel.findById(creditId);
-    if (!credit) throw createError('Credit project not found', 404);
+    const project = await ProjectModel.findById(projectId);
+    if (!project) throw createError('Project not found', 404);
+
+    const video = (project.videos as any).id(videoId);
+    if (!video) throw createError('Video not found', 404);
 
     const templateData = await geminiService.generateTemplate(prompt);
 
@@ -133,22 +185,14 @@ export async function chatTemplate(req: Request, res: Response, next: NextFuncti
 
     await newTemplate.save();
 
-    // Link template to credit and CLEAR ALL OVERRIDES
-    credit.templateId = newTemplate.id;
-    credit.templateModifications = {};
+    // Link template to video deliverable and CLEAR ALL OVERRIDES
+    video.baseTemplateId = newTemplate.id;
+    video.templateModifications = {};
+    video.departmentOverrides = [];
+    video.roleOverrides = [];
+    video.entryOverrides = [];
 
-    // Recursively clear individual style overrides
-    credit.departments.forEach(dept => {
-      dept.styleOverride = undefined;
-      dept.roles.forEach(role => {
-        role.styleOverride = undefined;
-        role.entries.forEach(entry => {
-          entry.styleOverride = undefined;
-        });
-      });
-    });
-
-    await credit.save();
+    await project.save();
 
     res.status(200).json({
       success: true,
@@ -173,7 +217,7 @@ export async function runConsistencyCheck(req: Request, res: Response, next: Nex
     const credit = await CreditModel.findById(creditId);
     if (!credit) throw createError('Credit not found', 404);
 
-    const warnings = await geminiService.runConsistencyCheck(credit.toObject() as Parameters<typeof geminiService.runConsistencyCheck>[0]);
+    const warnings = await geminiService.runConsistencyCheck(credit.toObject() as unknown as Parameters<typeof geminiService.runConsistencyCheck>[0]);
     credit.consistencyWarnings = warnings;
     await credit.save();
 

@@ -1,0 +1,120 @@
+import { Request, Response, NextFunction } from 'express';
+import { ProjectModel } from '../models/Project.model';
+import { CreditModel } from '../models/Credit.model';
+import { TemplateModel } from '../models/Template.model';
+import { createError } from '../middleware/error.middleware';
+import { DEFAULT_TEMPLATE } from '../types/template.types';
+
+export async function createProject(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { projectName, creditId } = req.body;
+    if (!projectName || !creditId) throw createError('projectName and creditId are required', 400);
+
+    const credit = await CreditModel.findById(creditId);
+    if (!credit) throw createError('Credit not found', 404);
+
+    const template = await TemplateModel.findOne({ isBuiltIn: true }) || { _id: null };
+
+    // Create project with one default video deliverable
+    const project = new ProjectModel({
+      projectName,
+      creditId,
+      videos: [
+        {
+          videoName: 'Default Export',
+          baseTemplateId: template._id,
+          templateModifications: {},
+          departmentOverrides: [],
+          roleOverrides: [],
+          entryOverrides: []
+        }
+      ]
+    });
+
+    await project.save();
+
+    res.status(201).json({ success: true, data: { project } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function listProjects(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const projects = await ProjectModel.find({ status: 'active' }).sort({ updatedAt: -1 }).populate('creditId', 'status totalEntries');
+    res.status(200).json({ success: true, data: { projects } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getProject(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { projectId } = req.params;
+    const project = await ProjectModel.findById(projectId).populate('creditId');
+    if (!project) throw createError('Project not found', 404);
+    res.status(200).json({ success: true, data: { project } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function addVideo(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { projectId } = req.params;
+    const { videoName, baseTemplateId } = req.body;
+
+    if (!videoName || !baseTemplateId) throw createError('videoName and baseTemplateId required', 400);
+
+    const project = await ProjectModel.findById(projectId);
+    if (!project) throw createError('Project not found', 404);
+
+    project.videos.push({
+      videoName,
+      baseTemplateId,
+      templateModifications: {},
+      departmentOverrides: [],
+      roleOverrides: [],
+      entryOverrides: []
+    } as any);
+
+    await project.save();
+
+    res.status(201).json({ success: true, data: { project } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateVideo(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { projectId, videoId } = req.params;
+    const { 
+      templateModifications, 
+      departmentOverrides, 
+      roleOverrides, 
+      entryOverrides, 
+      videoName,
+      baseTemplateId
+    } = req.body;
+
+    const project = await ProjectModel.findById(projectId);
+    if (!project) throw createError('Project not found', 404);
+
+    const video = (project.videos as any).id(videoId);
+    if (!video) throw createError('Video not found', 404);
+
+    if (videoName !== undefined) video.videoName = videoName;
+    if (baseTemplateId) video.baseTemplateId = baseTemplateId;
+    if (templateModifications) video.templateModifications = templateModifications;
+    if (departmentOverrides) video.departmentOverrides = departmentOverrides;
+    if (roleOverrides) video.roleOverrides = roleOverrides;
+    if (entryOverrides) video.entryOverrides = entryOverrides;
+
+    await project.save();
+
+    res.status(200).json({ success: true, data: { project } });
+  } catch (error) {
+    next(error);
+  }
+}

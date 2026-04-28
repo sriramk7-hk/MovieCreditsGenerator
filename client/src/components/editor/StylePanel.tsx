@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
+import { useProjectStore } from '../../store/projectStore';
+
 // Modular Settings Components
 import { ScrollSettings } from './settings/ScrollSettings';
 import { CardSettings } from './settings/CardSettings';
@@ -37,27 +39,25 @@ export function StylePanel() {
   const schema = useCreditsStore((s) => s.schema);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
 
-  const updateEntryStyle = useCreditsStore((s) => s.updateEntryStyle);
-  const updateRoleStyle = useCreditsStore((s) => s.updateRoleStyle);
-  const updateDepartmentStyle = useCreditsStore((s) => s.updateDepartmentStyle);
-  const clearItemOverride = useCreditsStore((s) => s.clearItemOverride);
-  const updateTemplateModifications = useCreditsStore((s) => s.updateTemplateModifications);
+  const { project, activeVideoId, updateTemplateModifications, setElementOverride, clearElementOverride } = useProjectStore();
+
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
 
   // Derive active selection context
   const activeSelection = useMemo(() => {
     if (!schema || !selectedItem) return null;
     if (selectedItem.type === 'dept') {
-      const dept = schema.departments.find((d) => d.id === selectedItem.id);
-      return dept ? { type: 'dept' as const, name: dept.name, data: dept } : null;
+      const dept = schema.departments.find((d) => (d._id || d.id) === selectedItem.id);
+      return dept ? { type: 'department' as const, name: dept.name, data: dept } : null;
     }
     for (const dept of schema.departments) {
       if (selectedItem.type === 'role') {
-        const role = dept.roles.find((r) => r.id === selectedItem.id);
+        const role = dept.roles.find((r) => (r._id || r.id) === selectedItem.id);
         if (role) return { type: 'role' as const, name: role.title, data: role };
       }
       if (selectedItem.type === 'entry') {
         for (const role of dept.roles) {
-          const entry = role.entries.find((e) => e.id === selectedItem.id);
+          const entry = role.entries.find((e) => (e._id || e.id) === selectedItem.id);
           if (entry) return { type: 'entry' as const, name: entry.name, data: entry };
         }
       }
@@ -65,20 +65,27 @@ export function StylePanel() {
     return null;
   }, [schema, selectedItem]);
 
+  const getActiveSelectionOverride = () => {
+    if (!activeSelection || !activeVideo) return null;
+    const arrayName = `${activeSelection.type}Overrides` as keyof typeof activeVideo;
+    const overridesArray = activeVideo[arrayName] as any[];
+    return overridesArray?.find((o: any) => o.targetId === (activeSelection.data._id || activeSelection.data.id))?.overrides;
+  };
+
+  const currentOverride = getActiveSelectionOverride();
+
   const handleOverrideChange = (mods: any) => {
     if (!activeSelection) return;
-    if (activeSelection.type === 'entry') updateEntryStyle(activeSelection.data.id, mods);
-    if (activeSelection.type === 'role') updateRoleStyle(activeSelection.data.id, mods);
-    if (activeSelection.type === 'dept') updateDepartmentStyle(activeSelection.data.id, mods);
+    setElementOverride(activeSelection.type, activeSelection.data._id || activeSelection.data.id, mods);
   };
 
   const handleClearOverride = () => {
     if (!activeSelection) return;
-    clearItemOverride(activeSelection.data.id, activeSelection.type);
+    clearElementOverride(activeSelection.type, activeSelection.data._id || activeSelection.data.id);
   };
 
   // Resolve template with modifications
-  const mods = schema?.templateModifications || {};
+  const mods = activeVideo?.templateModifications || {};
   const currentColors = {
     background: mods.colors?.background ?? template?.colors.background ?? '#000000',
     entryName: mods.colors?.entryName ?? template?.colors.entryName ?? '#ffffff',
@@ -101,7 +108,7 @@ export function StylePanel() {
     splitPosition: mods.layout?.splitPosition ?? template?.layout.splitPosition ?? 'right',
     splitRatio: mods.layout?.splitRatio ?? template?.layout.splitRatio ?? 0.5,
     resolution: mods.layout?.resolution ?? template?.layout.resolution ?? { width: 1920, height: 1080 },
-  };
+  } as any; // Cast to any or LayoutConfig to satisfy settings components
   const currentSpacing = {
     lineHeight: mods.spacing?.lineHeight ?? template?.spacing.lineHeight ?? 48,
     departmentGap: mods.spacing?.departmentGap ?? template?.spacing.departmentGap ?? 80,
@@ -139,7 +146,7 @@ export function StylePanel() {
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <p className="section-label" style={{ margin: 0 }}>Selected Override</p>
-            {activeSelection.data.styleOverride && Object.keys(activeSelection.data.styleOverride).length > 0 && (
+            {currentOverride && Object.keys(currentOverride).length > 0 && (
               <Button onClick={handleClearOverride} variant="ghost" size="xs" className="text-[10px]">
                 Clear
               </Button>
@@ -149,13 +156,13 @@ export function StylePanel() {
             <p style={{ fontSize: 10, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>{activeSelection.type}</p>
             <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 12 }}>{activeSelection.name}</p>
 
-            <ColorField label="Text color" value={activeSelection.data.styleOverride?.color ?? (activeSelection.type === 'dept' ? currentColors.departmentHeader : activeSelection.type === 'role' ? currentColors.roleTitle : currentColors.entryName)}
+            <ColorField label="Text color" value={currentOverride?.color ?? (activeSelection.type === 'department' ? currentColors.departmentHeader : activeSelection.type === 'role' ? currentColors.roleTitle : currentColors.entryName)}
               onChange={(v) => handleOverrideChange({ color: v })} />
 
             <div style={{ display: 'flex', gap: 8 }}>
               {(['light', 'normal', 'bold'] as const).map((w) => (
                 <Button key={w} size="sm"
-                  variant={activeSelection.data.styleOverride?.fontWeight === w ? 'gold' : 'ghost'}
+                  variant={currentOverride?.fontWeight === w ? 'gold' : 'ghost'}
                   onClick={() => handleOverrideChange({ fontWeight: w })}
                 >
                   {w}

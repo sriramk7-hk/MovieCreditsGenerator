@@ -8,6 +8,7 @@ import {
 } from '../types/job.types';
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
+import { ProjectModel } from '../models/Project.model';
 import { DEFAULT_TEMPLATE } from '../types/template.types';
 import { calculateLayout } from './layout.service';
 
@@ -55,15 +56,20 @@ export async function enqueueParseJob(data: ParseJobData, plan: 'basic' | 'pro')
  * Enqueue a rendering flow using BullMQ Parent-Child relationships.
  */
 export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro'): Promise<string> {
-  const { creditId, templateId } = data;
+  const { projectId, videoId, creditId, templateId } = data;
 
   // 1. Fetch data for layout calculation
-  const [credit, dbTemplate] = await Promise.all([
-    CreditModel.findById(creditId),
+  const [project, dbTemplate] = await Promise.all([
+    ProjectModel.findById(projectId).populate('creditId'),
     templateId !== 'default' ? TemplateModel.findById(templateId) : null,
   ]);
 
-  if (!credit) throw new Error(`Credit ${creditId} not found`);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  
+  const video = (project.videos as any).id(videoId);
+  if (!video) throw new Error(`Video ${videoId} not found`);
+
+  const credit = project.creditId as any;
 
   const baseTemplate = dbTemplate?.toObject() ?? {
     ...DEFAULT_TEMPLATE,
@@ -73,10 +79,10 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro
   // Resolve Template with Style Precedence: modifications > base
   const template: any = {
     ...baseTemplate,
-    colors: { ...baseTemplate.colors, ...(credit.templateModifications?.colors || {}) },
-    fonts: { ...baseTemplate.fonts, ...(credit.templateModifications?.fonts || {}) },
-    spacing: { ...baseTemplate.spacing, ...(credit.templateModifications?.spacing || {}) },
-    layout: { ...baseTemplate.layout, ...(credit.templateModifications?.layout || {}) },
+    colors: { ...baseTemplate.colors, ...(video.templateModifications?.colors || {}) },
+    fonts: { ...baseTemplate.fonts, ...(video.templateModifications?.fonts || {}) },
+    spacing: { ...baseTemplate.spacing, ...(video.templateModifications?.spacing || {}) },
+    layout: { ...baseTemplate.layout, ...(video.templateModifications?.layout || {}) },
   };
 
   // 2. Calculate Layout

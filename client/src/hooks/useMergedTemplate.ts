@@ -1,15 +1,18 @@
 import { useMemo } from 'react';
-import type { CreditSchema } from '../types/credit.types';
 import type { TemplateObject } from '../types/template.types';
+import { useProjectStore } from '../store/projectStore';
 
 /**
  * Derives a complete template configuration by deeply merging the base template
- * with project-level template modifications found in the current schema.
+ * with the active VideoDeliverable's templateModifications from the ProjectStore.
  */
-export function useMergedTemplate(schema: CreditSchema | null, baseTemplate: TemplateObject | null): TemplateObject | null {
+export function useMergedTemplate(baseTemplate: TemplateObject | null): TemplateObject | null {
+  const { project, activeVideoId } = useProjectStore();
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+  const mods = activeVideo?.templateModifications || {};
+
   return useMemo(() => {
     if (!baseTemplate) return null;
-    const mods = schema?.templateModifications || {};
     return {
       ...baseTemplate,
       colors: { ...baseTemplate.colors, ...mods.colors },
@@ -21,5 +24,5 @@ export function useMergedTemplate(schema: CreditSchema | null, baseTemplate: Tem
       layout: { ...baseTemplate.layout, ...mods.layout },
       spacing: { ...baseTemplate.spacing, ...mods.spacing },
     };
-  }, [schema?.templateModifications, baseTemplate]);
+  }, [mods, baseTemplate]);
 }

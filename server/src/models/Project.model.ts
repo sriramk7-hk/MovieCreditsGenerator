@@ -1,0 +1,66 @@
+import mongoose, { Schema, Document, Model } from 'mongoose';
+import { ProjectSchema, VideoDeliverable, ElementOverride } from '../types/project.types';
+
+export interface ProjectDocument extends Omit<ProjectSchema, 'id' | '_id'>, Document { }
+
+// The centralized override schema for granular control
+const StyleOverrideSchema = new Schema(
+  {
+    color: String,
+    fontSize: Number,
+    fontWeight: { type: String, enum: ['light', 'normal', 'bold'] },
+    fontFamily: String,
+    letterSpacing: Number,
+    textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
+    isHighlighted: Boolean,
+    offsetX: Number, // Only used when a user manually drags an element
+    offsetY: Number,
+  },
+  { _id: false }
+);
+
+// Maps an override to a specific Element's ObjectId (Department, Role, or Entry)
+const ElementOverrideSchema = new Schema(
+  {
+    targetId: { type: Schema.Types.ObjectId, required: true },
+    overrides: StyleOverrideSchema
+  },
+  { _id: false }
+);
+
+const VideoDeliverableSchema = new Schema({
+  videoName: { type: String, required: true },
+  baseTemplateId: { type: Schema.Types.ObjectId, ref: 'Template', required: true },
+  templateModifications: { type: Schema.Types.Mixed, default: {} },
+
+  // Separated arrays for strict targeting based on the ObjectIds from the Credit collection
+  departmentOverrides: [ElementOverrideSchema],
+  roleOverrides: [ElementOverrideSchema],
+  entryOverrides: [ElementOverrideSchema],
+
+  renderStatus: {
+    type: String,
+    enum: ['pending', 'rendering', 'completed', 'failed'],
+    default: 'pending'
+  },
+  exportUrl: String
+});
+
+const ProjectModelSchema = new Schema(
+  {
+    projectName: { type: String, required: true, trim: true },
+    creditId: { type: Schema.Types.ObjectId, ref: 'Credit', required: true },
+    videos: [VideoDeliverableSchema],
+    status: {
+      type: String,
+      enum: ['active', 'archived'],
+      default: 'active'
+    }
+  },
+  { timestamps: true }
+);
+
+export const ProjectModel: Model<ProjectDocument> = mongoose.model<ProjectDocument>(
+  'Project',
+  ProjectModelSchema
+);

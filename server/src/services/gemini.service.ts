@@ -77,7 +77,7 @@ export class GeminiService {
   /**
    * Parse raw text extracted from PDF/Excel into a CreditSchema JSON.
    */
-  async parseCreditsFromText(rawText: string, projectName?: string): Promise<CreditSchema> {
+  async parseCreditsFromText(rawText: string, projectName?: string): Promise<CreditSchema & { projectName: string }> {
     const model = this.getModel();
 
     const prompt = `${PARSE_SYSTEM_PROMPT}\n\nProject Name (if known): ${projectName ?? 'Unknown'}\n\nRaw Credits Text:\n${rawText}`;
@@ -102,9 +102,9 @@ export class GeminiService {
       }
     }
 
-    let parsed: Partial<CreditSchema>;
+    let parsed: Partial<CreditSchema> & { projectName?: string };
     try {
-      parsed = JSON.parse(jsonString) as Partial<CreditSchema>;
+      parsed = JSON.parse(jsonString) as Partial<CreditSchema> & { projectName?: string };
     } catch (e: any) {
       console.error('Failed to parse JSON from Gemini:', jsonString);
       throw new Error(`AI returned malformed data: ${e.message}`);
@@ -127,7 +127,7 @@ export class GeminiService {
       consistencyWarnings: parsed.consistencyWarnings ?? [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    };
+    } as CreditSchema & { projectName: string };
   }
 
   /**

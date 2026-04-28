@@ -5,6 +5,8 @@ import type { CreditSchema, Department, Role, CreditEntry } from '../../types/cr
 import { useCreditsStore } from '../../store/creditsStore';
 import { Badge } from '@/components/ui/badge';
 
+import { useProjectStore } from '../../store/projectStore';
+
 // ---- Flatten schema into a typed flat item list ----
 type FlatItem =
   | { type: 'dept'; dept: Department }
@@ -55,10 +57,10 @@ function useVirtualWindow(itemCount: number, heights: number[], containerHeight:
 }
 
 // ---- Row Components ----
-function DeptRow({ dept, isSelected, onSelect }: { dept: Department; isSelected: boolean; onSelect: (id: string, type: 'dept') => void }) {
+function DeptRow({ dept, isSelected, hasOverride, onSelect }: { dept: Department; isSelected: boolean; hasOverride: boolean; onSelect: (id: string, type: 'dept') => void }) {
   return (
     <div
-      onClick={() => onSelect(dept.id, 'dept')}
+      onClick={() => onSelect(dept._id || dept.id, 'dept')}
       style={{
         pointerEvents: "none",
         height: 56, display: 'flex', alignItems: 'center', padding: '0 20px',
@@ -72,17 +74,17 @@ function DeptRow({ dept, isSelected, onSelect }: { dept: Department; isSelected:
       <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--gold-40)', marginRight: 8 }}>Dept</span>
       <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--gold-20)', letterSpacing: '0.04em' }}>{dept.name}</span>
       <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)' }}>Order {dept.order}</span>
-      {dept.styleOverride && Object.keys(dept.styleOverride).length > 0 && (
+      {hasOverride && (
         <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--gold-40)' }}>✦</span>
       )}
     </div>
   );
 }
 
-function RoleRow({ role, isSelected, onSelect }: { role: Role; isSelected: boolean; onSelect: (id: string, type: 'role') => void }) {
+function RoleRow({ role, isSelected, hasOverride, onSelect }: { role: Role; isSelected: boolean; hasOverride: boolean; onSelect: (id: string, type: 'role') => void }) {
   return (
     <div
-      onClick={() => onSelect(role.id, 'role')}
+      onClick={() => onSelect(role._id || role.id, 'role')}
       style={{
         height: 40, display: 'flex', alignItems: 'center', paddingLeft: 40, paddingRight: 20,
         borderBottom: '1px solid var(--border-dim)',
@@ -94,17 +96,17 @@ function RoleRow({ role, isSelected, onSelect }: { role: Role; isSelected: boole
     >
       <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic' }}>{role.title}</span>
       <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)' }}>{role.entries.length} {role.entries.length === 1 ? 'entry' : 'entries'}</span>
-      {role.styleOverride && Object.keys(role.styleOverride).length > 0 && (
+      {hasOverride && (
         <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--gold-40)' }}>✦</span>
       )}
     </div>
   );
 }
 
-function EntryRow({ entry, isSelected, onSelect }: { entry: CreditEntry; isSelected: boolean; onSelect: (id: string) => void }) {
+function EntryRow({ entry, isSelected, hasOverride, onSelect }: { entry: CreditEntry; isSelected: boolean; hasOverride: boolean; onSelect: (id: string) => void }) {
   return (
     <div
-      onClick={() => onSelect(entry.id)}
+      onClick={() => onSelect(entry._id || entry.id)}
       style={{
         height: 44, display: 'flex', alignItems: 'center', paddingLeft: 60, paddingRight: 20,
         borderBottom: '1px solid var(--border-dim)',
@@ -116,8 +118,8 @@ function EntryRow({ entry, isSelected, onSelect }: { entry: CreditEntry; isSelec
     >
       <span style={{
         fontSize: 14,
-        color: entry.styleOverride?.color ?? 'var(--text-primary)',
-        fontWeight: entry.styleOverride?.fontWeight === 'bold' ? 700 : 400,
+        color: hasOverride ? 'var(--gold-30)' : 'var(--text-primary)',
+        fontWeight: hasOverride ? 700 : 400,
       }}>
         {entry.name}
       </span>
@@ -127,7 +129,7 @@ function EntryRow({ entry, isSelected, onSelect }: { entry: CreditEntry; isSelec
           <Badge variant="warning" className="text-[10px]">⚠ Flagged</Badge>
         </span>
       )}
-      {!entry.flagged && entry.styleOverride && Object.keys(entry.styleOverride).length > 0 && (
+      {!entry.flagged && hasOverride && (
         <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--gold-40)' }}>✦</span>
       )}
     </div>
@@ -143,6 +145,16 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
   const [scrollTop, setScrollTop] = useState(0);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
   const setSelectedItem = useCreditsStore((s) => s.setSelectedItem);
+
+  const { project, activeVideoId } = useProjectStore();
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+
+  const checkOverride = useCallback((id: string, type: 'department' | 'role' | 'entry') => {
+    if (!activeVideo) return false;
+    const arrayName = `${type}Overrides` as keyof typeof activeVideo;
+    const overridesArray = activeVideo[arrayName] as any[];
+    return !!overridesArray?.find((o: any) => o.targetId === id);
+  }, [activeVideo]);
 
   const handleSelect = (id: string, type: 'entry' | 'role' | 'dept') => {
     if (selectedItem?.id === id && selectedItem?.type === type) {
@@ -180,21 +192,24 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                   {item.type === 'dept' && (
                     <DeptRow
                       dept={item.dept}
-                      isSelected={item.dept.id === selectedItem?.id && selectedItem?.type === 'dept'}
+                      isSelected={(item.dept._id || item.dept.id) === selectedItem?.id && selectedItem?.type === 'dept'}
+                      hasOverride={checkOverride(item.dept._id || item.dept.id, 'department')}
                       onSelect={handleSelect}
                     />
                   )}
                   {item.type === 'role' && (
                     <RoleRow
                       role={item.role}
-                      isSelected={item.role.id === selectedItem?.id && selectedItem?.type === 'role'}
+                      isSelected={(item.role._id || item.role.id) === selectedItem?.id && selectedItem?.type === 'role'}
+                      hasOverride={checkOverride(item.role._id || item.role.id, 'role')}
                       onSelect={handleSelect}
                     />
                   )}
                   {item.type === 'entry' && (
                     <EntryRow
                       entry={item.entry}
-                      isSelected={item.entry.id === selectedItem?.id && selectedItem?.type === 'entry'}
+                      isSelected={(item.entry._id || item.entry.id) === selectedItem?.id && selectedItem?.type === 'entry'}
+                      hasOverride={checkOverride(item.entry._id || item.entry.id, 'entry')}
                       onSelect={(id) => handleSelect(id, 'entry')}
                     />
                   )}

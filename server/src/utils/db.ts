@@ -1,6 +1,7 @@
 
 
 import mongoose, { ConnectOptions } from 'mongoose';
+import '../models'; // Ensure all models are registered
 
 const dbs = {
     mongo: true

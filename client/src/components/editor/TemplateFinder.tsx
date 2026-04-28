@@ -3,6 +3,7 @@
 import React from 'react';
 import { useTemplateStore } from '../../store/templateStore';
 import { useCreditsStore } from '../../store/creditsStore';
+import { useProjectStore } from '../../store/projectStore';
 import { api } from '../../lib/api';
 import type { TemplateObject } from '../../types/template.types';
 import { Search, Sparkles, CheckCircle2 } from 'lucide-react';
@@ -19,17 +20,23 @@ export function TemplateFinder() {
     t.genre?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const { project, activeVideoId, setBaseTemplate } = useProjectStore();
+
   const handleSelect = async (template: TemplateObject) => {
     setTemplate(template);
     syncCssVars(template);
 
-    if (schema) {
+    // If we are in a project context, update the project video
+    if (project && activeVideoId) {
+      setBaseTemplate(template._id || template.id);
+    } else if (schema) {
+      // Legacy fallback
       try {
-        const updated = await api.credits.update(schema?._id, {
-          templateId: template?._id,
+        await api.credits.update(schema?._id || schema?.id || '', {
+          templateId: template?._id || template?.id,
           templateModifications: {},
         });
-        setSchema(updated as any);
+        setSchema({ ...schema, templateId: template?._id || template?.id } as any);
       } catch (e) {
         console.error('Failed to update credit template', e);
       }

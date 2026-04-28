@@ -1,5 +1,8 @@
 import React from 'react';
 import { CreditEntry as CreditEntryType } from '@shared/types/credit.types';
+import { StyleOverride } from '@shared/types/project.types';
+import { getFontFamily } from './FontLoader';
+import { fontWeightToNumber } from '@shared/utils/resolveOverride';
 
 interface Props {
   entry: CreditEntryType;
@@ -7,26 +10,25 @@ interface Props {
   lineHeight: number;
   entryGap: number;
   fontFamily: string;
+  overrideStyle?: StyleOverride;
 }
 
-import { getFontFamily } from './FontLoader';
-
-export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily }) => {
-  const override = entry.styleOverride ?? {};
+export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily, overrideStyle }) => {
+  const override = overrideStyle ?? {};
 
   return (
     <div
       style={{
-        color: override.color ?? color,
+        color: color,
         fontSize: override.fontSize ?? 24,
-        fontWeight: override.fontWeight === 'bold' ? 700 : override.fontWeight === 'light' ? 300 : 400,
+        fontWeight: fontWeightToNumber(override.fontWeight),
         fontFamily: getFontFamily(override.fontFamily ?? fontFamily),
         letterSpacing: override.letterSpacing ?? 1,
         textTransform: override.textTransform ?? 'none',
         lineHeight: `${lineHeight}px`,
         height: `${lineHeight}px`,
         marginBottom: `${entryGap}px`,
-        ...(override.isHighlighted && { textShadow: `0 0 8px ${override.color ?? color}` }),
+        ...(override.isHighlighted && { textShadow: `0 0 8px ${color}` }),
       }}
     >
       {entry.name}

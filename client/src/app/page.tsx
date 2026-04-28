@@ -1,84 +1,20 @@
 'use client';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React from 'react';
 import { useRouter } from 'next/navigation';
-import { connectSocket, disconnectSocket, joinJobRoom, onJobProgress, onJobCompleted, onJobFailed } from '../lib/socket';
-import { api } from '@/lib/api';
-import { FileDropzone } from '../components/upload/FileDropzone';
-import { RecentProjectsList } from '../components/home/RecentProjectsList';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
+import { Button } from '@/components/ui/button';
 
 const FEATURES = [
   { icon: '🧠', title: 'AI Ingestion', desc: 'Upload PDF or Excel. Gemini 1.5 Pro extracts departments, roles, and names into structured JSON.' },
   { icon: '⚡', title: 'Virtualized Editor', desc: 'Edit 10,000+ entries in real time. CSS variables update styles instantly — no rerenders.' },
   { icon: '🎬', title: 'Parallel Rendering', desc: 'BullMQ splits your credits into 60-second chunks rendered simultaneously across workers.' },
   { icon: '🎭', title: 'Director\'s Assistant', desc: 'Describe a genre or mood. The AI generates a matching template via function calling.' },
+  { icon: '🚀', title: 'Multiple Deliverables', desc: 'Create 4K theatrical scrolls, Web split-screens, and Social Media kinetics from a single list.' },
 ];
 
-export default function DashboardPage() {
+export default function LandingPage() {
   const router = useRouter();
-  const [parseJobId, setParseJobId] = useState<string | null>(null);
-  const [parseStatus, setParseStatus] = useState<'idle' | 'parsing' | 'done'>('idle');
-  const [progress, setProgress] = useState(0);
-  const [progressMessage, setProgressMessage] = useState('AI is parsing your crew list...');
-  
-  const [projects, setProjects] = useState<any[]>([]);
-  const [isLoadingProjects, setIsLoadingProjects] = useState(true);
-
-  const fetchProjects = useCallback(async () => {
-    try {
-      const data = await api.credits.list();
-      setProjects(data.credits);
-    } catch (e) {
-      console.error('Failed to fetch projects', e);
-    } finally {
-      setIsLoadingProjects(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchProjects();
-  }, [fetchProjects]);
-
-  const handleJobStarted = useCallback((creditId: string, jobId: string) => {
-    setParseJobId(jobId);
-    setParseStatus('parsing');
-    setProgress(5);
-
-    connectSocket();
-    joinJobRoom(jobId);
-
-    const offProgress = onJobProgress((data) => {
-      setProgress(data.progress);
-      if (data.message) setProgressMessage(data.message);
-    });
-
-    const offCompleted = onJobCompleted(() => {
-      setProgress(100);
-      setProgressMessage('Parsing complete! Redirecting...');
-      offProgress();
-      offCompleted();
-      offFailed();
-      setTimeout(() => {
-        disconnectSocket();
-        router.push(`/editor/${creditId}`);
-      }, 800);
-    });
-
-    const offFailed = onJobFailed((data) => {
-      setParseStatus('idle');
-      alert(`Parsing failed: ${data.error || 'Unknown error'}`);
-      offProgress();
-      offCompleted();
-      offFailed();
-      disconnectSocket();
-    });
-  }, [router]);
-
-  const handleMockLoaded = useCallback((creditId: string) => {
-    router.push(`/editor/${creditId}`);
-  }, [router]);
 
   return (
     <main style={{ minHeight: '100vh', background: 'var(--bg-canvas)', paddingBottom: 60 }}>
@@ -109,6 +45,9 @@ export default function DashboardPage() {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <Badge variant="gold">Pro Plan</Badge>
+          <Button variant="outline" onClick={() => router.push('/projects')} className="ml-4">
+            Go to Workspace
+          </Button>
         </div>
       </nav>
 
@@ -136,56 +75,42 @@ export default function DashboardPage() {
           </h1>
           <p style={{ fontSize: 18, color: 'var(--text-secondary)', maxWidth: 560, margin: '0 auto 48px', lineHeight: 1.7 }}>
             Upload your crew list. Our AI parses, layouts, and renders it into broadcast‑ready
-            movie credits — automatically.
+            movie credits across multiple formats — automatically.
           </p>
+          <Button 
+            onClick={() => router.push('/projects')}
+            style={{
+              background: 'linear-gradient(135deg, var(--gold-40), var(--gold-30))',
+              color: 'var(--bg-canvas)',
+              fontSize: 18,
+              padding: '0 32px',
+              height: 56,
+              borderRadius: 'var(--r-lg)',
+              fontWeight: 600,
+              boxShadow: '0 8px 24px rgba(201,168,76,0.2)'
+            }}>
+            Open Project Manager
+          </Button>
         </section>
-
-        {/* Upload Section */}
-        <section style={{ marginBottom: 80 }}>
-          <div style={{
-            background: 'var(--bg-card)',
-            borderRadius: 'var(--r-xl)',
-            border: '1px solid var(--border-subtle)',
-            padding: 40,
-            boxShadow: 'var(--shadow-lg)',
-          }}>
-            {parseStatus === 'parsing' ? (
-              <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                <div style={{ fontSize: 48, marginBottom: 20 }}>🧠</div>
-                <p style={{ fontFamily: 'Cinzel, serif', fontSize: 20, color: 'var(--text-primary)', marginBottom: 12 }}>
-                  {progressMessage} <span style={{ color: 'var(--gold-30)', fontSize: 16 }}>({progress}%)</span>
-                </p>
-                <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 24 }}>Job ID: {parseJobId}</p>
-                <div style={{ maxWidth: 400, margin: '0 auto' }}>
-                  <Progress value={progress} className="[&_[data-slot=progress-track]]:bg-[var(--bg-elevated)] [&_[data-slot=progress-indicator]]:bg-gradient-to-r [&_[data-slot=progress-indicator]]:from-gold-40 [&_[data-slot=progress-indicator]]:to-gold-20" />
-                </div>
-              </div>
-            ) : (
-              <FileDropzone onJobStarted={handleJobStarted} onMockLoaded={handleMockLoaded} />
-            )}
-          </div>
-        </section>
-
-        {/* Recent Projects Section */}
-        <RecentProjectsList projects={projects} isLoading={isLoadingProjects} />
 
         {/* Features */}
-        <section style={{ marginBottom: 80 }}>
-          <h2 style={{ fontSize: 20, textAlign: 'center', color: 'var(--text-primary)', marginBottom: 40 }}>
-            Built for Every Scale
+        <section style={{ marginBottom: 80, marginTop: 40 }}>
+          <h2 style={{ fontSize: 24, textAlign: 'center', color: 'var(--text-primary)', marginBottom: 40 }}>
+            Built for Scale and Precision
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 24 }}>
             {FEATURES.map((f) => (
               <div key={f.title} style={{
                 background: 'var(--bg-card)',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: 'var(--r-lg)',
-                padding: 24,
+                padding: 32,
                 overflow: 'hidden',
+                boxShadow: 'var(--shadow-md)',
               }}>
-                <div style={{ fontSize: 28, marginBottom: 14 }}>{f.icon}</div>
-                <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>{f.title}</p>
-                <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>{f.desc}</p>
+                <div style={{ fontSize: 32, marginBottom: 16 }}>{f.icon}</div>
+                <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 12 }}>{f.title}</p>
+                <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>{f.desc}</p>
               </div>
             ))}
           </div>

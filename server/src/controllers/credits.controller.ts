@@ -44,15 +44,12 @@ export async function getCreditById(req: Request, res: Response, next: NextFunct
  */
 export async function updateCredit(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { projectName, departments, templateId, templateModifications } = req.body as Partial<CreditSchema>;
+    const { departments } = req.body as Partial<CreditSchema>;
     const update: Partial<CreditSchema & { updatedAt: string }> = { updatedAt: new Date().toISOString() };
 
-    if (projectName) update.projectName = projectName;
     if (departments) update.departments = departments;
-    if (templateId) update.templateId = templateId;
-    if (templateModifications) update.templateModifications = templateModifications;
 
-    const credit = await CreditModel.findByIdAndUpdate(req.params.id, update, { new: true }).populate('templateId');
+    const credit = await CreditModel.findByIdAndUpdate(req.params.id, update, { new: true });
     if (!credit) throw createError('Credit not found', 404);
     res.json({ success: true, data: credit });
   } catch (error) {

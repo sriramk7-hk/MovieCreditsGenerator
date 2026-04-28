@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api } from '../../../lib/api';
-import { useRenderJob } from '../../../hooks/useRenderJob';
+import { api } from '../../../../lib/api';
+import { useRenderJob } from '../../../../hooks/useRenderJob';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -26,7 +26,8 @@ const RESOLUTION_OPTIONS = [
 export default function ExportPage() {
   const params = useParams();
   const router = useRouter();
-  const creditId = params.id as string;
+  const projectId = params.projectId as string;
+  const videoId = params.videoId as string;
 
   const [codec, setCodec] = useState('h264');
   const [outputFormat, setOutputFormat] = useState<'mp4' | 'mov'>('mp4');
@@ -43,7 +44,8 @@ export default function ExportPage() {
     setError(null);
     try {
       const result = await api.render.start({
-        creditId,
+        projectId,
+        videoId,
         outputFormat,
         codec,
         audioDuration,
@@ -76,7 +78,7 @@ export default function ExportPage() {
         background: 'var(--bg-overlay)', backdropFilter: 'blur(20px)',
         position: 'sticky', top: 0, zIndex: 30,
       }}>
-        <Link href={`/editor/${creditId}`} style={{ color: 'var(--text-muted)', fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
+        <Link href={`/editor/${projectId}/${videoId}`} style={{ color: 'var(--text-muted)', fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
           ← <span>Back to Editor</span>
         </Link>
         <div style={{ width: 1, height: 20, background: 'var(--border-subtle)' }} />
@@ -132,8 +134,8 @@ export default function ExportPage() {
                     ⬇ Download .{outputFormat.toUpperCase()}
                   </Button>
                 </a>
-                <Button variant="secondary" size="lg" onClick={() => router.push('/')}>
-                  New Project
+                <Button variant="secondary" size="lg" onClick={() => router.push('/projects')}>
+                  My Projects
                 </Button>
               </div>
             )}
@@ -141,7 +143,7 @@ export default function ExportPage() {
             {renderJob.status === 'failed' && (
               <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
                 <Button variant="destructive" onClick={() => { setJobId(null); }}>Try Again</Button>
-                <Button variant="ghost" onClick={() => router.push(`/editor/${creditId}`)}>Back to Editor</Button>
+                <Button variant="ghost" onClick={() => router.push(`/editor/${projectId}/${videoId}`)}>Back to Editor</Button>
               </div>
             )}
           </div>
