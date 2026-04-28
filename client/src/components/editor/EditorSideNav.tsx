@@ -83,12 +83,12 @@ export function EditorSideNav() {
             onMouseLeave={() => setHoverTab(null)}
           >
             <div className="flex flex-col h-full overflow-hidden">
-              <div className="h-14 px-6 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-overlay)] backdrop-blur-md">
+              <div className="h-14 !px-6 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-overlay)] backdrop-blur-md">
                 <h2 className="text-[13px] font-semibold text-[var(--text-primary)] uppercase tracking-wider">
                   {tabs.find(t => t.id === currentTab)?.label}
                 </h2>
                 {currentTab === 'credits' && (
-                  <span className="text-[10px] text-[var(--text-muted)] font-medium bg-[var(--bg-card)] px-2 py-0.5 rounded-full border border-[var(--border-subtle)]">
+                  <span className="text-[10px] text-[var(--text-muted)] font-medium bg-[var(--bg-card)] !px-2 !py-0.5 rounded-full border border-[var(--border-subtle)]">
                     {schema?.totalEntries ?? 0}
                   </span>
                 )}

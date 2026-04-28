@@ -60,6 +60,7 @@ function DeptRow({ dept, isSelected, onSelect }: { dept: Department; isSelected:
     <div
       onClick={() => onSelect(dept.id, 'dept')}
       style={{
+        pointerEvents: "none",
         height: 56, display: 'flex', alignItems: 'center', padding: '0 20px',
         borderBottom: '1px solid var(--border-subtle)',
         cursor: 'pointer',
