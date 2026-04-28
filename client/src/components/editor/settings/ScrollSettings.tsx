@@ -7,6 +7,8 @@ import { Slider } from '@/components/ui/slider';
 interface ScrollSettingsProps {
   currentLayout: any;
   updateLayout: (layout: any) => void;
+  currentSpacing: any;
+  updateSpacing: (spacing: any) => void;
 }
 
 function SliderRow({ label, value, min, max, step = 1, onChange, unit = '' }: any) {
@@ -25,7 +27,7 @@ function SliderRow({ label, value, min, max, step = 1, onChange, unit = '' }: an
   );
 }
 
-export function ScrollSettings({ currentLayout, updateLayout }: ScrollSettingsProps) {
+export function ScrollSettings({ currentLayout, updateLayout, currentSpacing, updateSpacing }: ScrollSettingsProps) {
   return (
     <>
       <SliderRow 
@@ -49,6 +51,27 @@ export function ScrollSettings({ currentLayout, updateLayout }: ScrollSettingsPr
             </Button>
           ))}
         </div>
+      </div>
+
+      <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginTop: 16 }}>
+        <SliderRow 
+          label="Top Lead-in" 
+          value={currentSpacing.topPadding} 
+          min={0} 
+          max={2160} 
+          step={40}
+          unit=" px"
+          onChange={(v: number) => updateSpacing({ ...currentSpacing, topPadding: v })} 
+        />
+        <SliderRow 
+          label="Bottom Lead-out" 
+          value={currentSpacing.bottomPadding} 
+          min={0} 
+          max={2160} 
+          step={40}
+          unit=" px"
+          onChange={(v: number) => updateSpacing({ ...currentSpacing, bottomPadding: v })} 
+        />
       </div>
     </>
   );

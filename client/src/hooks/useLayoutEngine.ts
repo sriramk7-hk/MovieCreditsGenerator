@@ -15,7 +15,7 @@ function calcTotalHeight(schema: CreditSchema, template: TemplateObject): number
   for (const dept of schema.departments) {
     h += spacing.departmentGap;
     h += spacing.lineHeight; // Header
-    
+
     for (const role of dept.roles) {
       if (role.title) {
         h += spacing.roleGap;

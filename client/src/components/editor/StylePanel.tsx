@@ -245,6 +245,8 @@ export function StylePanel() {
             <ScrollSettings
               currentLayout={currentLayout}
               updateLayout={(l) => updateTemplateModifications({ layout: l })}
+              currentSpacing={currentSpacing}
+              updateSpacing={(s) => updateTemplateModifications({ spacing: s })}
             />
             {currentLayout.layoutType === 'split-screen' && (
               <SplitScreenSettings
