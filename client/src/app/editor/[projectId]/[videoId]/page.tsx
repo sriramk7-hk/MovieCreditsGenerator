@@ -29,11 +29,13 @@ export default function ScopedEditorPage() {
   const projectId = params?.projectId as string;
   const videoId = params?.videoId as string;
 
-  const { schema, setSchema } = useCreditsStore();
+  const { schema, setSchema, isDirty: isCreditsDirty, markClean: markCreditsClean } = useCreditsStore();
   const { project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean } = useProjectStore();
   const { template, setTemplate, setAvailableTemplates } = useTemplateStore();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isMounted, setIsMounted] = useState(false);
+
+  const isAnythingDirty = isDirty || isCreditsDirty;
 
   useEffect(() => {
     setIsMounted(true);
@@ -94,23 +96,43 @@ export default function ScopedEditorPage() {
   }, [projectId, videoId, isMounted]);
 
   const handleSave = async () => {
-    if (!project || !activeVideoId || !isDirty) return;
+    if (!project || !activeVideoId || !isAnythingDirty) return;
     setSaveStatus('saving');
     try {
       const video = project.videos.find(v => (v._id || v.id) === activeVideoId);
       if (!video) throw new Error("Active video not found");
 
-      await api.projects.updateVideo(projectId, activeVideoId, {
-        baseTemplateId: video.baseTemplateId,
-        templateModifications: video.templateModifications,
-        departmentOverrides: video.departmentOverrides,
-        roleOverrides: video.roleOverrides,
-        entryOverrides: video.entryOverrides
-      });
+      const promises = [];
+
+      // Save Project/Video Deliverable changes (styles, overrides)
+      if (isDirty) {
+        promises.push(api.projects.updateVideo(projectId, activeVideoId, {
+          baseTemplateId: video.baseTemplateId,
+          templateModifications: video.templateModifications,
+          departmentOverrides: video.departmentOverrides,
+          roleOverrides: video.roleOverrides,
+          entryOverrides: video.entryOverrides
+        }));
+      }
+
+      // Save Credit Schema changes (text, reordering)
+      if (isCreditsDirty && schema) {
+        const creditId = schema._id || schema.id;
+        if (creditId) {
+          promises.push(api.credits.update(creditId, {
+            departments: schema.departments
+          }));
+        }
+      }
+
+      await Promise.all(promises);
+
       markClean();
+      markCreditsClean();
       setSaveStatus('saved');
       setTimeout(() => setSaveStatus('idle'), 2000);
-    } catch {
+    } catch (e) {
+      console.error('Save failed', e);
       setSaveStatus('error');
     }
   };
@@ -152,7 +174,7 @@ export default function ScopedEditorPage() {
           <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
             / {activeVideo?.videoName ?? '...'}
           </span>
-          {isDirty && <Badge variant="outline">Unsaved changes</Badge>}
+          {isAnythingDirty && <Badge variant="outline">Unsaved changes</Badge>}
         </div>
 
         {/* Layout Info */}
@@ -174,7 +196,7 @@ export default function ScopedEditorPage() {
             variant="secondary"
             size="sm"
             onClick={handleSave}
-            disabled={!isDirty || saveStatus === 'saving'}
+            disabled={!isAnythingDirty || saveStatus === 'saving'}
           >
             {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? '✓ Saved' : 'Save Video'}
           </Button>

@@ -35,13 +35,29 @@ export function SpacingSettings({ currentSpacing, updateSpacing }: SpacingSettin
         unit="px"
         onChange={(v: number) => updateSpacing({ ...currentSpacing, lineHeight: v })}
       />
-      <SliderRow
+      {/* <SliderRow
         label="Dept Gap"
         value={currentSpacing.departmentGap}
         min={0}
         max={200}
         unit="px"
         onChange={(v: number) => updateSpacing({ ...currentSpacing, departmentGap: v })}
+      /> */}
+      <SliderRow
+        label="Role Gap"
+        value={currentSpacing.roleGap}
+        min={0}
+        max={100}
+        unit="px"
+        onChange={(v: number) => updateSpacing({ ...currentSpacing, roleGap: v })}
+      />
+      <SliderRow
+        label="Entry Gap"
+        value={currentSpacing.entryGap}
+        min={0}
+        max={60}
+        unit="px"
+        onChange={(v: number) => updateSpacing({ ...currentSpacing, entryGap: v })}
       />
     </div>
   );

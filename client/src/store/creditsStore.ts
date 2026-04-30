@@ -18,6 +18,7 @@ interface CreditsState {
   setLoading: (loading: boolean) => void;
   setSelectedItem: (item: SelectedItem) => void;
   updateEntryName: (entryId: string, name: string) => void;
+  updateRoleTitle: (roleId: string, title: string) => void;
   reorderDepartment: (fromIndex: number, toIndex: number) => void;
   markClean: () => void;
   reset: () => void;
@@ -52,12 +53,25 @@ export const useCreditsStore = create<CreditsState>()(
           if (!state.schema) return;
           outer: for (const dept of state.schema.departments) {
             for (const role of dept.roles) {
-              const entry = role.entries.find((e) => e.id === entryId || e._id === entryId);
+              const entry = role.entries.find((e) => (e._id || e.id) === entryId);
               if (entry) {
                 entry.name = name;
                 state.isDirty = true;
                 break outer;
               }
+            }
+          }
+        }),
+
+      updateRoleTitle: (roleId, title) =>
+        set((state) => {
+          if (!state.schema) return;
+          outer: for (const dept of state.schema.departments) {
+            const role = dept.roles.find((r) => (r._id || r.id) === roleId);
+            if (role) {
+              role.title = title;
+              state.isDirty = true;
+              break outer;
             }
           }
         }),

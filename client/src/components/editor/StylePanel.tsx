@@ -184,6 +184,36 @@ export function StylePanel() {
             <NumberField label="Font Size" value={currentOverride?.fontSize ?? (activeSelection.type === 'department' ? currentFonts.departmentHeader.size : activeSelection.type === 'role' ? currentFonts.roleTitle.size : currentFonts.entryName.size)}
               onChange={(v) => handleOverrideChange({ fontSize: v })} />
 
+            {(activeSelection.type === 'role' || activeSelection.type === 'entry') && (
+              <div style={{ marginBottom: 16 }}>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  {activeSelection.type === 'role' ? 'Role Title' : 'Name'}
+                </p>
+                <input 
+                  type="text" 
+                  value={activeSelection.type === 'role' ? (activeSelection.data as any).title : (activeSelection.data as any).name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (activeSelection.type === 'role') {
+                      useCreditsStore.getState().updateRoleTitle(activeSelection.data._id || activeSelection.data.id, val);
+                    } else {
+                      useCreditsStore.getState().updateEntryName(activeSelection.data._id || activeSelection.data.id, val);
+                    }
+                  }}
+                  style={{
+                    width: '100%',
+                    background: 'var(--bg-canvas)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--r-xs)',
+                    padding: '8px 10px',
+                    fontSize: 13,
+                    color: 'var(--text-primary)',
+                    fontFamily: 'inherit'
+                  }}
+                />
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: 8 }}>
               {(['light', 'normal', 'bold'] as const).map((w) => (
                 <Button key={w} size="sm"
