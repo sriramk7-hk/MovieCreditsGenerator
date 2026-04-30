@@ -64,12 +64,12 @@ export function TemplateFinder() {
 
         <div className="grid grid-cols-1 gap-3">
           {filteredTemplates.length > 0 ? (
-            filteredTemplates.map((tmpl) => {
+            filteredTemplates.map((tmpl, ind) => {
               const isActive = String(activeTemplate?._id) === String(tmpl._id);
 
               return (
                 <button
-                  key={tmpl.id}
+                  key={ind}
                   onClick={() => handleSelect(tmpl)}
                   className={cn(
                     "group relative flex flex-col !space-y-2 !p-4 rounded-xl border transition-all duration-300 text-left active:scale-[0.98]",

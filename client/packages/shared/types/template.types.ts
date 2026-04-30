@@ -4,6 +4,7 @@
 
 export interface FontConfig {
   family: string;
+  size: number;
   weight: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
   style: 'normal' | 'italic';
   googleFontsUrl?: string;
@@ -80,9 +81,9 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
   genre: 'classic',
   isBuiltIn: true,
   fonts: {
-    departmentHeader: { family: 'Times New Roman', weight: 700, style: 'normal' },
-    roleTitle: { family: 'Times New Roman', weight: 400, style: 'italic' },
-    entryName: { family: 'Times New Roman', weight: 400, style: 'normal' },
+    departmentHeader: { family: 'Times New Roman', size: 36, weight: 700, style: 'normal' },
+    roleTitle: { family: 'Times New Roman', size: 28, weight: 400, style: 'italic' },
+    entryName: { family: 'Times New Roman', size: 24, weight: 400, style: 'normal' },
   },
   colors: {
     background: '#000000',

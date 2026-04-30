@@ -93,7 +93,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                         style={{
                           color: resolveStyle(roleOverride, 'color', colors.roleTitle),
                           fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
-                          fontSize: resolveStyle(roleOverride, 'fontSize', 28),
+                          fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
                           fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style),
                           height: spacing.lineHeight,
                           lineHeight: `${spacing.lineHeight}px`,
@@ -114,6 +114,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                           lineHeight={spacing.lineHeight}
                           entryGap={spacing.entryGap}
                           fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                          defaultFontSize={fonts.entryName.size}
                           overrideStyle={entryOverride}
                         />
                       );

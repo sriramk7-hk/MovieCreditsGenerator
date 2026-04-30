@@ -33,6 +33,28 @@ function ColorField({ label, value, onChange }: ColorFieldProps) {
   );
 }
 
+interface NumberFieldProps { label: string; value: number; min?: number; max?: number; onChange: (v: number) => void }
+function NumberField({ label, value, min = 8, max = 120, onChange }: NumberFieldProps) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
+        <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{value}px</span>
+      </div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <input type="range" min={min} max={max} value={value} 
+          onChange={(e) => onChange(parseInt(e.target.value))}
+          style={{ flex: 1, accentColor: 'var(--gold-30)', height: 4 }} 
+        />
+        <input type="number" value={value} 
+          onChange={(e) => onChange(parseInt(e.target.value) || min)}
+          style={{ width: 45, background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-xs)', fontSize: 11, padding: '2px 4px', color: 'var(--text-primary)' }} 
+        />
+      </div>
+    </div>
+  );
+}
+
 export function StylePanel() {
   const { template, syncCssVars } = useTemplateStore();
 
@@ -94,9 +116,9 @@ export function StylePanel() {
     accent: mods.colors?.accent ?? template?.colors.accent ?? '#ffd700',
   };
   const currentFonts = {
-    departmentHeader: mods.fonts?.departmentHeader ?? template?.fonts.departmentHeader ?? { family: 'Cinzel', weight: 600, style: 'normal' },
-    roleTitle: mods.fonts?.roleTitle ?? template?.fonts.roleTitle ?? { family: 'EB Garamond', weight: 400, style: 'italic' },
-    entryName: mods.fonts?.entryName ?? template?.fonts.entryName ?? { family: 'Inter', weight: 400, style: 'normal' },
+    departmentHeader: mods.fonts?.departmentHeader ?? template?.fonts.departmentHeader ?? { family: 'Cinzel', size: 36, weight: 600, style: 'normal' },
+    roleTitle: mods.fonts?.roleTitle ?? template?.fonts.roleTitle ?? { family: 'EB Garamond', size: 28, weight: 400, style: 'italic' },
+    entryName: mods.fonts?.entryName ?? template?.fonts.entryName ?? { family: 'Inter', size: 24, weight: 400, style: 'normal' },
   };
   const currentLayout = {
     layoutType: mods.layout?.layoutType ?? template?.layout.layoutType ?? 'scroll',
@@ -159,6 +181,9 @@ export function StylePanel() {
             <ColorField label="Text color" value={currentOverride?.color ?? (activeSelection.type === 'department' ? currentColors.departmentHeader : activeSelection.type === 'role' ? currentColors.roleTitle : currentColors.entryName)}
               onChange={(v) => handleOverrideChange({ color: v })} />
 
+            <NumberField label="Font Size" value={currentOverride?.fontSize ?? (activeSelection.type === 'department' ? currentFonts.departmentHeader.size : activeSelection.type === 'role' ? currentFonts.roleTitle.size : currentFonts.entryName.size)}
+              onChange={(v) => handleOverrideChange({ fontSize: v })} />
+
             <div style={{ display: 'flex', gap: 8 }}>
               {(['light', 'normal', 'bold'] as const).map((w) => (
                 <Button key={w} size="sm"
@@ -177,48 +202,45 @@ export function StylePanel() {
       <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
         <ColorField label="Background" value={currentColors.background} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, background: v } as any })} />
-        <ColorField label="Entry Name" value={currentColors.entryName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, entryName: v } as any })} />
-        <ColorField label="Role Title" value={currentColors.roleTitle} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, roleTitle: v } as any })} />
+        <ColorField label="Entry Name Color" value={currentColors.entryName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, entryName: v } as any })} />
+        <ColorField label="Role Title Color" value={currentColors.roleTitle} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, roleTitle: v } as any })} />
         {/* <ColorField label="Dept. Header" value={currentColors.departmentHeader} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, departmentHeader: v } as any })} /> */}
       </div>
 
       <p className="section-label" style={{ marginBottom: 12 }}>Typography Mods</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        {/* <div style={{ marginBottom: 12 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Header Font</p>
-          <Select value={currentFonts.departmentHeader.family}
-            onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, departmentHeader: { ...currentFonts.departmentHeader, family: val } } as any })}>
-            <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
-              {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div> */}
-        <div style={{ marginBottom: 12 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Role Font</p>
-          <Select value={currentFonts.roleTitle.family}
-            onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, family: val } } as any })}>
-            <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
-              {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-            </SelectContent>
-          </Select>
+        <div style={{ marginBottom: 20 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>Role Title Font</p>
+          <div style={{ marginBottom: 12 }}>
+            <Select value={currentFonts.roleTitle.family}
+              onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, family: val } } as any })}>
+              <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <NumberField label="Role Font Size" value={currentFonts.roleTitle.size} 
+            onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, size: v } } as any })} />
         </div>
+
         <div style={{ marginBottom: 0 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Entry Font</p>
-          <Select value={currentFonts.entryName.family}
-            onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, family: val } } as any })}>
-            <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
-              {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>Entry Name Font</p>
+          <div style={{ marginBottom: 12 }}>
+            <Select value={currentFonts.entryName.family}
+              onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, family: val } } as any })}>
+              <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <NumberField label="Entry Font Size" value={currentFonts.entryName.size} 
+            onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, size: v } } as any })} />
         </div>
       </div>
 

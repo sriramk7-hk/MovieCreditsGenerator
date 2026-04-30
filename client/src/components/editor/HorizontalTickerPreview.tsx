@@ -106,7 +106,7 @@ export function HorizontalTickerPreview({
         // We use left: 100% to start at the right edge, then transform: translateX(-currentX)
         left: '100%',
         transform: `translateX(-${currentX}px)`,
-        fontSize: '2vw', // Responsive size for preview
+        fontSize: template.fonts.entryName.size,
         willChange: 'transform'
       }}>
         {tickerElements}

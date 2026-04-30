@@ -72,7 +72,7 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
                       style={{
                         color: resolveStyle(roleOverride, 'color', colors.roleTitle),
                         fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
-                        fontSize: resolveStyle(roleOverride, 'fontSize', 28),
+                        fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
                         fontStyle: 'italic',
                         height: spacing.lineHeight,
                         lineHeight: `${spacing.lineHeight}px`,
@@ -94,6 +94,7 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
                             lineHeight={spacing.lineHeight}
                             entryGap={spacing.entryGap}
                             fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                            defaultFontSize={fonts.entryName.size}
                             overrideStyle={entryOverride}
                           />
                         </div>

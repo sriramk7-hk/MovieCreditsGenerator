@@ -10,17 +10,18 @@ interface Props {
   lineHeight: number;
   entryGap: number;
   fontFamily: string;
+  defaultFontSize: number;
   overrideStyle?: StyleOverride;
 }
 
-export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily, overrideStyle }) => {
+export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily, defaultFontSize, overrideStyle }) => {
   const override = overrideStyle ?? {};
 
   return (
     <div
       style={{
         color: color,
-        fontSize: override.fontSize ?? 24,
+        fontSize: override.fontSize ?? defaultFontSize,
         fontWeight: fontWeightToNumber(override.fontWeight),
         fontFamily: getFontFamily(override.fontFamily ?? fontFamily),
         letterSpacing: override.letterSpacing ?? 1,

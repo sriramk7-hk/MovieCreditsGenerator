@@ -55,12 +55,12 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({
             name: {
               color: resolveStyle(firstEntryOverride, 'color', template.colors.entryName),
               fontFamily: getFontFamily(resolveStyle(firstEntryOverride, 'fontFamily', template.fonts.entryName.family)),
-              fontSize: 100,
+              fontSize: resolveStyle(firstEntryOverride, 'fontSize', template.fonts.entryName.size) * 4.0,
             },
             role: {
               color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
               fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
-              fontSize: 32,
+              fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size) * 1.2,
               textTransform: 'uppercase',
               letterSpacing: 6,
               fontStyle: 'italic'

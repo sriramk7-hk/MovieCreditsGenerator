@@ -42,7 +42,7 @@ export function ScrollPreview({
             {/* <div style={{
                 color: resolveStyle(deptOverride, 'color', template.colors.departmentHeader),
                 fontFamily: getFontFamily(resolveStyle(deptOverride, 'fontFamily', template.fonts.departmentHeader.family)),
-                fontSize: resolveStyle(deptOverride, 'fontSize', 36),
+                fontSize: resolveStyle(deptOverride, 'fontSize', template.fonts.departmentHeader.size),
                 fontWeight: 700,
                 letterSpacing: 4,
                 textTransform: 'uppercase',
@@ -67,7 +67,7 @@ export function ScrollPreview({
                         fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
                         fontWeight: fontWeightToNumber(roleOverride?.fontWeight) || template.fonts.roleTitle.weight,
                         fontStyle: template.fonts.roleTitle.style === 'italic' ? 'italic' : 'normal',
-                        fontSize: resolveStyle(roleOverride, 'fontSize', 28),
+                        fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size),
                         height: template.spacing.lineHeight,
                         lineHeight: `${template.spacing.lineHeight}px`,
                         letterSpacing: roleOverride?.letterSpacing ? `${roleOverride.letterSpacing}px` : 'normal',
@@ -98,7 +98,7 @@ export function ScrollPreview({
                             color: resolveStyle(entryOverride, 'color', template.colors.entryName),
                             fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family)),
                             fontWeight: fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
-                            fontSize: resolveStyle(entryOverride, 'fontSize', 24),
+                            fontSize: resolveStyle(entryOverride, 'fontSize', template.fonts.entryName.size),
                             height: template.spacing.lineHeight,
                             lineHeight: `${template.spacing.lineHeight}px`,
                             marginRight: columns > 1 && !isLastInRow ? template.spacing.entryGap : 0

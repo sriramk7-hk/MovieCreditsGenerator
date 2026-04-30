@@ -37,13 +37,13 @@ export function KineticPreview({
             name: {
               color: resolveStyle(firstEntryOverride, 'color', template.colors.entryName),
               fontFamily: getFontFamily(resolveStyle(firstEntryOverride, 'fontFamily', template.fonts.entryName.family)),
-              fontSize: '6vw',
+              fontSize: resolveStyle(firstEntryOverride, 'fontSize', template.fonts.entryName.size) * 4.8,
               fontWeight: 700,
             },
             role: {
               color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
               fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
-              fontSize: '1.5vw',
+              fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size) * 1.5,
               textTransform: 'uppercase',
               letterSpacing: '0.2em',
             }
