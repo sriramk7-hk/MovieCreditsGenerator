@@ -1,0 +1,160 @@
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { useCreditsStore } from '../../store/creditsStore';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import type { Department, Role, CreditEntry } from '@shared/types/credit.types';
+
+export function CreditFlowModal({ onClose }: { onClose: () => void }) {
+  const { schema, moveItem, addDepartment, addRole, addEntry } = useCreditsStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  
+  if (!schema || !mounted) return null;
+
+  return createPortal(
+    <div style={{
+      position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(10px)',
+      display: 'flex', flexDirection: 'column', zIndex: 9999, padding: '40px 10%'
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <div>
+          <h2 style={{ fontSize: 24, fontWeight: 700, color: 'var(--gold-20)', margin: 0 }}>Flow Editor</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 4 }}>Visually arrange your credit blocks. Support for side-by-side roles and image logos.</p>
+        </div>
+        <Button onClick={onClose} variant="ghost" size="icon">✕</Button>
+      </div>
+
+      <div style={{ flex: 1, overflowY: 'auto', background: 'var(--bg-canvas)', borderRadius: 'var(--r-lg)', border: '1px solid var(--border-subtle)', padding: 32, display: 'flex', flexDirection: 'column', gap: 40 }}>
+        {schema.departments.map((dept, dIdx) => (
+          <div 
+            key={dept._id || dept.id} 
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData('text/plain', JSON.stringify({ id: dept._id || dept.id, type: 'dept' }));
+              e.dataTransfer.effectAllowed = 'move';
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+              if (data.type === 'dept') {
+                moveItem(data.id, dept._id || dept.id, 'dept');
+              }
+            }}
+            style={{ border: '1px solid var(--border-dim)', borderRadius: 'var(--r-md)', padding: 24, position: 'relative', cursor: 'grab' }}
+          >
+            <div style={{ position: 'absolute', top: -14, left: 24, background: 'var(--bg-canvas)', padding: '0 12px', display: 'flex', gap: 12, alignItems: 'center' }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--gold-30)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{dept.name}</span>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, marginTop: 12 }}>
+              {dept.roles.map((role, rIdx) => (
+                <div 
+                  key={role._id || role.id} 
+                  draggable
+                  onDragStart={(e) => {
+                    e.stopPropagation();
+                    e.dataTransfer.setData('text/plain', JSON.stringify({ id: role._id || role.id, type: 'role' }));
+                    e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.dataTransfer.dropEffect = 'move';
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+                    if (data.type === 'role') {
+                      moveItem(data.id, role._id || role.id, 'role');
+                    }
+                  }}
+                  style={{ 
+                    flex: role.layoutType === 'inline' ? '1 1 30%' : '1 1 100%', 
+                    background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', padding: 16, cursor: 'grab'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid var(--border-dim)', paddingBottom: 8 }}>
+                    <span style={{ fontSize: 13, color: 'var(--text-primary)', fontStyle: 'italic' }}>{role.title}</span>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <Badge variant={role.layoutType === 'inline' ? 'gold' : 'secondary'} className="text-[9px] cursor-pointer" onClick={() => {
+                        useCreditsStore.getState().toggleRoleLayout(role._id || role.id);
+                      }}>
+                        {role.layoutType === 'inline' ? 'Inline' : 'Block'}
+                      </Badge>
+                    </div>
+                  </div>
+                  
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {role.entries.map((entry, eIdx) => (
+                      <div 
+                        key={entry._id || entry.id} 
+                        draggable
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          e.dataTransfer.setData('text/plain', JSON.stringify({ id: entry._id || entry.id, type: 'entry' }));
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.dataTransfer.dropEffect = 'move';
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+                          if (data.type === 'entry') {
+                            moveItem(data.id, entry._id || entry.id, 'entry');
+                          }
+                        }}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.02)', padding: '6px 12px', borderRadius: 'var(--r-xs)', cursor: 'grab' }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {entry.type === 'image' ? <span style={{ fontSize: 12 }}>🖼️</span> : <span style={{ fontSize: 12 }}>📝</span>}
+                          <span style={{ fontSize: 12, color: entry.type === 'image' ? 'var(--gold-40)' : 'var(--text-primary)' }}>{entry.name}</span>
+                        </div>
+                      </div>
+                    ))}
+                    <button onClick={() => addEntry(role._id || role.id, 'New Name')} style={{ padding: '6px', background: 'transparent', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--r-xs)', color: 'var(--text-muted)', fontSize: 11, marginTop: 4, cursor: 'pointer' }}>
+                      + Add Entry
+                    </button>
+                    <button onClick={() => {
+                        const url = prompt("Enter the URL for the logo/image:", "https://via.placeholder.com/150");
+                        if (url) {
+                          useCreditsStore.getState().addImageEntry(role._id || role.id, url);
+                        }
+                    }} style={{ padding: '6px', background: 'transparent', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--r-xs)', color: 'var(--gold-40)', fontSize: 11, cursor: 'pointer' }}>
+                      + Add Image/Logo
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <div style={{ flex: '1 1 100%', display: 'flex', justifyContent: 'center' }}>
+                <button onClick={() => addRole(dept._id || dept.id, 'New Role')} style={{ padding: '12px 24px', background: 'transparent', border: '1px dashed var(--border-gold)', borderRadius: 'var(--r-sm)', color: 'var(--gold-30)', fontSize: 12, cursor: 'pointer' }}>
+                  + Add Role to {dept.name}
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+        
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 20 }}>
+          <button onClick={() => addDepartment('New Department')} style={{ padding: '16px 32px', background: 'var(--bg-elevated)', border: '1px solid var(--gold-40)', borderRadius: 'var(--r-md)', color: 'var(--gold-20)', fontSize: 14, fontWeight: 600, cursor: 'pointer', boxShadow: '0 0 20px rgba(201,168,76,0.1)' }}>
+            + Add New Department
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

@@ -9,6 +9,8 @@ export interface CreditDocument extends Omit<CreditSchema, 'id' | '_id'>, Docume
 const CreditEntrySchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
+    type: { type: String, enum: ['text', 'image'], default: 'text' },
+    imageUrl: String,
     note: String,
     flagged: { type: Boolean, default: false },
   }
@@ -18,6 +20,7 @@ const RoleSchema = new Schema(
   {
     title: { type: String, required: true },
     order: { type: Number, required: true },
+    layoutType: { type: String, enum: ['block', 'inline'], default: 'block' },
     entries: [CreditEntrySchema],
   }
 );

@@ -7,6 +7,8 @@ import { HorizontalTicker } from '../components/HorizontalTicker';
 import { ElementOverride } from '@shared/types/project.types';
 
 export interface SplitScreenProps {
+  creditId: string;
+  templateId: string;
   departments: Department[];
   template: TemplateObject;
   totalHeightPx: number;
@@ -65,7 +67,14 @@ export const SplitScreenLayout: React.FC<SplitScreenProps> = (props) => {
           height: isHorizontal ? 'auto' : '100%',
       }}>
         {isHorizontal ? (
-           <HorizontalTicker departments={departments} template={template} scrollSpeed={scrollSpeed * 2} />
+           <HorizontalTicker 
+              departments={departments} 
+              template={template} 
+              scrollSpeed={scrollSpeed * 2}
+              departmentOverrides={props.departmentOverrides}
+              roleOverrides={props.roleOverrides}
+              entryOverrides={props.entryOverrides}
+            />
         ) : (
            <CreditsRoll {...props} />
         )}

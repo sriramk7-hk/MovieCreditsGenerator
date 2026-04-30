@@ -3,14 +3,26 @@ import { useCurrentFrame, useVideoConfig, interpolate } from 'remotion';
 import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { getFontFamily, FontLoader } from './FontLoader';
+import { ElementOverride } from '@shared/types/project.types';
+import { buildOverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
 
 export interface HorizontalTickerProps {
   departments: Department[];
   template: TemplateObject;
   scrollSpeed: number; // Pixels per second
+  departmentOverrides?: ElementOverride[];
+  roleOverrides?: ElementOverride[];
+  entryOverrides?: ElementOverride[];
 }
 
-export const HorizontalTicker: React.FC<HorizontalTickerProps> = ({ departments, template, scrollSpeed }) => {
+export const HorizontalTicker: React.FC<HorizontalTickerProps> = ({ 
+  departments, 
+  template, 
+  scrollSpeed,
+  departmentOverrides,
+  roleOverrides,
+  entryOverrides
+}) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
 
@@ -20,36 +32,32 @@ export const HorizontalTicker: React.FC<HorizontalTickerProps> = ({ departments,
 
   const fontSet = new Set<string>();
 
+  const overrideMap = React.useMemo(
+    () => buildOverrideMap(departmentOverrides, roleOverrides, entryOverrides),
+    [departmentOverrides, roleOverrides, entryOverrides]
+  );
+
   // Flatten elements for continuous horizontal layout
   const tickerElements: React.ReactNode[] = [];
 
   departments.forEach((dept, deptIdx) => {
-    fontSet.add(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family);
+    const deptOverride = getOverride(overrideMap, 'department', dept._id || dept.id);
+    fontSet.add(resolveStyle(deptOverride, 'fontFamily', template.fonts.departmentHeader.family));
 
     // Department Name
-    // tickerElements.push(
-    //   <span key={`dept-${dept.id}`} style={{
-    //     color: dept.styleOverride?.color ?? template.colors.departmentHeader,
-    //     fontFamily: getFontFamily(dept.styleOverride?.fontFamily ?? template.fonts.departmentHeader.family),
-    //     fontWeight: 700,
-    //     textTransform: 'uppercase',
-    //     letterSpacing: 4,
-    //     marginRight: 40,
-    //     display: 'inline-block'
-    //   }}>
-    //     {dept.name}
-    //   </span>
-    // );
+    // tickerElements.push(...)
 
     dept.roles.forEach((role, roleIdx) => {
-      fontSet.add(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family);
+      const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+      fontSet.add(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family));
 
       const entryNames = role.entries.map((entry) => {
-        fontSet.add(entry.styleOverride?.fontFamily ?? template.fonts.entryName.family);
+        const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
+        fontSet.add(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family));
         return (
           <span key={entry.id} style={{
-            color: entry.styleOverride?.color ?? template.colors.entryName,
-            fontFamily: getFontFamily(entry.styleOverride?.fontFamily ?? template.fonts.entryName.family),
+            color: resolveStyle(entryOverride, 'color', template.colors.entryName),
+            fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family)),
             fontWeight: 400,
           }}>
             {entry.name}
@@ -61,8 +69,8 @@ export const HorizontalTicker: React.FC<HorizontalTickerProps> = ({ departments,
       tickerElements.push(
         <span key={`role-${role.id}`} style={{ marginRight: 40, display: 'inline-block' }}>
           <span style={{
-            color: role.styleOverride?.color ?? template.colors.roleTitle,
-            fontFamily: getFontFamily(role.styleOverride?.fontFamily ?? template.fonts.roleTitle.family),
+            color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
+            fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
             fontWeight: 400,
             fontStyle: 'italic',
             marginRight: 16

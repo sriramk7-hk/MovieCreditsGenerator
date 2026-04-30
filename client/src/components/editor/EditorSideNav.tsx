@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { List, Palette, ChevronLeft, ChevronRight } from 'lucide-react';
 import { VirtualizedCreditList } from './VirtualizedCreditList';
 import { TemplateFinder } from './TemplateFinder';
+import { CreditFlowModal } from './CreditFlowModal';
 import { useCreditsStore } from '../../store/creditsStore';
 import { Button } from '@/components/ui/button';
 
@@ -13,6 +14,7 @@ type Tab = 'credits' | 'templates';
 export function EditorSideNav() {
   const [activeTab, setActiveTab] = useState<Tab | null>('credits');
   const [hoverTab, setHoverTab] = useState<Tab | null>(null);
+  const [isFlowModalOpen, setIsFlowModalOpen] = useState(false);
   const { schema } = useCreditsStore();
 
   const tabs = [
@@ -88,9 +90,14 @@ export function EditorSideNav() {
                   {tabs.find(t => t.id === currentTab)?.label}
                 </h2>
                 {currentTab === 'credits' && (
-                  <span className="text-[10px] text-[var(--text-muted)] font-medium bg-[var(--bg-card)] !px-2 !py-0.5 rounded-full border border-[var(--border-subtle)]">
-                    {schema?.totalEntries ?? 0}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <button onClick={() => setIsFlowModalOpen(true)} className="text-[11px] font-medium text-[var(--gold-30)] bg-transparent border border-[var(--gold-40)] !px-2 !py-1 rounded-[var(--r-xs)] cursor-pointer hover:bg-[var(--gold-glow)] transition-colors">
+                      Flow Editor
+                    </button>
+                    <span className="text-[10px] text-[var(--text-muted)] font-medium bg-[var(--bg-card)] !px-2 !py-0.5 rounded-full border border-[var(--border-subtle)]">
+                      {schema?.totalEntries ?? 0}
+                    </span>
+                  </div>
                 )}
               </div>
 
@@ -108,6 +115,10 @@ export function EditorSideNav() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {isFlowModalOpen && (
+        <CreditFlowModal onClose={() => setIsFlowModalOpen(false)} />
+      )}
     </div>
   );
 }

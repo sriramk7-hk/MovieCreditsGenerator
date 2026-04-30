@@ -6,7 +6,9 @@
 export interface CreditEntry {
   id: string;          // Frontend generated or fallback ID
   _id?: string;        // Mongoose ObjectId
-  name: string;
+  type?: 'text' | 'image'; // Support for logo/image rendering
+  name: string;        // If type='image', this acts as alt text
+  imageUrl?: string;   // URL to the logo/image asset
   note?: string;       // e.g., "uncredited", "additional photography"
   flagged?: boolean;   // AI consistency check flag
 }
@@ -16,6 +18,7 @@ export interface Role {
   _id?: string;
   title: string;
   order: number;
+  layoutType?: 'block' | 'inline'; // 'inline' allows roles to sit side-by-side
   entries: CreditEntry[];
 }
 

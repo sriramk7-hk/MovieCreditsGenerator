@@ -12,9 +12,10 @@ interface Props {
   fontFamily: string;
   defaultFontSize: number;
   overrideStyle?: StyleOverride;
+  wrapperStyle?: React.CSSProperties;
 }
 
-export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily, defaultFontSize, overrideStyle }) => {
+export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily, defaultFontSize, overrideStyle, wrapperStyle }) => {
   const override = overrideStyle ?? {};
 
   return (
@@ -27,14 +28,24 @@ export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGa
         letterSpacing: override.letterSpacing ?? 1,
         textTransform: override.textTransform ?? 'none',
         lineHeight: `${lineHeight}px`,
-        height: `${lineHeight}px`,
+        height: entry.type === 'image' ? 'auto' : `${lineHeight}px`,
         marginBottom: `${entryGap}px`,
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
         ...(override.isHighlighted && { textShadow: `0 0 8px ${color}` }),
+        ...wrapperStyle,
       }}
     >
-      {entry.name}
-      {entry.note && (
-        <span style={{ fontSize: 16, opacity: 0.6, marginLeft: 8 }}>({entry.note})</span>
+      {entry.type === 'image' && entry.imageUrl ? (
+        <img src={entry.imageUrl} style={{ maxWidth: '80%', maxHeight: 200, objectFit: 'contain' }} />
+      ) : (
+        <>
+          {entry.name}
+          {entry.note && (
+            <span style={{ fontSize: 16, opacity: 0.6, marginLeft: 8 }}>({entry.note})</span>
+          )}
+        </>
       )}
     </div>
   );

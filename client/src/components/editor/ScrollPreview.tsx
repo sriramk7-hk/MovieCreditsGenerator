@@ -55,11 +55,18 @@ export function ScrollPreview({
 
             <div style={{ height: template.spacing.departmentGap }} />
 
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
             {dept.roles.map((role, index) => {
               const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+              const isInline = role.layoutType === 'inline';
 
               return (
-                <div key={index} style={{ marginBottom: template.spacing.roleGap }}>
+                <div key={index} style={{ 
+                  marginBottom: template.spacing.roleGap,
+                  flex: isInline ? '1 1 40%' : '1 1 100%',
+                  maxWidth: isInline ? '50%' : '100%',
+                  padding: isInline ? '0 20px' : 0
+                }}>
                   {role.title && (
                     <>
                       <div style={{
@@ -91,6 +98,17 @@ export function ScrollPreview({
                       const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
                       const isLastInRow = (idx + 1) % columns === 0 || (idx + 1) === role.entries.length;
 
+                      if (entry.type === 'image' && entry.imageUrl) {
+                        return (
+                          <React.Fragment key={idx}>
+                            <div style={{ width: '100%', display: 'flex', justifyContent: 'center', margin: '20px 0' }}>
+                              <img src={entry.imageUrl} alt={entry.name} style={{ maxWidth: '80%', maxHeight: 200, objectFit: 'contain' }} />
+                            </div>
+                            {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
+                          </React.Fragment>
+                        )
+                      }
+
                       return (
                         <React.Fragment key={idx}>
                           <div style={{
@@ -114,6 +132,7 @@ export function ScrollPreview({
                 </div>
               );
             })}
+            </div>
           </div>
         );
       })}

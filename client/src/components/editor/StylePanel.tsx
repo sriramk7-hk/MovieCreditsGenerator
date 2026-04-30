@@ -42,13 +42,13 @@ function NumberField({ label, value, min = 8, max = 120, onChange }: NumberField
         <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{value}px</span>
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <input type="range" min={min} max={max} value={value} 
+        <input type="range" min={min} max={max} value={value}
           onChange={(e) => onChange(parseInt(e.target.value))}
-          style={{ flex: 1, accentColor: 'var(--gold-30)', height: 4 }} 
+          style={{ flex: 1, accentColor: 'var(--gold-30)', height: 4 }}
         />
-        <input type="number" value={value} 
+        <input type="number" value={value}
           onChange={(e) => onChange(parseInt(e.target.value) || min)}
-          style={{ width: 45, background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-xs)', fontSize: 11, padding: '2px 4px', color: 'var(--text-primary)' }} 
+          style={{ width: 45, background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-xs)', fontSize: 11, padding: '2px 4px', color: 'var(--text-primary)' }}
         />
       </div>
     </div>
@@ -184,17 +184,19 @@ export function StylePanel() {
             <NumberField label="Font Size" value={currentOverride?.fontSize ?? (activeSelection.type === 'department' ? currentFonts.departmentHeader.size : activeSelection.type === 'role' ? currentFonts.roleTitle.size : currentFonts.entryName.size)}
               onChange={(v) => handleOverrideChange({ fontSize: v })} />
 
-            {(activeSelection.type === 'role' || activeSelection.type === 'entry') && (
+            {(activeSelection.type === 'department' || activeSelection.type === 'role' || activeSelection.type === 'entry') && (
               <div style={{ marginBottom: 16 }}>
                 <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  {activeSelection.type === 'role' ? 'Role Title' : 'Name'}
+                  {activeSelection.type === 'department' ? 'Department Name' : activeSelection.type === 'role' ? 'Role Title' : 'Name'}
                 </p>
-                <input 
-                  type="text" 
-                  value={activeSelection.type === 'role' ? (activeSelection.data as any).title : (activeSelection.data as any).name}
+                <input
+                  type="text"
+                  value={activeSelection.type === 'department' ? (activeSelection.data as any).name : activeSelection.type === 'role' ? (activeSelection.data as any).title : (activeSelection.data as any).name}
                   onChange={(e) => {
                     const val = e.target.value;
-                    if (activeSelection.type === 'role') {
+                    if (activeSelection.type === 'department') {
+                      useCreditsStore.getState().updateDepartmentName(activeSelection.data._id || activeSelection.data.id, val);
+                    } else if (activeSelection.type === 'role') {
                       useCreditsStore.getState().updateRoleTitle(activeSelection.data._id || activeSelection.data.id, val);
                     } else {
                       useCreditsStore.getState().updateEntryName(activeSelection.data._id || activeSelection.data.id, val);
@@ -208,9 +210,36 @@ export function StylePanel() {
                     padding: '8px 10px',
                     fontSize: 13,
                     color: 'var(--text-primary)',
-                    fontFamily: 'inherit'
+                    fontFamily: 'inherit',
+                    marginBottom: 8
                   }}
                 />
+                
+                {activeSelection.type === 'entry' && (activeSelection.data as any).type === 'image' && (
+                  <>
+                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, marginTop: 12 }}>
+                      Image URL
+                    </p>
+                    <input
+                      type="text"
+                      value={(activeSelection.data as any).imageUrl || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        useCreditsStore.getState().updateEntryImageUrl(activeSelection.data._id || activeSelection.data.id, val);
+                      }}
+                      style={{
+                        width: '100%',
+                        background: 'var(--bg-canvas)',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 'var(--r-xs)',
+                        padding: '8px 10px',
+                        fontSize: 13,
+                        color: 'var(--text-primary)',
+                        fontFamily: 'inherit'
+                      }}
+                    />
+                  </>
+                )}
               </div>
             )}
 
@@ -252,7 +281,7 @@ export function StylePanel() {
               </SelectContent>
             </Select>
           </div>
-          <NumberField label="Role Font Size" value={currentFonts.roleTitle.size} 
+          <NumberField label="Role Font Size" value={currentFonts.roleTitle.size}
             onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, size: v } } as any })} />
         </div>
 
@@ -269,7 +298,7 @@ export function StylePanel() {
               </SelectContent>
             </Select>
           </div>
-          <NumberField label="Entry Font Size" value={currentFonts.entryName.size} 
+          <NumberField label="Entry Font Size" value={currentFonts.entryName.size}
             onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, size: v } } as any })} />
         </div>
       </div>
@@ -279,7 +308,7 @@ export function StylePanel() {
         <div style={{ marginBottom: 16 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Layout Mode</p>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {(['scroll', 'title-cards', 'kinetic', 'split-screen'] as const).map((type) => (
+            {(['scroll', 'title-cards', 'split-screen'] as const).map((type) => (
               <Button key={type} size="sm" style={{ flex: '1 1 45%', fontSize: 10, padding: '0 4px', marginBottom: 4 }}
                 variant={currentLayout.layoutType === type ? 'gold' : 'secondary'}
                 onClick={() => updateTemplateModifications({ layout: { ...currentLayout, layoutType: type } as any })}

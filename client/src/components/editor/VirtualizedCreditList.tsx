@@ -57,15 +57,30 @@ function useVirtualWindow(itemCount: number, heights: number[], containerHeight:
 }
 
 // ---- Row Components ----
-function DeptRow({ dept, isSelected, hasOverride, onSelect }: { dept: Department; isSelected: boolean; hasOverride: boolean; onSelect: (id: string, type: 'dept') => void }) {
+function DeptRow({ dept, isSelected, hasOverride, onSelect, onAddRole, onDelete, onMove }: { dept: Department; isSelected: boolean; hasOverride: boolean; onSelect: (id: string, type: 'dept') => void; onAddRole: (deptId: string) => void; onDelete: (deptId: string) => void; onMove: (draggedId: string, targetId: string, type: 'dept') => void }) {
   return (
     <div
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', JSON.stringify({ id: dept._id || dept.id, type: 'dept' }));
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (data.type === 'dept') {
+          onMove(data.id, dept._id || dept.id, 'dept');
+        }
+      }}
       onClick={() => onSelect(dept._id || dept.id, 'dept')}
       style={{
-        pointerEvents: "none",
         height: 56, display: 'flex', alignItems: 'center', padding: '0 20px',
         borderBottom: '1px solid var(--border-subtle)',
-        cursor: 'pointer',
+        cursor: 'grab',
         background: isSelected ? 'var(--gold-glow)' : 'rgba(201,168,76,0.04)',
         borderLeft: isSelected ? '2px solid var(--gold-30)' : '2px solid transparent',
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
@@ -74,21 +89,40 @@ function DeptRow({ dept, isSelected, hasOverride, onSelect }: { dept: Department
       <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--gold-40)', marginRight: 8 }}>Dept</span>
       <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--gold-20)', letterSpacing: '0.04em' }}>{dept.name}</span>
       <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)' }}>Order {dept.order}</span>
-      {hasOverride && (
-        <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--gold-40)' }}>✦</span>
-      )}
+      
+      <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
+        {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
+        <button onClick={() => onAddRole(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: '1px solid var(--border-default)', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}>+ Role</button>
+        <button onClick={() => onDelete(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}>✕</button>
+      </div>
     </div>
   );
 }
 
-function RoleRow({ role, isSelected, hasOverride, onSelect }: { role: Role; isSelected: boolean; hasOverride: boolean; onSelect: (id: string, type: 'role') => void }) {
+function RoleRow({ role, isSelected, hasOverride, onSelect, onAddEntry, onDelete, onMove }: { role: Role; isSelected: boolean; hasOverride: boolean; onSelect: (id: string, type: 'role') => void; onAddEntry: (roleId: string) => void; onDelete: (roleId: string) => void; onMove: (draggedId: string, targetId: string, type: 'role') => void }) {
   return (
     <div
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', JSON.stringify({ id: role._id || role.id, type: 'role' }));
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (data.type === 'role') {
+          onMove(data.id, role._id || role.id, 'role');
+        }
+      }}
       onClick={() => onSelect(role._id || role.id, 'role')}
       style={{
         height: 40, display: 'flex', alignItems: 'center', paddingLeft: 40, paddingRight: 20,
         borderBottom: '1px solid var(--border-dim)',
-        cursor: 'pointer',
+        cursor: 'grab',
         background: isSelected ? 'var(--gold-glow)' : 'transparent',
         borderLeft: isSelected ? '2px solid var(--gold-30)' : '2px solid transparent',
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
@@ -96,21 +130,40 @@ function RoleRow({ role, isSelected, hasOverride, onSelect }: { role: Role; isSe
     >
       <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic' }}>{role.title}</span>
       <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)' }}>{role.entries.length} {role.entries.length === 1 ? 'entry' : 'entries'}</span>
-      {hasOverride && (
-        <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--gold-40)' }}>✦</span>
-      )}
+      
+      <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
+        {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
+        <button onClick={() => onAddEntry(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: '1px solid var(--border-default)', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}>+ Name</button>
+        <button onClick={() => onDelete(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}>✕</button>
+      </div>
     </div>
   );
 }
 
-function EntryRow({ entry, isSelected, hasOverride, onSelect }: { entry: CreditEntry; isSelected: boolean; hasOverride: boolean; onSelect: (id: string) => void }) {
+function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }: { entry: CreditEntry; isSelected: boolean; hasOverride: boolean; onSelect: (id: string) => void; onDelete: (entryId: string) => void; onMove: (draggedId: string, targetId: string, type: 'entry') => void }) {
   return (
     <div
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', JSON.stringify({ id: entry._id || entry.id, type: 'entry' }));
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (data.type === 'entry') {
+          onMove(data.id, entry._id || entry.id, 'entry');
+        }
+      }}
       onClick={() => onSelect(entry._id || entry.id)}
       style={{
         height: 44, display: 'flex', alignItems: 'center', paddingLeft: 60, paddingRight: 20,
         borderBottom: '1px solid var(--border-dim)',
-        cursor: 'pointer',
+        cursor: 'grab',
         background: isSelected ? 'var(--gold-glow)' : 'transparent',
         borderLeft: isSelected ? '2px solid var(--gold-30)' : '2px solid transparent',
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
@@ -124,14 +177,12 @@ function EntryRow({ entry, isSelected, hasOverride, onSelect }: { entry: CreditE
         {entry.name}
       </span>
       {entry.note && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--text-muted)' }}>({entry.note})</span>}
-      {entry.flagged && (
-        <span style={{ marginLeft: 'auto' }}>
-          <Badge variant="warning" className="text-[10px]">⚠ Flagged</Badge>
-        </span>
-      )}
-      {!entry.flagged && hasOverride && (
-        <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--gold-40)' }}>✦</span>
-      )}
+      
+      <div style={{ display: 'flex', gap: 4, marginLeft: 'auto', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
+        {entry.flagged && <Badge variant="warning" className="text-[10px] mr-2">⚠ Flagged</Badge>}
+        {!entry.flagged && hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8 }}>✦</span>}
+        <button onClick={() => onDelete(entry._id || entry.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}>✕</button>
+      </div>
     </div>
   );
 }
@@ -145,6 +196,15 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
   const [scrollTop, setScrollTop] = useState(0);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
   const setSelectedItem = useCreditsStore((s) => s.setSelectedItem);
+  
+  const addEntry = useCreditsStore((s) => s.addEntry);
+  const deleteEntry = useCreditsStore((s) => s.deleteEntry);
+  const addRole = useCreditsStore((s) => s.addRole);
+  const deleteRole = useCreditsStore((s) => s.deleteRole);
+  const addDepartment = useCreditsStore((s) => s.addDepartment);
+  const deleteDepartment = useCreditsStore((s) => s.deleteDepartment);
+  
+  const moveItem = useCreditsStore((s) => s.moveItem);
 
   const { project, activeVideoId } = useProjectStore();
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
@@ -195,6 +255,9 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       isSelected={(item.dept._id || item.dept.id) === selectedItem?.id && selectedItem?.type === 'dept'}
                       hasOverride={checkOverride(item.dept._id || item.dept.id, 'department')}
                       onSelect={handleSelect}
+                      onAddRole={(deptId) => addRole(deptId, 'New Role')}
+                      onDelete={(deptId) => { if(confirm('Delete this department and all its contents?')) deleteDepartment(deptId); }}
+                      onMove={moveItem}
                     />
                   )}
                   {item.type === 'role' && (
@@ -203,6 +266,9 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       isSelected={(item.role._id || item.role.id) === selectedItem?.id && selectedItem?.type === 'role'}
                       hasOverride={checkOverride(item.role._id || item.role.id, 'role')}
                       onSelect={handleSelect}
+                      onAddEntry={(roleId) => addEntry(roleId, 'New Name')}
+                      onDelete={(roleId) => { if(confirm('Delete this role and all its names?')) deleteRole(roleId); }}
+                      onMove={moveItem}
                     />
                   )}
                   {item.type === 'entry' && (
@@ -211,11 +277,22 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       isSelected={(item.entry._id || item.entry.id) === selectedItem?.id && selectedItem?.type === 'entry'}
                       hasOverride={checkOverride(item.entry._id || item.entry.id, 'entry')}
                       onSelect={(id) => handleSelect(id, 'entry')}
+                      onDelete={(entryId) => deleteEntry(entryId)}
+                      onMove={moveItem}
                     />
                   )}
                 </div>
               );
             })}
+          </div>
+          
+          <div style={{ position: 'absolute', top: totalHeight, width: '100%', padding: '20px', display: 'flex', justifyContent: 'center' }}>
+            <button 
+              onClick={() => addDepartment('New Department')}
+              style={{ padding: '8px 16px', background: 'var(--bg-elevated)', border: '1px dashed var(--border-gold)', borderRadius: 'var(--r-md)', color: 'var(--gold-20)', cursor: 'pointer', fontSize: 13, width: '100%' }}
+            >
+              + Add Department
+            </button>
           </div>
         </div>
       </div>

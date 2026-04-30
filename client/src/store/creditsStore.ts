@@ -19,6 +19,21 @@ interface CreditsState {
   setSelectedItem: (item: SelectedItem) => void;
   updateEntryName: (entryId: string, name: string) => void;
   updateRoleTitle: (roleId: string, title: string) => void;
+  updateDepartmentName: (deptId: string, name: string) => void;
+  updateEntryImageUrl: (entryId: string, url: string) => void;
+  
+  addEntry: (roleId: string, name: string) => void;
+  deleteEntry: (entryId: string) => void;
+  addRole: (deptId: string, title: string) => void;
+  deleteRole: (roleId: string) => void;
+  addDepartment: (name: string) => void;
+  deleteDepartment: (deptId: string) => void;
+
+  toggleRoleLayout: (roleId: string) => void;
+  addImageEntry: (roleId: string, imageUrl: string) => void;
+
+  moveItem: (draggedId: string, targetId: string, type: 'entry' | 'role' | 'dept') => void;
+
   reorderDepartment: (fromIndex: number, toIndex: number) => void;
   markClean: () => void;
   reset: () => void;
@@ -76,6 +91,144 @@ export const useCreditsStore = create<CreditsState>()(
           }
         }),
 
+      updateDepartmentName: (deptId, name) =>
+        set((state) => {
+          if (!state.schema) return;
+          const dept = state.schema.departments.find(d => (d._id || d.id) === deptId);
+          if (dept) {
+            dept.name = name;
+            state.isDirty = true;
+          }
+        }),
+
+      updateEntryImageUrl: (entryId, url) =>
+        set((state) => {
+          if (!state.schema) return;
+          outer: for (const dept of state.schema.departments) {
+            for (const role of dept.roles) {
+              const entry = role.entries.find((e) => (e._id || e.id) === entryId);
+              if (entry && entry.type === 'image') {
+                entry.imageUrl = url;
+                state.isDirty = true;
+                break outer;
+              }
+            }
+          }
+        }),
+
+      addEntry: (roleId, name) =>
+        set((state) => {
+          if (!state.schema) return;
+          for (const dept of state.schema.departments) {
+            const role = dept.roles.find((r) => (r._id || r.id) === roleId);
+            if (role) {
+              const newId = `entry_${Date.now()}`;
+              role.entries.push({ id: newId, name });
+              state.schema.totalEntries += 1;
+              state.isDirty = true;
+              return;
+            }
+          }
+        }),
+
+      deleteEntry: (entryId) =>
+        set((state) => {
+          if (!state.schema) return;
+          for (const dept of state.schema.departments) {
+            for (const role of dept.roles) {
+              const idx = role.entries.findIndex(e => (e._id || e.id) === entryId);
+              if (idx !== -1) {
+                role.entries.splice(idx, 1);
+                state.schema.totalEntries -= 1;
+                state.isDirty = true;
+                return;
+              }
+            }
+          }
+        }),
+
+      addRole: (deptId, title) =>
+        set((state) => {
+          if (!state.schema) return;
+          const dept = state.schema.departments.find(d => (d._id || d.id) === deptId);
+          if (dept) {
+            dept.roles.push({
+              id: `role_${Date.now()}`,
+              title,
+              order: dept.roles.length,
+              entries: []
+            });
+            state.isDirty = true;
+          }
+        }),
+
+      deleteRole: (roleId) =>
+        set((state) => {
+          if (!state.schema) return;
+          for (const dept of state.schema.departments) {
+            const idx = dept.roles.findIndex(r => (r._id || r.id) === roleId);
+            if (idx !== -1) {
+              const removedEntriesCount = dept.roles[idx].entries.length;
+              dept.roles.splice(idx, 1);
+              state.schema.totalEntries -= removedEntriesCount;
+              state.isDirty = true;
+              return;
+            }
+          }
+        }),
+
+      addDepartment: (name) =>
+        set((state) => {
+          if (!state.schema) return;
+          state.schema.departments.push({
+            id: `dept_${Date.now()}`,
+            name,
+            order: state.schema.departments.length,
+            roles: []
+          });
+          state.isDirty = true;
+        }),
+
+      deleteDepartment: (deptId) =>
+        set((state) => {
+          if (!state.schema) return;
+          const idx = state.schema.departments.findIndex(d => (d._id || d.id) === deptId);
+          if (idx !== -1) {
+            const removedEntriesCount = state.schema.departments[idx].roles.reduce((acc, r) => acc + r.entries.length, 0);
+            state.schema.departments.splice(idx, 1);
+            state.schema.totalEntries -= removedEntriesCount;
+            state.isDirty = true;
+          }
+        }),
+
+      toggleRoleLayout: (roleId) =>
+        set((state) => {
+          if (!state.schema) return;
+          for (const dept of state.schema.departments) {
+            const role = dept.roles.find((r) => (r._id || r.id) === roleId);
+            if (role) {
+              role.layoutType = role.layoutType === 'inline' ? 'block' : 'inline';
+              state.isDirty = true;
+              return;
+            }
+          }
+        }),
+
+      addImageEntry: (roleId, imageUrl) =>
+        set((state) => {
+          if (!state.schema) return;
+          for (const dept of state.schema.departments) {
+            const role = dept.roles.find((r) => (r._id || r.id) === roleId);
+            if (role) {
+              const newId = `entry_${Date.now()}`;
+              role.entries.push({ id: newId, type: 'image', name: 'Production Logo', imageUrl });
+              state.schema.totalEntries += 1;
+              state.isDirty = true;
+              return;
+            }
+          }
+        }),
+
       reorderDepartment: (fromIndex, toIndex) =>
         set((state) => {
           if (!state.schema) return;
@@ -83,6 +236,46 @@ export const useCreditsStore = create<CreditsState>()(
           state.schema.departments.splice(toIndex, 0, dept);
           state.isDirty = true;
         }),
+
+      moveItem: (draggedId, targetId, type) => set((state) => {
+        if (!state.schema || draggedId === targetId) return;
+        
+        if (type === 'dept') {
+          const dragIdx = state.schema.departments.findIndex(d => (d._id || d.id) === draggedId);
+          const targetIdx = state.schema.departments.findIndex(d => (d._id || d.id) === targetId);
+          if (dragIdx !== -1 && targetIdx !== -1) {
+            const [dragged] = state.schema.departments.splice(dragIdx, 1);
+            state.schema.departments.splice(targetIdx, 0, dragged);
+            state.isDirty = true;
+          }
+        } else if (type === 'role') {
+          // We currently only support reordering within the SAME department for simplicity.
+          for (const dept of state.schema.departments) {
+            const dragIdx = dept.roles.findIndex(r => (r._id || r.id) === draggedId);
+            const targetIdx = dept.roles.findIndex(r => (r._id || r.id) === targetId);
+            if (dragIdx !== -1 && targetIdx !== -1) {
+              const [dragged] = dept.roles.splice(dragIdx, 1);
+              dept.roles.splice(targetIdx, 0, dragged);
+              state.isDirty = true;
+              return;
+            }
+          }
+        } else if (type === 'entry') {
+          // Reorder within the SAME role
+          for (const dept of state.schema.departments) {
+            for (const role of dept.roles) {
+              const dragIdx = role.entries.findIndex(e => (e._id || e.id) === draggedId);
+              const targetIdx = role.entries.findIndex(e => (e._id || e.id) === targetId);
+              if (dragIdx !== -1 && targetIdx !== -1) {
+                const [dragged] = role.entries.splice(dragIdx, 1);
+                role.entries.splice(targetIdx, 0, dragged);
+                state.isDirty = true;
+                return;
+              }
+            }
+          }
+        }
+      }),
 
       markClean: () =>
         set((state) => {
