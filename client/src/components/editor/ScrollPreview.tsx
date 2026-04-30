@@ -33,19 +33,19 @@ export function ScrollPreview({
       }}
     >
       <div style={{ height: template.spacing.topPadding }} />
-      {schema.departments.map(dept => {
+      {schema.departments.map((dept, index) => {
         const deptOverride = getOverride(overrideMap, 'department', dept._id || dept.id);
 
         return (
-          <div key={dept.id}>
+          <div key={index}>
             {/* Department Header Spacer */}
             <div style={{ height: template.spacing.departmentGap }} />
 
-            {dept.roles.map(role => {
+            {dept.roles.map((role, index) => {
               const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
 
               return (
-                <div key={role.id}>
+                <div key={index}>
                   {role.title && (
                     <>
                       <div style={{

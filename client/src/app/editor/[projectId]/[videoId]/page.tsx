@@ -24,8 +24,10 @@ import { Badge } from '@/components/ui/badge';
 export default function ScopedEditorPage() {
   const params = useParams();
   const router = useRouter();
-  const projectId = params.projectId as string;
-  const videoId = params.videoId as string;
+
+  // Unwrap params carefully
+  const projectId = params?.projectId as string;
+  const videoId = params?.videoId as string;
 
   const { schema, setSchema } = useCreditsStore();
   const { project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean } = useProjectStore();
@@ -45,6 +47,7 @@ export default function ScopedEditorPage() {
   const layout = useLayoutEngine(schema, mergedTemplate);
 
   async function load() {
+    if (!projectId || !videoId) return;
     try {
       const [projectData, templateData] = await Promise.all([
         api.projects.get(projectId),
@@ -55,17 +58,14 @@ export default function ScopedEditorPage() {
       setProject(proj);
       setActiveVideoId(videoId);
 
-      // The backend populated creditId with the actual Credit document
       const credit = proj.creditId as unknown as CreditSchema;
       setSchema(credit);
-
       setAvailableTemplates(templateData as unknown as TemplateObject[]);
 
       const video = proj.videos.find(v => (v._id || v.id) === videoId);
 
       let initialTemplate: TemplateObject;
       if (video && video.baseTemplateId) {
-        // Find it in templates
         const dbTmpl = (templateData as any[]).find(t => t._id === video.baseTemplateId || t.id === video.baseTemplateId);
         initialTemplate = dbTmpl || { ...DEFAULT_TEMPLATE, id: 'default', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
       } else {
@@ -85,8 +85,8 @@ export default function ScopedEditorPage() {
   }
 
   useEffect(() => {
-    load();
-  }, [projectId, videoId]);
+    if (isMounted) load();
+  }, [projectId, videoId, isMounted]);
 
   const handleSave = async () => {
     if (!project || !activeVideoId || !isDirty) return;
@@ -109,6 +109,8 @@ export default function ScopedEditorPage() {
       setSaveStatus('error');
     }
   };
+
+  if (!isMounted) return null;
 
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-canvas)' }}>

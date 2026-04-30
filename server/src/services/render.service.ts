@@ -65,7 +65,7 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro
   ]);
 
   if (!project) throw new Error(`Project ${projectId} not found`);
-  
+
   const video = (project.videos as any).id(videoId);
   if (!video) throw new Error(`Video ${videoId} not found`);
 

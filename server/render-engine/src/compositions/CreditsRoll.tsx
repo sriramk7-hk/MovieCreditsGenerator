@@ -23,7 +23,6 @@ export interface CreditsRollProps {
 
 export const CreditsRoll: React.FC<CreditsRollProps> = ({
   template,
-  totalHeightPx,
   scrollSpeed,
   departments,
   departmentOverrides,
@@ -33,7 +32,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
   const frame = useCurrentFrame();
   const { height, fps } = useVideoConfig();
 
-  const { colors, fonts, spacing } = template;
+  const { colors, fonts, spacing, layout } = template;
 
   const overrideMap = React.useMemo(
     () => buildOverrideMap(departmentOverrides, roleOverrides, entryOverrides),
@@ -95,7 +94,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                           color: resolveStyle(roleOverride, 'color', colors.roleTitle),
                           fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
                           fontSize: resolveStyle(roleOverride, 'fontSize', 28),
-                          fontStyle: 'italic',
+                          fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style),
                           height: spacing.lineHeight,
                           lineHeight: `${spacing.lineHeight}px`,
                           marginBottom: spacing.entryGap,
