@@ -88,6 +88,23 @@ export function LivePreview({
     };
   }, [isPlaying, layout, layoutType]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const width = entry.contentRect.width;
+        if (width > 0) {
+          setScale(width / 1920);
+        }
+      }
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, []);
+
   if (!schema || !template) return <div style={{ width: '100%', aspectRatio: '16/9', background: '#000' }} />;
 
   const currentY = elapsed * pps;
@@ -97,6 +114,7 @@ export function LivePreview({
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 12 }}>
       {/* Video Canvas Emulator */}
       <div
+        ref={containerRef}
         style={{
           width: '100%',
           aspectRatio: '16/9',
@@ -107,7 +125,7 @@ export function LivePreview({
           position: 'relative',
         }}
       >
-        {/* Playback Controls Overlay */}
+        {/* Playback Controls Overlay (Fixed UI - Unscaled) */}
         <div style={{ position: 'absolute', bottom: 12, left: 12, zIndex: 10, display: 'flex', gap: 8 }}>
           <Button
             variant="gold"
@@ -127,11 +145,17 @@ export function LivePreview({
           background: 'rgba(0,0,0,0.5)', padding: '2px 8px', borderRadius: 'var(--r-sm)',
           fontSize: 9, color: 'rgba(255,255,255,0.6)', letterSpacing: '0.1em', textTransform: 'uppercase', backdropFilter: 'blur(4px)'
         }}>
-          Live Render
+          Live Render (1080p Scoped)
         </div>
 
-        {/* Dynamic Layout Router */}
-        <div style={{ width: '100%', height: '100%' }}>
+        {/* Scaled Preview Canvas */}
+        <div style={{ 
+            width: 1920, 
+            height: 1080, 
+            transform: `scale(${scale})`, 
+            transformOrigin: 'top left',
+            pointerEvents: 'none' // Don't block controls
+        }}>
             {layoutType === 'scroll' ? (
                 <ScrollPreview 
                     schema={schema}

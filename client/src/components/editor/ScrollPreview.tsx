@@ -38,14 +38,28 @@ export function ScrollPreview({
 
         return (
           <div key={index}>
-            {/* Department Header Spacer */}
+            {/* Department Header */}
+            {/* <div style={{
+                color: resolveStyle(deptOverride, 'color', template.colors.departmentHeader),
+                fontFamily: getFontFamily(resolveStyle(deptOverride, 'fontFamily', template.fonts.departmentHeader.family)),
+                fontSize: resolveStyle(deptOverride, 'fontSize', 36),
+                fontWeight: 700,
+                letterSpacing: 4,
+                textTransform: 'uppercase',
+                height: template.spacing.lineHeight,
+                lineHeight: `${template.spacing.lineHeight}px`,
+                marginBottom: template.spacing.departmentGap / 2
+            }}>
+                {dept.name}
+            </div> */}
+
             <div style={{ height: template.spacing.departmentGap }} />
 
             {dept.roles.map((role, index) => {
               const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
 
               return (
-                <div key={index}>
+                <div key={index} style={{ marginBottom: template.spacing.roleGap }}>
                   {role.title && (
                     <>
                       <div style={{
@@ -53,11 +67,12 @@ export function ScrollPreview({
                         fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
                         fontWeight: fontWeightToNumber(roleOverride?.fontWeight) || template.fonts.roleTitle.weight,
                         fontStyle: template.fonts.roleTitle.style === 'italic' ? 'italic' : 'normal',
-                        fontSize: resolveStyle(roleOverride, 'fontSize', 16),
+                        fontSize: resolveStyle(roleOverride, 'fontSize', 28),
                         height: template.spacing.lineHeight,
                         lineHeight: `${template.spacing.lineHeight}px`,
                         letterSpacing: roleOverride?.letterSpacing ? `${roleOverride.letterSpacing}px` : 'normal',
                         textTransform: (resolveStyle(roleOverride, 'textTransform', 'none') as any),
+                        marginBottom: template.spacing.entryGap,
                       }}>
                         {role.title}
                       </div>
@@ -83,7 +98,7 @@ export function ScrollPreview({
                             color: resolveStyle(entryOverride, 'color', template.colors.entryName),
                             fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family)),
                             fontWeight: fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
-                            fontSize: resolveStyle(entryOverride, 'fontSize', 18),
+                            fontSize: resolveStyle(entryOverride, 'fontSize', 24),
                             height: template.spacing.lineHeight,
                             lineHeight: `${template.spacing.lineHeight}px`,
                             marginRight: columns > 1 && !isLastInRow ? template.spacing.entryGap : 0

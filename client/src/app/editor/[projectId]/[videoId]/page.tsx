@@ -46,9 +46,12 @@ export default function ScopedEditorPage() {
   const mergedTemplate = useMergedTemplate(template);
   const layout = useLayoutEngine(schema, mergedTemplate);
 
+  const [isLoading, setIsLoading] = useState(true);
+
   async function load() {
     if (!projectId || !videoId) return;
     try {
+      setIsLoading(true);
       const [projectData, templateData] = await Promise.all([
         api.projects.get(projectId),
         api.templates.list(),
@@ -81,6 +84,8 @@ export default function ScopedEditorPage() {
       setTemplate(initialTemplate);
     } catch (e) {
       console.error('Failed to load project context', e);
+    } finally {
+      setIsLoading(false);
     }
   }
 
@@ -110,7 +115,16 @@ export default function ScopedEditorPage() {
     }
   };
 
-  if (!isMounted) return null;
+  if (!isMounted || isLoading) {
+    return (
+      <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-canvas)', color: 'var(--text-muted)' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: 24, marginBottom: 16 }}>🎬</div>
+          <p style={{ fontFamily: 'Cinzel, serif', letterSpacing: '0.1em' }}>Initializing Production Office...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-canvas)' }}>

@@ -87,7 +87,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                 const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
 
                 return (
-                  <div key={role.id} style={{ marginBottom: 0 }}>
+                  <div key={role.id} style={{ marginBottom: spacing.roleGap }}>
                     {role.title && (
                       <div
                         style={{

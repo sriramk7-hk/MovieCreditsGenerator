@@ -17,9 +17,10 @@ export function calculateTotalHeight(schema: CreditSchema, template: TemplateObj
     totalHeight += spacing.lineHeight; // Header
 
     for (const role of dept.roles) {
+      totalHeight += spacing.roleGap;
       if (role.title) {
-        totalHeight += spacing.roleGap;
         totalHeight += spacing.lineHeight; // Role title
+        totalHeight += spacing.entryGap;   // Gap between title and entries
       }
 
       const entriesCount = role.entries.length;
