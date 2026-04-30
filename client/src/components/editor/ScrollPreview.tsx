@@ -92,7 +92,7 @@ export function ScrollPreview({
                       const isLastInRow = (idx + 1) % columns === 0 || (idx + 1) === role.entries.length;
 
                       return (
-                        <React.Fragment key={entry.id}>
+                        <React.Fragment key={idx}>
                           <div style={{
                             width: columns > 1 ? `calc(${100 / columns}% - ${template.spacing.entryGap}px)` : '100%',
                             color: resolveStyle(entryOverride, 'color', template.colors.entryName),
