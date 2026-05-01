@@ -63,8 +63,7 @@ export function ScrollPreview({
               return (
                 <div key={index} style={{ 
                   marginBottom: template.spacing.roleGap,
-                  flex: isInline ? '1 1 40%' : '1 1 100%',
-                  maxWidth: isInline ? '50%' : '100%',
+                  flex: isInline ? '1 1 0' : '1 1 100%',
                   padding: isInline ? '0 20px' : 0
                 }}>
                   {role.title && (
