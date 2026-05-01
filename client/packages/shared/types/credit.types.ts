@@ -8,6 +8,7 @@ export interface CreditEntry {
   _id?: string;        // Mongoose ObjectId
   type?: 'text' | 'image'; // Support for logo/image rendering
   name: string;        // If type='image', this acts as alt text
+  characterName?: string; // Optional character name (e.g. "as Batman")
   imageUrl?: string;   // URL to the logo/image asset
   note?: string;       // e.g., "uncredited", "additional photography"
   flagged?: boolean;   // AI consistency check flag

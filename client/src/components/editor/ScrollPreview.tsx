@@ -56,81 +56,110 @@ export function ScrollPreview({
             <div style={{ height: template.spacing.departmentGap }} />
 
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
-            {dept.roles.map((role, index) => {
-              const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
-              const isInline = role.layoutType === 'inline';
+              {dept.roles.map((role, index) => {
+                const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+                const isInline = role.layoutType === 'inline';
 
-              return (
-                <div key={index} style={{ 
-                  marginBottom: template.spacing.roleGap,
-                  flex: isInline ? '1 1 0' : '1 1 100%',
-                  padding: isInline ? '0 20px' : 0
-                }}>
-                  {role.title && (
-                    <>
-                      <div style={{
-                        color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
-                        fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
-                        fontWeight: fontWeightToNumber(roleOverride?.fontWeight) || template.fonts.roleTitle.weight,
-                        fontStyle: template.fonts.roleTitle.style === 'italic' ? 'italic' : 'normal',
-                        fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size),
-                        height: template.spacing.lineHeight,
-                        lineHeight: `${template.spacing.lineHeight}px`,
-                        letterSpacing: roleOverride?.letterSpacing ? `${roleOverride.letterSpacing}px` : 'normal',
-                        textTransform: (resolveStyle(roleOverride, 'textTransform', 'none') as any),
-                        marginBottom: template.spacing.entryGap,
-                      }}>
-                        {role.title}
-                      </div>
-                    </>
-                  )}
+                console.log("ROLE OVERRIDE", roleOverride?.fontWeight);
 
-                  {/* Entries Grid */}
-                  <div style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    justifyContent: 'center',
-                    maxWidth: columns > 1 ? '85%' : '100%',
-                    margin: '0 auto'
+                console.log(role.title, "FONT WEIGHT", fontWeightToNumber(roleOverride?.fontWeight), template.fonts.roleTitle.weight)
+                return (
+                  <div key={index} style={{
+                    marginBottom: template.spacing.roleGap,
+                    flex: isInline ? '1 1 0' : '1 1 100%',
+                    padding: isInline ? '0 20px' : 0
                   }}>
-                    {role.entries.map((entry, idx) => {
-                      const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
-                      const isLastInRow = (idx + 1) % columns === 0 || (idx + 1) === role.entries.length;
+                    {role.title && (
+                      <>
+                        <div style={{
+                          color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
+                          fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
+                          fontWeight: fontWeightToNumber(roleOverride?.fontWeight) || template.fonts.roleTitle.weight,
+                          fontStyle: template.fonts.roleTitle.style === 'italic' ? 'italic' : 'normal',
+                          fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size),
+                          height: template.spacing.lineHeight,
+                          lineHeight: `${template.spacing.lineHeight}px`,
+                          letterSpacing: roleOverride?.letterSpacing ? `${roleOverride.letterSpacing}px` : 'normal',
+                          textTransform: (resolveStyle(roleOverride, 'textTransform', 'none') as any),
+                          marginBottom: template.spacing.entryGap,
+                        }}>
+                          {role.title}
+                        </div>
+                      </>
+                    )}
 
-                      if (entry.type === 'image' && entry.imageUrl) {
+                    {/* Entries Grid */}
+                    <div style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'center',
+                      maxWidth: columns > 1 ? '85%' : '100%',
+                      margin: '0 auto'
+                    }}>
+                      {role.entries.map((entry, idx) => {
+                        const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
+                        const isLastInRow = (idx + 1) % columns === 0 || (idx + 1) === role.entries.length;
+
+                        if (entry.type === 'image' && entry.imageUrl) {
+                          return (
+                            <React.Fragment key={idx}>
+                              <div style={{ width: '100%', display: 'flex', justifyContent: 'center', margin: '20px 0' }}>
+                                <img src={entry.imageUrl} alt={entry.name} style={{ maxWidth: '80%', maxHeight: 200, objectFit: 'contain' }} />
+                              </div>
+                              {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
+                            </React.Fragment>
+                          )
+                        }
+
                         return (
                           <React.Fragment key={idx}>
-                            <div style={{ width: '100%', display: 'flex', justifyContent: 'center', margin: '20px 0' }}>
-                              <img src={entry.imageUrl} alt={entry.name} style={{ maxWidth: '80%', maxHeight: 200, objectFit: 'contain' }} />
+                            <div style={{
+                              width: columns > 1 ? `calc(${100 / columns}% - ${template.spacing.entryGap}px)` : '100%',
+                              color: resolveStyle(entryOverride, 'color', template.colors.entryName),
+                              fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family)),
+                              fontWeight: fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
+                              fontSize: resolveStyle(entryOverride, 'fontSize', template.fonts.entryName.size),
+                              height: template.spacing.lineHeight,
+                              lineHeight: `${template.spacing.lineHeight}px`,
+                              marginRight: columns > 1 && !isLastInRow ? template.spacing.entryGap : 0
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 12 }}>
+                                {template.layout.characterPosition === 'left' && entry.characterName && (
+                                  <span style={{
+                                    color: resolveStyle(entryOverride, 'color', template.colors.characterName || '#cccccc'),
+                                    fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.characterName?.family || 'Arial')),
+                                    fontSize: template.fonts.characterName?.size || template.fonts.entryName.size,
+                                    fontStyle: template.fonts.characterName?.style || 'italic',
+                                    fontWeight: template.fonts.characterName?.weight || fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
+                                  }}>
+                                    {entry.characterName}
+                                  </span>
+                                )}
+
+                                <span>{entry.name}</span>
+
+                                {template.layout.characterPosition !== 'left' && entry.characterName && (
+                                  <span style={{
+                                    color: resolveStyle(entryOverride, 'color', template.colors.characterName || '#cccccc'),
+                                    fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.characterName?.family || 'Arial')),
+                                    fontSize: template.fonts.characterName?.size || template.fonts.entryName.size,
+                                    fontStyle: template.fonts.characterName?.style || 'italic',
+                                    fontWeight: template.fonts.characterName?.weight || fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
+                                  }}>
+                                    {entry.characterName}
+                                  </span>
+                                )}
+                              </div>
                             </div>
+                            {/* If it's the last in row, add the entryGap below it */}
                             {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
                           </React.Fragment>
-                        )
-                      }
-
-                      return (
-                        <React.Fragment key={idx}>
-                          <div style={{
-                            width: columns > 1 ? `calc(${100 / columns}% - ${template.spacing.entryGap}px)` : '100%',
-                            color: resolveStyle(entryOverride, 'color', template.colors.entryName),
-                            fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family)),
-                            fontWeight: fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
-                            fontSize: resolveStyle(entryOverride, 'fontSize', template.fonts.entryName.size),
-                            height: template.spacing.lineHeight,
-                            lineHeight: `${template.spacing.lineHeight}px`,
-                            marginRight: columns > 1 && !isLastInRow ? template.spacing.entryGap : 0
-                          }}>
-                            {entry.name}
-                          </div>
-                          {/* If it's the last in row, add the entryGap below it */}
-                          {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
-                        </React.Fragment>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
             </div>
           </div>
         );

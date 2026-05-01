@@ -33,10 +33,10 @@ function ColorField({ label, value, onChange }: ColorFieldProps) {
   );
 }
 
-interface NumberFieldProps { label: string; value: number; min?: number; max?: number; onChange: (v: number) => void }
-function NumberField({ label, value, min = 8, max = 120, onChange }: NumberFieldProps) {
+interface NumberFieldProps { label: string; value: number; min?: number; max?: number; noMargin?: boolean; onChange: (v: number) => void }
+function NumberField({ label, value, min = 8, max = 120, noMargin, onChange }: NumberFieldProps) {
   return (
-    <div style={{ marginBottom: 12 }}>
+    <div style={{ marginBottom: noMargin ? 0 : 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
         <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{value}px</span>
@@ -111,6 +111,7 @@ export function StylePanel() {
   const currentColors = {
     background: mods.colors?.background ?? template?.colors.background ?? '#000000',
     entryName: mods.colors?.entryName ?? template?.colors.entryName ?? '#ffffff',
+    characterName: mods.colors?.characterName ?? template?.colors.characterName ?? '#cccccc',
     roleTitle: mods.colors?.roleTitle ?? template?.colors.roleTitle ?? '#a4f4aa',
     departmentHeader: mods.colors?.departmentHeader ?? template?.colors.departmentHeader ?? '#9320df',
     accent: mods.colors?.accent ?? template?.colors.accent ?? '#ffd700',
@@ -119,6 +120,7 @@ export function StylePanel() {
     departmentHeader: mods.fonts?.departmentHeader ?? template?.fonts.departmentHeader ?? { family: 'Cinzel', size: 36, weight: 600, style: 'normal' },
     roleTitle: mods.fonts?.roleTitle ?? template?.fonts.roleTitle ?? { family: 'EB Garamond', size: 28, weight: 400, style: 'italic' },
     entryName: mods.fonts?.entryName ?? template?.fonts.entryName ?? { family: 'Inter', size: 24, weight: 400, style: 'normal' },
+    characterName: mods.fonts?.characterName ?? template?.fonts.characterName ?? { family: 'Inter', size: 24, weight: 400, style: 'italic' },
   };
   const currentLayout = {
     layoutType: mods.layout?.layoutType ?? template?.layout.layoutType ?? 'scroll',
@@ -129,6 +131,7 @@ export function StylePanel() {
     fps: mods.layout?.fps ?? template?.layout.fps ?? 30,
     splitPosition: mods.layout?.splitPosition ?? template?.layout.splitPosition ?? 'right',
     splitRatio: mods.layout?.splitRatio ?? template?.layout.splitRatio ?? 0.5,
+    characterPosition: mods.layout?.characterPosition ?? template?.layout?.characterPosition ?? 'right',
     resolution: mods.layout?.resolution ?? template?.layout.resolution ?? { width: 1920, height: 1080 },
   } as any; // Cast to any or LayoutConfig to satisfy settings components
   const currentSpacing = {
@@ -214,7 +217,7 @@ export function StylePanel() {
                     marginBottom: 8
                   }}
                 />
-                
+
                 {activeSelection.type === 'entry' && (activeSelection.data as any).type === 'image' && (
                   <>
                     <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, marginTop: 12 }}>
@@ -244,14 +247,18 @@ export function StylePanel() {
             )}
 
             <div style={{ display: 'flex', gap: 8 }}>
-              {(['light', 'normal', 'bold'] as const).map((w) => (
-                <Button key={w} size="sm"
-                  variant={currentOverride?.fontWeight === w ? 'gold' : 'ghost'}
-                  onClick={() => handleOverrideChange({ fontWeight: w })}
-                >
-                  {w}
-                </Button>
-              ))}
+              <div style={{ flex: 1 }}>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 600 }}>FontWeight</p>
+                <Select value={currentOverride?.fontWeight?.toString()}
+                  onValueChange={(val: any) => handleOverrideChange({ fontWeight: parseInt(val) })}>
+                  <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                    {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </div>
@@ -262,6 +269,7 @@ export function StylePanel() {
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
         <ColorField label="Background" value={currentColors.background} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, background: v } as any })} />
         <ColorField label="Entry Name Color" value={currentColors.entryName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, entryName: v } as any })} />
+        <ColorField label="Character Color" value={currentColors.characterName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, characterName: v } as any })} />
         <ColorField label="Role Title Color" value={currentColors.roleTitle} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, roleTitle: v } as any })} />
         {/* <ColorField label="Dept. Header" value={currentColors.departmentHeader} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, departmentHeader: v } as any })} /> */}
       </div>
@@ -281,11 +289,27 @@ export function StylePanel() {
               </SelectContent>
             </Select>
           </div>
-          <NumberField label="Role Font Size" value={currentFonts.roleTitle.size}
-            onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, size: v } } as any })} />
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', marginBottom: 12 }}>
+            <div style={{ flex: 2 }}>
+              <NumberField label="Role Font Size" value={currentFonts.roleTitle.size} noMargin
+                onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, size: v } } as any })} />
+            </div>
+          </div>
+          <div style={{ flex: 1 }}>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 600 }}>Role Weight</p>
+            <Select value={currentFonts.roleTitle.weight?.toString()}
+              onValueChange={(val: any) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, weight: parseInt(val) } } as any })}>
+              <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-
-        <div style={{ marginBottom: 0 }}>
+        <div className="style-divider" />
+        <div style={{ marginBottom: 20 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>Entry Name Font</p>
           <div style={{ marginBottom: 12 }}>
             <Select value={currentFonts.entryName.family}
@@ -298,8 +322,57 @@ export function StylePanel() {
               </SelectContent>
             </Select>
           </div>
-          <NumberField label="Entry Font Size" value={currentFonts.entryName.size}
-            onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, size: v } } as any })} />
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', marginBottom: 12 }}>
+            <div style={{ flex: 2 }}>
+              <NumberField label="Entry Font Size" value={currentFonts.entryName.size} noMargin
+                onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, size: v } } as any })} />
+            </div>
+          </div>
+          <div style={{ flex: 1 }}>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 600 }}>Entry Weight</p>
+            <Select value={currentFonts.entryName.weight?.toString()}
+              onValueChange={(val: any) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, weight: parseInt(val) } } as any })}>
+              <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="style-divider" />
+        <div style={{ marginBottom: 0 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>Character Font</p>
+          <div style={{ marginBottom: 12 }}>
+            <Select value={currentFonts.characterName?.family || currentFonts.entryName.family}
+              onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, characterName: { ...(currentFonts.characterName || currentFonts.entryName), family: val } } as any })}>
+              <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', marginBottom: 12 }}>
+            <div style={{ flex: 2 }}>
+              <NumberField label="Character Font Size" value={currentFonts.characterName?.size || currentFonts.entryName.size} noMargin
+                onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, characterName: { ...(currentFonts.characterName || currentFonts.entryName), size: v } } as any })} />
+            </div>
+          </div>
+          <div style={{ flex: 1 }}>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 600 }}>Character Weight</p>
+            <Select value={(currentFonts.characterName?.weight || currentFonts.entryName.weight)?.toString()}
+              onValueChange={(val: any) => updateTemplateModifications({ fonts: { ...currentFonts, characterName: { ...(currentFonts.characterName || currentFonts.entryName), weight: parseInt(val) } } as any })}>
+              <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -316,6 +389,20 @@ export function StylePanel() {
                 {type === 'title-cards' ? 'Cards' :
                   type === 'split-screen' ? 'Split' :
                     type.charAt(0).toUpperCase() + type.slice(1)}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Position</p>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {(['left', 'right'] as const).map((pos) => (
+              <Button key={pos} size="sm" style={{ flex: '1 1 45%', fontSize: 10, padding: '0 4px', marginBottom: 4 }}
+                variant={currentLayout.characterPosition === pos ? 'gold' : 'secondary'}
+                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, characterPosition: pos } as any })}
+              >
+                {pos === 'left' ? 'Left of Name' : 'Right of Name'}
               </Button>
             ))}
           </div>

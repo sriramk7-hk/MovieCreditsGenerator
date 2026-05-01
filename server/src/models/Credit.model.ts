@@ -9,6 +9,7 @@ export interface CreditDocument extends Omit<CreditSchema, 'id' | '_id'>, Docume
 const CreditEntrySchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
+    characterName: { type: String, trim: true },
     type: { type: String, enum: ['text', 'image'], default: 'text' },
     imageUrl: String,
     note: String,

@@ -89,11 +89,11 @@ export async function addVideo(req: Request, res: Response, next: NextFunction):
 export async function updateVideo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { projectId, videoId } = req.params;
-    const { 
-      templateModifications, 
-      departmentOverrides, 
-      roleOverrides, 
-      entryOverrides, 
+    const {
+      templateModifications,
+      departmentOverrides,
+      roleOverrides,
+      entryOverrides,
       videoName,
       baseTemplateId
     } = req.body;
@@ -103,6 +103,8 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
 
     const video = (project.videos as any).id(videoId);
     if (!video) throw createError('Video not found', 404);
+
+    console.log(req.body)
 
     if (videoName !== undefined) video.videoName = videoName;
     if (baseTemplateId) video.baseTemplateId = baseTemplateId;

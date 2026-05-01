@@ -21,6 +21,7 @@ interface CreditsState {
   updateRoleTitle: (roleId: string, title: string) => void;
   updateDepartmentName: (deptId: string, name: string) => void;
   updateEntryImageUrl: (entryId: string, url: string) => void;
+  updateEntryCharacterName: (entryId: string, characterName: string) => void;
   
   addEntry: (roleId: string, name: string) => void;
   deleteEntry: (entryId: string) => void;
@@ -109,6 +110,21 @@ export const useCreditsStore = create<CreditsState>()(
               const entry = role.entries.find((e) => (e._id || e.id) === entryId);
               if (entry && entry.type === 'image') {
                 entry.imageUrl = url;
+                state.isDirty = true;
+                break outer;
+              }
+            }
+          }
+        }),
+
+      updateEntryCharacterName: (entryId, characterName) =>
+        set((state) => {
+          if (!state.schema) return;
+          outer: for (const dept of state.schema.departments) {
+            for (const role of dept.roles) {
+              const entry = role.entries.find((e) => (e._id || e.id) === entryId);
+              if (entry) {
+                entry.characterName = characterName;
                 state.isDirty = true;
                 break outer;
               }

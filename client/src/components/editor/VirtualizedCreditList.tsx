@@ -169,13 +169,31 @@ function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
-      <span style={{
-        fontSize: 14,
-        color: hasOverride ? 'var(--gold-30)' : 'var(--text-primary)',
-        fontWeight: hasOverride ? 700 : 400,
-      }}>
-        {entry.name}
-      </span>
+      <input
+        value={entry.name}
+        onChange={(e) => useCreditsStore.getState().updateEntryName(entry._id || entry.id, e.target.value)}
+        style={{
+          fontSize: 14,
+          color: hasOverride ? 'var(--gold-30)' : 'var(--text-primary)',
+          fontWeight: hasOverride ? 700 : 400,
+          background: 'transparent', border: 'none', outline: 'none',
+          width: '150px' // Give it some bounded width so character fits
+        }}
+        placeholder="Actor Name"
+      />
+      <span style={{ margin: '0 8px', color: 'var(--text-muted)' }}>...</span>
+      <input
+        value={entry.characterName || ''}
+        onChange={(e) => useCreditsStore.getState().updateEntryCharacterName(entry._id || entry.id, e.target.value)}
+        style={{
+          fontSize: 13,
+          color: 'var(--text-secondary)',
+          fontStyle: 'italic',
+          background: 'transparent', border: 'none', outline: 'none',
+          width: '150px'
+        }}
+        placeholder="Character (optional)"
+      />
       {entry.note && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--text-muted)' }}>({entry.note})</span>}
       
       <div style={{ display: 'flex', gap: 4, marginLeft: 'auto', alignItems: 'center' }} onClick={e => e.stopPropagation()}>

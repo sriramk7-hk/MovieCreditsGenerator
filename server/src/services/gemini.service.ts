@@ -9,7 +9,7 @@ You are an expert movie credits data extractor. Parse the provided raw text into
 Rules:
 1. Identify DEPARTMENTS (e.g., "Direction", "Production", "Camera", "Sound", "Visual Effects", "Music", "Post Production")
 2. Within each department, identify ROLES (e.g., "Director", "Producer", "Director of Photography")
-3. Within each role, identify NAMES of individuals
+3. Within each role, identify NAMES of individuals and their optional CHARACTER NAMES (if applicable, e.g., "as Batman" -> characterName: "Batman")
 4. Assign sequential "order" numbers to departments and roles
 5. Generate unique IDs in format: dept-XX, role-XX-YY, entry-XX-YY-ZZ
 6. Flag potential spelling duplicates (same name spelled differently) in consistencyWarnings
@@ -29,7 +29,7 @@ Output format:
           "title": "Role Title",
           "order": 1,
           "entries": [
-            { "id": "entry-01-01-01", "name": "Full Name", "note": "optional note" }
+            { "id": "entry-01-01-01", "name": "Full Name", "characterName": "optional character name", "note": "optional note" }
           ]
         }
       ]
@@ -153,11 +153,12 @@ export class GeminiService {
                   properties: {
                     background: { type: 'string' },
                     entryName: { type: 'string' },
+                    characterName: { type: 'string' },
                     roleTitle: { type: 'string' },
                     departmentHeader: { type: 'string' },
                     accent: { type: 'string' },
                   },
-                  required: ['background', 'entryName', 'roleTitle', 'departmentHeader'],
+                  required: ['background', 'entryName', 'characterName', 'roleTitle', 'departmentHeader'],
                 },
                 fonts: {
                   type: 'object',
@@ -171,6 +172,10 @@ export class GeminiService {
                       properties: { family: { type: 'string' }, weight: { type: 'number' }, style: { type: 'string' } },
                     },
                     entryName: {
+                      type: 'object',
+                      properties: { family: { type: 'string' }, weight: { type: 'number' }, style: { type: 'string' } },
+                    },
+                    characterName: {
                       type: 'object',
                       properties: { family: { type: 'string' }, weight: { type: 'number' }, style: { type: 'string' } },
                     },

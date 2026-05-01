@@ -70,9 +70,9 @@ export function getOverride(
 /**
  * Convert a fontWeight string to a numeric CSS value.
  */
-export function fontWeightToNumber(weight?: string | number): number {
+export function fontWeightToNumber(weight?: string | number): number | null {
   if (typeof weight === 'number') return weight;
   if (weight === 'bold') return 700;
   if (weight === 'light') return 300;
-  return 400;
+  return null;
 }

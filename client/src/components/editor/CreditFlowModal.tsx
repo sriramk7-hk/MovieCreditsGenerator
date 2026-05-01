@@ -143,7 +143,15 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
                           <input 
                             value={entry.name}
                             onChange={(e) => useCreditsStore.getState().updateEntryName(entry._id || entry.id, e.target.value)}
-                            style={{ fontSize: 12, color: entry.type === 'image' ? 'var(--gold-40)' : 'var(--text-primary)', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
+                            style={{ fontSize: 12, color: entry.type === 'image' ? 'var(--gold-40)' : 'var(--text-primary)', background: 'transparent', border: 'none', outline: 'none', width: '120px' }}
+                            placeholder="Actor Name"
+                          />
+                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>...</span>
+                          <input 
+                            value={entry.characterName || ''}
+                            onChange={(e) => useCreditsStore.getState().updateEntryCharacterName(entry._id || entry.id, e.target.value)}
+                            style={{ fontSize: 11, color: 'var(--text-secondary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '120px' }}
+                            placeholder="Character"
                           />
                         </div>
                       </div>

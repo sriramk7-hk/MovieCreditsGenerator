@@ -84,89 +84,101 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
           return (
             <div key={dept.id} style={{ marginBottom: spacing.departmentGap }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
-              {dept.roles.map((role) => {
-                const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
-                const isInline = role.layoutType === 'inline';
+                {dept.roles.map((role) => {
+                  const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+                  const isInline = role.layoutType === 'inline';
 
-                return (
-                  <div key={role.id} style={{ 
-                    marginBottom: spacing.roleGap,
-                    flex: isInline ? '1 1 0' : '1 1 100%',
-                    padding: isInline ? '0 20px' : 0
-                  }}>
-                    {role.title && (
-                      <div
-                        style={{
-                          color: resolveStyle(roleOverride, 'color', colors.roleTitle),
-                          fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
-                          fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
-                          fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style),
-                          height: spacing.lineHeight,
-                          lineHeight: `${spacing.lineHeight}px`,
-                          marginBottom: spacing.entryGap,
-                        }}
-                      >
-                        {role.title}
+                  return (
+                    <div key={role.id} style={{
+                      marginBottom: spacing.roleGap,
+                      flex: isInline ? '1 1 0' : '1 1 100%',
+                      padding: isInline ? '0 20px' : 0
+                    }}>
+                      {role.title && (
+                        <div
+                          style={{
+                            color: resolveStyle(roleOverride, 'color', colors.roleTitle),
+                            fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
+                            fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
+                            fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style),
+                            fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)),
+                            height: spacing.lineHeight,
+                            lineHeight: `${spacing.lineHeight}px`,
+                            marginBottom: spacing.entryGap,
+                          }}
+                        >
+                          {role.title}
+                        </div>
+                      )}
+                      {/* Entries Grid */}
+                      <div style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'center',
+                        maxWidth: layout.columns > 1 ? '85%' : '100%',
+                        margin: '0 auto'
+                      }}>
+                        {role.entries.map((entry, idx) => {
+                          const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
+                          const isLastInRow = (idx + 1) % layout.columns === 0 || (idx + 1) === role.entries.length;
+
+                          if (entry.type === 'image' && entry.imageUrl) {
+                            return (
+                              <React.Fragment key={idx}>
+                                <CreditEntryComp
+                                  entry={entry}
+                                  color={resolveStyle(entryOverride, 'color', colors.entryName)}
+                                  lineHeight={spacing.lineHeight}
+                                  entryGap={spacing.entryGap}
+                                  fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                                  fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight))}
+                                  defaultFontSize={fonts.entryName.size}
+                                  overrideStyle={entryOverride}
+                                  characterFontSize={fonts.characterName?.size}
+                                  characterFontStyle={fonts.characterName?.style}
+                                  characterFontWeight={fonts.characterName?.weight}
+                                  characterPosition={layout.characterPosition}
+                                  wrapperStyle={{
+                                    width: '100%',
+                                    margin: '20px 0',
+                                    marginBottom: 0
+                                  }}
+                                />
+                                {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
+                              </React.Fragment>
+                            );
+                          }
+
+                          return (
+                            <React.Fragment key={idx}>
+                              <CreditEntryComp
+                                entry={entry}
+                                color={resolveStyle(entryOverride, 'color', colors.entryName)}
+                                lineHeight={spacing.lineHeight}
+                                entryGap={spacing.entryGap}
+                                fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                                defaultFontSize={fonts.entryName.size}
+                                overrideStyle={entryOverride}
+                                characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
+                                characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
+                                characterFontSize={fonts.characterName?.size}
+                                characterFontStyle={fonts.characterName?.style}
+                                characterFontWeight={fonts.characterName?.weight}
+                                characterPosition={layout.characterPosition}
+                                wrapperStyle={{
+                                  width: layout.columns > 1 ? `calc(${100 / layout.columns}% - ${spacing.entryGap}px)` : '100%',
+                                  marginRight: layout.columns > 1 && !isLastInRow ? spacing.entryGap : 0,
+                                  marginBottom: 0
+                                }}
+                              />
+                              {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
+                            </React.Fragment>
+                          );
+                        })}
                       </div>
-                    )}
-                  {/* Entries Grid */}
-                  <div style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    justifyContent: 'center',
-                    maxWidth: layout.columns > 1 ? '85%' : '100%',
-                    margin: '0 auto'
-                  }}>
-                    {role.entries.map((entry, idx) => {
-                      const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
-                      const isLastInRow = (idx + 1) % layout.columns === 0 || (idx + 1) === role.entries.length;
-
-                      if (entry.type === 'image' && entry.imageUrl) {
-                        return (
-                          <React.Fragment key={idx}>
-                            <CreditEntryComp
-                              entry={entry}
-                              color={resolveStyle(entryOverride, 'color', colors.entryName)}
-                              lineHeight={spacing.lineHeight}
-                              entryGap={spacing.entryGap}
-                              fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-                              defaultFontSize={fonts.entryName.size}
-                              overrideStyle={entryOverride}
-                              wrapperStyle={{
-                                width: '100%',
-                                margin: '20px 0',
-                                marginBottom: 0
-                              }}
-                            />
-                            {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
-                          </React.Fragment>
-                        );
-                      }
-
-                      return (
-                        <React.Fragment key={idx}>
-                          <CreditEntryComp
-                            entry={entry}
-                            color={resolveStyle(entryOverride, 'color', colors.entryName)}
-                            lineHeight={spacing.lineHeight}
-                            entryGap={spacing.entryGap}
-                            fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-                            defaultFontSize={fonts.entryName.size}
-                            overrideStyle={entryOverride}
-                            wrapperStyle={{
-                              width: layout.columns > 1 ? `calc(${100 / layout.columns}% - ${spacing.entryGap}px)` : '100%',
-                              marginRight: layout.columns > 1 && !isLastInRow ? spacing.entryGap : 0,
-                              marginBottom: 0
-                            }}
-                          />
-                          {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );

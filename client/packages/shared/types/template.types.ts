@@ -14,6 +14,7 @@ export interface FontConfig {
 export interface ColorPalette {
   background: string;
   entryName: string;
+  characterName: string;
   roleTitle: string;
   departmentHeader: string;
   accent?: string;
@@ -37,6 +38,7 @@ export interface LayoutConfig {
   secondsPerCard?: number;
   splitPosition?: 'left' | 'right' | 'top' | 'bottom';
   splitRatio?: number; // 0.1 to 0.9, defines the visual side percentage
+  characterPosition?: 'left' | 'right'; // whether character name is left or right of actor name
   resolution: {
     width: 1920 | 3840 | 7680;
     height: 1080 | 2160 | 4320;
@@ -53,6 +55,7 @@ export interface TemplateObject {
     departmentHeader: FontConfig;
     roleTitle: FontConfig;
     entryName: FontConfig;
+    characterName: FontConfig;
   };
   colors: ColorPalette;
   spacing: SpacingConfig;
@@ -84,10 +87,12 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     departmentHeader: { family: 'Times New Roman', size: 36, weight: 700, style: 'normal' },
     roleTitle: { family: 'Times New Roman', size: 28, weight: 400, style: 'italic' },
     entryName: { family: 'Times New Roman', size: 24, weight: 400, style: 'normal' },
+    characterName: { family: 'Times New Roman', size: 24, weight: 400, style: 'italic' },
   },
   colors: {
     background: '#000000',
     entryName: '#FFFFFF',
+    characterName: '#CCCCCC',
     roleTitle: '#CCCCCC',
     departmentHeader: '#FFD700',
   },
@@ -106,6 +111,7 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     layoutType: 'scroll',
     splitPosition: 'right',
     splitRatio: 0.5,
+    characterPosition: 'right',
     resolution: { width: 1920, height: 1080 },
   },
 };

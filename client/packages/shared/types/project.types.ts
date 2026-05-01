@@ -3,7 +3,7 @@ import { TemplateObject } from './template.types';
 export interface StyleOverride {
   color?: string;
   fontSize?: number;
-  fontWeight?: 'light' | 'normal' | 'bold';
+  fontWeight?: number;
   fontFamily?: string;
   fontStyle?: 'normal' | 'italic';
   letterSpacing?: number;

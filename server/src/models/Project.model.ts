@@ -8,7 +8,7 @@ const StyleOverrideSchema = new Schema(
   {
     color: String,
     fontSize: Number,
-    fontWeight: { type: String, enum: ['light', 'normal', 'bold'] },
+    fontWeight: { type: Number, default: 400, enum: [100, 200, 300, 400, 500, 600, 700, 800, 900] },
     fontFamily: String,
     letterSpacing: Number,
     textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },

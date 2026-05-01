@@ -20,6 +20,7 @@ export function useMergedTemplate(baseTemplate: TemplateObject | null): Template
         departmentHeader: { ...baseTemplate.fonts.departmentHeader, ...mods.fonts?.departmentHeader },
         roleTitle: { ...baseTemplate.fonts.roleTitle, ...mods.fonts?.roleTitle },
         entryName: { ...baseTemplate.fonts.entryName, ...mods.fonts?.entryName },
+        characterName: { ...(baseTemplate.fonts.characterName || {}), ...(mods.fonts?.characterName || {}) },
       },
       layout: { ...baseTemplate.layout, ...mods.layout },
       spacing: { ...baseTemplate.spacing, ...mods.spacing },

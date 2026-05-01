@@ -13,9 +13,20 @@ interface Props {
   defaultFontSize: number;
   overrideStyle?: StyleOverride;
   wrapperStyle?: React.CSSProperties;
+  characterColor?: string;
+  characterFontFamily?: string;
+  characterFontSize?: number;
+  characterFontStyle?: string;
+  characterFontWeight?: number;
+  fontWeight?: number;
+  characterPosition?: 'left' | 'right';
 }
 
-export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGap, fontFamily, defaultFontSize, overrideStyle, wrapperStyle }) => {
+export const CreditEntry: React.FC<Props> = ({
+  entry, color, lineHeight, entryGap, fontFamily, defaultFontSize,
+  overrideStyle, wrapperStyle, characterColor, characterFontFamily, fontWeight,
+  characterFontSize, characterFontStyle, characterFontWeight, characterPosition = 'right'
+}) => {
   const override = overrideStyle ?? {};
 
   return (
@@ -23,7 +34,7 @@ export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGa
       style={{
         color: color,
         fontSize: override.fontSize ?? defaultFontSize,
-        fontWeight: fontWeightToNumber(override.fontWeight),
+        fontWeight: fontWeightToNumber(override.fontWeight) || fontWeight,
         fontFamily: getFontFamily(override.fontFamily ?? fontFamily),
         letterSpacing: override.letterSpacing ?? 1,
         textTransform: override.textTransform ?? 'none',
@@ -41,7 +52,33 @@ export const CreditEntry: React.FC<Props> = ({ entry, color, lineHeight, entryGa
         <img src={entry.imageUrl} style={{ maxWidth: '80%', maxHeight: 200, objectFit: 'contain' }} />
       ) : (
         <>
-          {entry.name}
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 12 }}>
+            {characterPosition === 'left' && entry.characterName && (
+              <span style={{
+                color: characterColor || color,
+                fontFamily: getFontFamily(characterFontFamily || fontFamily),
+                fontSize: characterFontSize || defaultFontSize,
+                fontStyle: characterFontStyle || 'italic',
+                fontWeight: characterFontWeight || fontWeightToNumber(override.fontWeight),
+              }}>
+                {entry.characterName}
+              </span>
+            )}
+
+            <span>{entry.name}</span>
+
+            {characterPosition === 'right' && entry.characterName && (
+              <span style={{
+                color: characterColor || color,
+                fontFamily: getFontFamily(characterFontFamily || fontFamily),
+                fontSize: characterFontSize || defaultFontSize,
+                fontStyle: characterFontStyle || 'italic',
+                fontWeight: characterFontWeight || fontWeightToNumber(override.fontWeight),
+              }}>
+                {entry.characterName}
+              </span>
+            )}
+          </div>
           {entry.note && (
             <span style={{ fontSize: 16, opacity: 0.6, marginLeft: 8 }}>({entry.note})</span>
           )}
