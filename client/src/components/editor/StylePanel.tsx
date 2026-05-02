@@ -187,6 +187,21 @@ export function StylePanel() {
             <NumberField label="Font Size" value={currentOverride?.fontSize ?? (activeSelection.type === 'department' ? currentFonts.departmentHeader.size : activeSelection.type === 'role' ? currentFonts.roleTitle.size : currentFonts.entryName.size)}
               onChange={(v) => handleOverrideChange({ fontSize: v })} />
 
+            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+              <div style={{ flex: 1 }}>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 400 }}>Font Weight</p>
+                <Select value={currentOverride?.fontWeight?.toString()}
+                  onValueChange={(val: any) => handleOverrideChange({ fontWeight: parseInt(val) })}>
+                  <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                    <SelectValue placeholder="Select Font Weight" />
+                  </SelectTrigger>
+                  <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                    {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             {(activeSelection.type === 'department' || activeSelection.type === 'role' || activeSelection.type === 'entry') && (
               <div style={{ marginBottom: 16 }}>
                 <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
@@ -219,6 +234,38 @@ export function StylePanel() {
                   }}
                 />
 
+                {activeSelection.type === 'role' && (
+                  <div style={{ marginTop: 12, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+                    <div style={{ marginBottom: 12 }}>
+                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Position</p>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {(['left', 'right'] as const).map((pos) => (
+                          <Button key={pos} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                            variant={(currentOverride?.characterPosition || template.layout.characterPosition) === pos ? 'gold' : 'secondary'}
+                            onClick={() => handleOverrideChange({ characterPosition: pos })}
+                          >
+                            {pos === 'left' ? 'Left' : 'Right'}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div style={{ marginBottom: 4 }}>
+                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Columns</p>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {([1, 2, 3] as const).map((c) => (
+                          <Button key={c} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                            variant={(currentOverride?.columns || template.layout.columns) === c ? 'gold' : 'secondary'}
+                            onClick={() => handleOverrideChange({ columns: c })}
+                          >
+                            {c} col
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {activeSelection.type === 'entry' && (activeSelection.data as any).type === 'image' && (
                   <>
                     <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, marginTop: 12 }}>
@@ -247,21 +294,6 @@ export function StylePanel() {
                 )}
               </div>
             )}
-
-            <div style={{ display: 'flex', gap: 8 }}>
-              <div style={{ flex: 1 }}>
-                <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 600 }}>FontWeight</p>
-                <Select value={currentOverride?.fontWeight?.toString()}
-                  onValueChange={(val: any) => handleOverrideChange({ fontWeight: parseInt(val) })}>
-                  <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                    <SelectValue placeholder="Select Font Weight" />
-                  </SelectTrigger>
-                  <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
-                    {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
           </div>
         </div>
       )}
@@ -397,19 +429,7 @@ export function StylePanel() {
           </div>
         </div> */}
 
-        <div style={{ marginBottom: 16 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Position</p>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {(['left', 'right'] as const).map((pos) => (
-              <Button key={pos} size="sm" style={{ flex: '1 1 45%', fontSize: 10, padding: '0 4px', marginBottom: 4 }}
-                variant={currentLayout.characterPosition === pos ? 'gold' : 'secondary'}
-                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, characterPosition: pos } as any })}
-              >
-                {pos === 'left' ? 'Left of Name' : 'Right of Name'}
-              </Button>
-            ))}
-          </div>
-        </div>
+
 
         {(currentLayout.layoutType === 'scroll' || currentLayout.layoutType === 'split-screen') ? (
           <>

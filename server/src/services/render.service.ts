@@ -88,7 +88,13 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro
   // 2. Calculate Layout
   const layout = calculateLayout(
     credit.toObject() as any,
-    template
+    template,
+    undefined,
+    {
+      department: video.departmentOverrides,
+      role: video.roleOverrides,
+      entry: video.entryOverrides
+    }
   );
 
   const chunkDurationFrames = Math.ceil(

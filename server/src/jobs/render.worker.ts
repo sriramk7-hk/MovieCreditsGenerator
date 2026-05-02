@@ -101,7 +101,16 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     const currentBundle = await ensureBundle();
 
     // 4. Calculate Layout (includes multi-column auto-switch logic)
-    const layout = calculateLayout(credit.toObject() as any, template);
+    const layout = calculateLayout(
+      credit.toObject() as any, 
+      template,
+      undefined,
+      {
+        department: video.departmentOverrides,
+        role: video.roleOverrides,
+        entry: video.entryOverrides
+      }
+    );
 
     const chunkPath = path.join(outputDir, `${videoId}_chunk_${chunkIndex}.${outputFormat}`);
 

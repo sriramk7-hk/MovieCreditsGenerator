@@ -56,7 +56,16 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
     };
 
     // Calculate layout
-    const layout = calculateLayout(credit.toObject() as Parameters<typeof calculateLayout>[0], template, audioDuration);
+    const layout = calculateLayout(
+      credit.toObject() as Parameters<typeof calculateLayout>[0], 
+      template, 
+      audioDuration,
+      {
+        department: video.departmentOverrides,
+        role: video.roleOverrides,
+        entry: video.entryOverrides
+      }
+    );
 
     const resolution = authReq.plan === 'basic'
       ? { width: 1920 as const, height: 1080 as const }
@@ -127,7 +136,12 @@ export async function previewLayout(req: Request, res: Response, next: NextFunct
     const layout = calculateLayout(
       credit.toObject() as Parameters<typeof calculateLayout>[0],
       template,
-      audioDuration ? Number(audioDuration) : undefined
+      audioDuration ? Number(audioDuration) : undefined,
+      {
+        department: video.departmentOverrides,
+        role: video.roleOverrides,
+        entry: video.entryOverrides
+      }
     );
 
     res.json({ success: true, data: layout });

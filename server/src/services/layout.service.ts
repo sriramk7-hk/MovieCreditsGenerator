@@ -1,5 +1,7 @@
 import { CreditSchema } from '../types/credit.types';
 import { TemplateObject, LayoutResult } from '../types/template.types';
+import { ElementOverride } from '../types/project.types';
+import { buildOverrideMap, getOverride } from '@shared/utils/resolveOverride';
 
 const CHUNK_DURATION_SECONDS = Number(process.env.RENDER_CHUNK_DURATION_SECONDS ?? 60);
 const MAX_PPS = 120; // pixels per second cap — below this text is unreadable
@@ -8,9 +10,19 @@ const MIN_PPS = 20;  // pixels per second floor — below this it's too slow for
 /**
  * Calculate the total height in pixels of the rendered credits scroll.
  */
-export function calculateTotalHeight(schema: CreditSchema, template: TemplateObject): number {
+export function calculateTotalHeight(
+  schema: CreditSchema, 
+  template: TemplateObject,
+  overrides?: {
+    department?: ElementOverride[],
+    role?: ElementOverride[],
+    entry?: ElementOverride[]
+  }
+): number {
   const { spacing, layout } = template;
   let totalHeight = spacing.topPadding + spacing.bottomPadding;
+
+  const overrideMap = overrides ? buildOverrideMap(overrides.department, overrides.role, overrides.entry) : null;
 
   for (const dept of schema.departments) {
     totalHeight += spacing.departmentGap;
@@ -25,7 +37,10 @@ export function calculateTotalHeight(schema: CreditSchema, template: TemplateObj
 
       const entriesCount = role.entries.length;
       if (entriesCount > 0) {
-        const rows = Math.ceil(entriesCount / layout.columns);
+        const roleOverride = overrideMap ? getOverride(overrideMap, 'role', role._id?.toString() || role.id?.toString()) : null;
+        const columns = roleOverride?.columns || layout.columns;
+
+        const rows = Math.ceil(entriesCount / columns);
         // Each row is one lineHeight. Gaps are between rows.
         totalHeight += (rows * spacing.lineHeight) + ((rows - 1) * spacing.entryGap);
         totalHeight += spacing.entryGap; // Gap after the role's entry block
@@ -43,13 +58,18 @@ export function calculateTotalHeight(schema: CreditSchema, template: TemplateObj
 export function calculateLayout(
   schema: CreditSchema,
   template: TemplateObject,
-  targetAudioDurationSeconds?: number
+  targetAudioDurationSeconds?: number,
+  overrides?: {
+    department?: ElementOverride[],
+    role?: ElementOverride[],
+    entry?: ElementOverride[]
+  }
 ): LayoutResult {
   const { layout } = template;
   let effectiveTemplate = template;
   let autoSwitchedToMultiColumn = false;
 
-  const totalHeightPx = calculateTotalHeight(schema, effectiveTemplate);
+  const totalHeightPx = calculateTotalHeight(schema, effectiveTemplate, overrides);
 
   // If audio duration is specified, compute required PPS
   let effectivePps = layout.scrollSpeed;
@@ -66,7 +86,7 @@ export function calculateLayout(
         ...template,
         layout: { ...layout, columns: 2 },
       };
-      const newHeight = calculateTotalHeight(schema, effectiveTemplate);
+      const newHeight = calculateTotalHeight(schema, effectiveTemplate, overrides);
       effectivePps = Math.min(newHeight / targetAudioDurationSeconds, MAX_PPS);
     } else if (requiredPps > MAX_PPS && columns === 2) {
       // Escalate to 3-column
@@ -76,14 +96,14 @@ export function calculateLayout(
         ...template,
         layout: { ...layout, columns: 3 },
       };
-      const newHeight = calculateTotalHeight(schema, effectiveTemplate);
+      const newHeight = calculateTotalHeight(schema, effectiveTemplate, overrides);
       effectivePps = Math.min(newHeight / targetAudioDurationSeconds, MAX_PPS);
     } else {
       effectivePps = Math.max(Math.min(requiredPps, MAX_PPS), MIN_PPS);
     }
   }
 
-  const finalHeight = calculateTotalHeight(schema, effectiveTemplate);
+  const finalHeight = calculateTotalHeight(schema, effectiveTemplate, overrides);
   let totalDurationSeconds = finalHeight / effectivePps;
 
   // Adjust duration for non-scroll formats based on item counts

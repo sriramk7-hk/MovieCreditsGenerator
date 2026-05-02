@@ -23,6 +23,7 @@ const TemplateModelSchema = new Schema(
       departmentHeader: FontConfigSchema,
       roleTitle: FontConfigSchema,
       entryName: FontConfigSchema,
+      characterName: FontConfigSchema,
     },
     colors: {
       background: { type: String, required: true },

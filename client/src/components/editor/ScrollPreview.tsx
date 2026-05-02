@@ -93,12 +93,14 @@ export function ScrollPreview({
                       display: 'flex',
                       flexWrap: 'wrap',
                       justifyContent: 'center',
-                      maxWidth: columns > 1 ? '85%' : '100%',
+                      maxWidth: (roleOverride?.columns || columns) > 1 ? '85%' : '100%',
                       margin: '0 auto'
                     }}>
                       {role.entries.map((entry, idx) => {
                         const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
-                        const isLastInRow = (idx + 1) % columns === 0 || (idx + 1) === role.entries.length;
+                        const roleCols = roleOverride?.columns || columns;
+                        const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
+                        const roleCharPos = roleOverride?.characterPosition || template.layout.characterPosition;
 
                         if (entry.type === 'image' && entry.imageUrl) {
                           return (
@@ -114,17 +116,17 @@ export function ScrollPreview({
                         return (
                           <React.Fragment key={idx}>
                             <div style={{
-                              width: columns > 1 ? `calc(${100 / columns}% - ${template.spacing.entryGap}px)` : '100%',
+                              width: roleCols > 1 ? `calc(${100 / roleCols}% - ${template.spacing.entryGap}px)` : '100%',
                               color: resolveStyle(entryOverride, 'color', template.colors.entryName),
                               fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family)),
                               fontWeight: fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
                               fontSize: resolveStyle(entryOverride, 'fontSize', template.fonts.entryName.size),
                               height: template.spacing.lineHeight,
                               lineHeight: `${template.spacing.lineHeight}px`,
-                              marginRight: columns > 1 && !isLastInRow ? template.spacing.entryGap : 0
+                              marginRight: roleCols > 1 && !isLastInRow ? template.spacing.entryGap : 0
                             }}>
                               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 12 }}>
-                                {template.layout.characterPosition === 'left' && entry.characterName && (
+                                {roleCharPos === 'left' && entry.characterName && (
                                   <span style={{
                                     color: resolveStyle(entryOverride, 'color', template.colors.characterName || '#cccccc'),
                                     fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.characterName?.family || 'Arial')),
@@ -138,7 +140,7 @@ export function ScrollPreview({
 
                                 <span>{entry.name}</span>
 
-                                {template.layout.characterPosition !== 'left' && entry.characterName && (
+                                {roleCharPos !== 'left' && entry.characterName && (
                                   <span style={{
                                     color: resolveStyle(entryOverride, 'color', template.colors.characterName || '#cccccc'),
                                     fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.characterName?.family || 'Arial')),

@@ -39,19 +39,7 @@ export function ScrollSettings({ currentLayout, updateLayout, currentSpacing, up
         onChange={(v: number) => updateLayout({ ...currentLayout, scrollSpeed: v })} 
       />
       
-      <div style={{ marginBottom: 16 }}>
-        <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Columns</p>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {([1, 2, 3] as const).map((c) => (
-            <Button key={c} size="sm" style={{ flex: 1 }}
-              variant={currentLayout.columns === c ? 'gold' : 'secondary'}
-              onClick={() => updateLayout({ ...currentLayout, columns: c })}
-            >
-              {c} col
-            </Button>
-          ))}
-        </div>
-      </div>
+
 
       <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginTop: 16 }}>
         <SliderRow 

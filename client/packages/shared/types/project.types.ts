@@ -11,6 +11,8 @@ export interface StyleOverride {
   isHighlighted?: boolean;
   offsetX?: number;
   offsetY?: number;
+  columns?: 1 | 2 | 3;
+  characterPosition?: 'left' | 'right';
 }
 
 export interface ElementOverride {

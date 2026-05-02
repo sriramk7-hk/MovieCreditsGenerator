@@ -116,12 +116,14 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                         display: 'flex',
                         flexWrap: 'wrap',
                         justifyContent: 'center',
-                        maxWidth: layout.columns > 1 ? '85%' : '100%',
+                        maxWidth: (roleOverride?.columns || layout.columns) > 1 ? '85%' : '100%',
                         margin: '0 auto'
                       }}>
                         {role.entries.map((entry, idx) => {
                           const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
-                          const isLastInRow = (idx + 1) % layout.columns === 0 || (idx + 1) === role.entries.length;
+                          const roleCols = roleOverride?.columns || layout.columns;
+                          const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
+                          const roleCharPos = roleOverride?.characterPosition || layout.characterPosition;
 
                           if (entry.type === 'image' && entry.imageUrl) {
                             return (
@@ -138,7 +140,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                   characterFontSize={fonts.characterName?.size}
                                   characterFontStyle={fonts.characterName?.style}
                                   characterFontWeight={fonts.characterName?.weight}
-                                  characterPosition={layout.characterPosition}
+                                  characterPosition={roleCharPos}
                                   wrapperStyle={{
                                     width: '100%',
                                     margin: '20px 0',
@@ -166,10 +168,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                 characterFontSize={fonts.characterName?.size}
                                 characterFontStyle={fonts.characterName?.style}
                                 characterFontWeight={fonts.characterName?.weight}
-                                characterPosition={layout.characterPosition}
+                                characterPosition={roleCharPos}
                                 wrapperStyle={{
-                                  width: layout.columns > 1 ? `calc(${100 / layout.columns}% - ${spacing.entryGap}px)` : '100%',
-                                  marginRight: layout.columns > 1 && !isLastInRow ? spacing.entryGap : 0,
+                                  width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
+                                  marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
                                   marginBottom: 0
                                 }}
                               />

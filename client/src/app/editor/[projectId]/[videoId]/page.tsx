@@ -46,7 +46,11 @@ export default function ScopedEditorPage() {
 
   // Create a merged template for the preview and layout engine
   const mergedTemplate = useMergedTemplate(template);
-  const layout = useLayoutEngine(schema, mergedTemplate);
+  const layout = useLayoutEngine(schema, mergedTemplate, undefined, {
+    department: activeVideo?.departmentOverrides || [],
+    role: activeVideo?.roleOverrides || [],
+    entry: activeVideo?.entryOverrides || []
+  });
 
   const [isLoading, setIsLoading] = useState(true);
 

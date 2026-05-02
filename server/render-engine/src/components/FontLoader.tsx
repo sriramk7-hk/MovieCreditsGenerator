@@ -14,7 +14,7 @@ import { loadFont as loadAbrilFatface } from "@remotion/google-fonts/AbrilFatfac
 import { loadFont as loadPlayfairDisplay } from "@remotion/google-fonts/PlayfairDisplay";
 
 // Mapping display names to the actual loader functions
-const FONT_LOADERS: Record<string, () => { fontFamily: string }> = {
+const FONT_LOADERS: Record<string, (style?: string, options?: any) => { fontFamily: string }> = {
   'Inter': loadInter,
   'Cinzel': loadCinzel,
   'EB Garamond': loadEBGaramond,
@@ -40,9 +40,20 @@ export const FontLoader: React.FC<{ fonts: string[] }> = ({ fonts }) => {
   fonts.forEach((fontName) => {
     const loader = (FONT_LOADERS[fontName] as any);
     if (loader) {
-      // Executing the function triggers the font injection into the document
-      // We load all standard weights so any user-selected weight is available
-      loader({ weights: SUPPORTED_WEIGHTS });
+      // Load weights individually to avoid crashing if some weights are missing (e.g. Cinzel lacks 100)
+      SUPPORTED_WEIGHTS.forEach((weight) => {
+        try {
+          loader('normal', { weights: [weight] });
+        } catch (e) {
+          // Weight not supported for this font, ignore
+        }
+        
+        try {
+          loader('italic', { weights: [weight] });
+        } catch (e) {
+          // Italic or weight not supported, ignore
+        }
+      });
     }
   });
 

@@ -10,11 +10,14 @@ const StyleOverrideSchema = new Schema(
     fontSize: Number,
     fontWeight: { type: Number, default: 400, enum: [100, 200, 300, 400, 500, 600, 700, 800, 900] },
     fontFamily: String,
+    fontStyle: { type: String, enum: ['normal', 'italic'] },
     letterSpacing: Number,
     textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
     isHighlighted: Boolean,
     offsetX: Number, // Only used when a user manually drags an element
     offsetY: Number,
+    columns: { type: Number, enum: [1, 2, 3] },
+    characterPosition: { type: String, enum: ['left', 'right'] },
   },
   { _id: false }
 );

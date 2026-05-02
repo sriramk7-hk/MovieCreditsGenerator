@@ -8,7 +8,15 @@ const MIN_PPS = 20;
 const MAX_PPS = 120;
 const CHUNK_DURATION_S = 60;
 
-function calcTotalHeight(schema: CreditSchema, template: TemplateObject): number {
+function calcTotalHeight(
+  schema: CreditSchema, 
+  template: TemplateObject,
+  overrides?: {
+    department: any[],
+    role: any[],
+    entry: any[]
+  }
+): number {
   const { spacing, layout } = template;
   let h = spacing.topPadding + spacing.bottomPadding;
 
@@ -25,7 +33,11 @@ function calcTotalHeight(schema: CreditSchema, template: TemplateObject): number
 
       const entriesCount = role.entries.length;
       if (entriesCount > 0) {
-        const rows = Math.ceil(entriesCount / layout.columns);
+        // Find role override
+        const roleOverride = overrides?.role?.find(o => o.targetId === (role._id || role.id))?.overrides;
+        const columns = roleOverride?.columns || layout.columns;
+
+        const rows = Math.ceil(entriesCount / columns);
         // Each row is one lineHeight. Gaps are between rows.
         h += (rows * spacing.lineHeight) + ((rows - 1) * spacing.entryGap);
         h += spacing.entryGap; // Gap after the role's entry block
@@ -42,7 +54,12 @@ function calcTotalHeight(schema: CreditSchema, template: TemplateObject): number
 export function useLayoutEngine(
   schema: CreditSchema | null,
   template: TemplateObject | null,
-  audioDurationSeconds?: number
+  audioDurationSeconds?: number,
+  overrides?: {
+    department: any[],
+    role: any[],
+    entry: any[]
+  }
 ): LayoutResult | null {
   return useMemo(() => {
     if (!schema || !template) return null;
@@ -52,7 +69,7 @@ export function useLayoutEngine(
     let columns = template.layout.columns;
     let effectivePps = template.layout.scrollSpeed;
 
-    const baseHeight = calcTotalHeight(schema, effectiveTemplate);
+    const baseHeight = calcTotalHeight(schema, effectiveTemplate, overrides);
 
     if (audioDurationSeconds) {
       const requiredPps = baseHeight / audioDurationSeconds;
@@ -60,14 +77,14 @@ export function useLayoutEngine(
         columns = columns === 1 ? 2 : 3;
         autoSwitchedToMultiColumn = true;
         effectiveTemplate = { ...template, layout: { ...template.layout, columns } };
-        const newHeight = calcTotalHeight(schema, effectiveTemplate);
+        const newHeight = calcTotalHeight(schema, effectiveTemplate, overrides);
         effectivePps = Math.min(newHeight / audioDurationSeconds, MAX_PPS);
       } else {
         effectivePps = Math.max(Math.min(requiredPps, MAX_PPS), MIN_PPS);
       }
     }
 
-    const finalHeight = calcTotalHeight(schema, effectiveTemplate);
+    const finalHeight = calcTotalHeight(schema, effectiveTemplate, overrides);
     let totalDurationSeconds = finalHeight / effectivePps;
 
     // Adjust duration for non-scroll formats based on item counts (Sync with backend layout.service.ts)
@@ -103,5 +120,5 @@ export function useLayoutEngine(
       chunkCount,
       chunkDurationSeconds: CHUNK_DURATION_S,
     };
-  }, [schema, template, audioDurationSeconds]);
+  }, [schema, template, audioDurationSeconds, overrides]);
 }
