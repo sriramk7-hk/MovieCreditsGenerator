@@ -194,7 +194,7 @@ export function StylePanel() {
                 </p>
                 <input
                   type="text"
-                  placeholder='Enter ...'
+                  placeholder={activeSelection.type === 'department' ? "e.g. CAST" : activeSelection.type === 'role' ? "e.g. Directed by" : "e.g. John Doe"}
                   value={activeSelection.type === 'department' ? (activeSelection.data as any).name : activeSelection.type === 'role' ? (activeSelection.data as any).title : (activeSelection.data as any).name}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -231,7 +231,7 @@ export function StylePanel() {
                         const val = e.target.value;
                         useCreditsStore.getState().updateEntryImageUrl(activeSelection.data._id || activeSelection.data.id, val);
                       }}
-                      placeholder="Enter Image URL"
+                      placeholder="https://example.com/logo.png"
                       style={{
                         width: '100%',
                         background: 'var(--bg-canvas)',
@@ -284,7 +284,7 @@ export function StylePanel() {
             <Select value={currentFonts.roleTitle.family}
               onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, family: val } } as any })}>
               <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                <SelectValue />
+                <SelectValue placeholder="Select Font" />
               </SelectTrigger>
               <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
                 {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
@@ -302,7 +302,7 @@ export function StylePanel() {
             <Select value={currentFonts.roleTitle.weight?.toString()}
               onValueChange={(val: any) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, weight: parseInt(val) } } as any })}>
               <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                <SelectValue />
+                <SelectValue placeholder="Weight" />
               </SelectTrigger>
               <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
                 {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
@@ -317,7 +317,7 @@ export function StylePanel() {
             <Select value={currentFonts.entryName.family}
               onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, family: val } } as any })}>
               <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                <SelectValue />
+                <SelectValue placeholder="Select Font" />
               </SelectTrigger>
               <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
                 {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
@@ -335,7 +335,7 @@ export function StylePanel() {
             <Select value={currentFonts.entryName.weight?.toString()}
               onValueChange={(val: any) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, weight: parseInt(val) } } as any })}>
               <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                <SelectValue />
+                <SelectValue placeholder="Weight" />
               </SelectTrigger>
               <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
                 {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
@@ -350,7 +350,7 @@ export function StylePanel() {
             <Select value={currentFonts.characterName?.family || currentFonts.entryName.family}
               onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, characterName: { ...(currentFonts.characterName || currentFonts.entryName), family: val } } as any })}>
               <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                <SelectValue />
+                <SelectValue placeholder="Select Font" />
               </SelectTrigger>
               <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
                 {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
@@ -368,7 +368,7 @@ export function StylePanel() {
             <Select value={(currentFonts.characterName?.weight || currentFonts.entryName.weight)?.toString()}
               onValueChange={(val: any) => updateTemplateModifications({ fonts: { ...currentFonts, characterName: { ...(currentFonts.characterName || currentFonts.entryName), weight: parseInt(val) } } as any })}>
               <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                <SelectValue />
+                <SelectValue placeholder="Weight" />
               </SelectTrigger>
               <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
                 {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
@@ -380,7 +380,8 @@ export function StylePanel() {
 
       <p className="section-label" style={{ marginBottom: 12 }}>Timing &amp; Layout</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        <div style={{ marginBottom: 16 }}>
+        {/* NOTE: Decision to implementit later */}
+        {/* <div style={{ marginBottom: 16 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Layout Mode</p>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {(['scroll', 'title-cards', 'split-screen'] as const).map((type) => (
@@ -394,7 +395,7 @@ export function StylePanel() {
               </Button>
             ))}
           </div>
-        </div>
+        </div> */}
 
         <div style={{ marginBottom: 16 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Position</p>

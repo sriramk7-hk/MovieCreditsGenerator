@@ -52,9 +52,10 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
             style={{ border: '1px solid var(--border-dim)', borderRadius: 'var(--r-md)', padding: 24, position: 'relative', cursor: 'grab' }}
           >
             <div style={{ position: 'absolute', top: -14, left: 24, background: 'var(--bg-canvas)', padding: '0 12px', display: 'flex', gap: 12, alignItems: 'center' }}>
-              <input 
+              <input
                 value={dept.name}
                 onChange={(e) => useCreditsStore.getState().updateDepartmentName(dept._id || dept.id, e.target.value)}
+                placeholder="Department Name (e.g. CAST)"
                 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gold-30)', textTransform: 'uppercase', letterSpacing: '0.1em', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
               />
             </div>
@@ -88,32 +89,42 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid var(--border-dim)', paddingBottom: 8 }}>
-                    <input 
-                      value={role.title}
-                      onChange={(e) => useCreditsStore.getState().updateRoleTitle(role._id || role.id, e.target.value)}
-                      style={{ fontSize: 13, color: 'var(--text-primary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
-                    />
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <Badge variant={role.layoutType === 'inline' ? 'gold' : 'secondary'} className="text-[9px] cursor-pointer" onClick={() => {
-                        useCreditsStore.getState().toggleRoleLayout(role._id || role.id);
-                      }}>
-                        {role.layoutType === 'inline' ? 'Inline' : 'Block'}
-                      </Badge>
+                    <div className='w-2/5'>
+                      <input
+                        value={role.title}
+                        onChange={(e) => useCreditsStore.getState().updateRoleTitle(role._id || role.id, e.target.value)}
+                        placeholder="Role Title (e.g. Directed by)"
+                        style={{ fontSize: 13, color: 'var(--text-primary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
+                      />
+                    </div>
+                    <div className='flex flex-row justify-end items-end gap-2 w-3/5'>
+                      <div>
+                        <button onClick={() => addEntry(role._id || role.id, 'New Name')} style={{ padding: '6px', background: 'transparent', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--r-xs)', color: 'var(--text-muted)', fontSize: 11, marginTop: 4, cursor: 'pointer' }}>
+                          + Add Entry
+                        </button>
+                      </div>
+                      <div>
+                        <button onClick={() => {
+                          const url = prompt("Enter the URL for the logo/image:", "https://via.placeholder.com/150");
+                          if (url) {
+                            useCreditsStore.getState().addImageEntry(role._id || role.id, url);
+                          }
+                        }} style={{ padding: '6px', background: 'transparent', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--r-xs)', color: 'var(--gold-40)', fontSize: 11, cursor: 'pointer' }}>
+                          + Add Image
+                        </button>
+                      </div>
+                      <div>
+                        <Badge variant={role.layoutType === 'inline' ? 'gold' : 'secondary'} className="text-[9px] cursor-pointer" onClick={() => {
+                          useCreditsStore.getState().toggleRoleLayout(role._id || role.id);
+                        }}>
+                          {role.layoutType === 'inline' ? 'Inline' : 'Block'}
+                        </Badge>
+                      </div>
                     </div>
                   </div>
 
                   <div className="scroll-area" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: role.entries.length > 5 ? 200 : 'none', overflowY: 'auto', paddingRight: role.entries.length > 5 ? 8 : 0 }}>
-                    <button onClick={() => addEntry(role._id || role.id, 'New Name')} style={{ padding: '6px', background: 'transparent', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--r-xs)', color: 'var(--text-muted)', fontSize: 11, marginTop: 4, cursor: 'pointer' }}>
-                      + Add Entry
-                    </button>
-                    <button onClick={() => {
-                      const url = prompt("Enter the URL for the logo/image:", "https://via.placeholder.com/150");
-                      if (url) {
-                        useCreditsStore.getState().addImageEntry(role._id || role.id, url);
-                      }
-                    }} style={{ padding: '6px', background: 'transparent', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--r-xs)', color: 'var(--gold-40)', fontSize: 11, cursor: 'pointer' }}>
-                      + Add Image/Logo
-                    </button>
+
                     {role.entries.map((entry, eIdx) => (
                       <div
                         key={entry._id || entry.id}
@@ -140,14 +151,14 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           {entry.type === 'image' ? <span style={{ fontSize: 12 }}>🖼️</span> : <span style={{ fontSize: 12 }}>📝</span>}
-                          <input 
+                          <input
                             value={entry.name}
                             onChange={(e) => useCreditsStore.getState().updateEntryName(entry._id || entry.id, e.target.value)}
                             style={{ fontSize: 12, color: entry.type === 'image' ? 'var(--gold-40)' : 'var(--text-primary)', background: 'transparent', border: 'none', outline: 'none', width: '120px' }}
                             placeholder="Actor Name"
                           />
                           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>...</span>
-                          <input 
+                          <input
                             value={entry.characterName || ''}
                             onChange={(e) => useCreditsStore.getState().updateEntryCharacterName(entry._id || entry.id, e.target.value)}
                             style={{ fontSize: 11, color: 'var(--text-secondary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '120px' }}
@@ -159,11 +170,12 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
                   </div>
                 </div>
               ))}
-              <div style={{ flex: '1 1 100%', display: 'flex', justifyContent: 'center' }}>
-                <button onClick={() => addRole(dept._id || dept.id, 'New Role')} style={{ padding: '12px 24px', background: 'transparent', border: '1px dashed var(--border-gold)', borderRadius: 'var(--r-sm)', color: 'var(--gold-30)', fontSize: 12, cursor: 'pointer' }}>
-                  + Add Role to {dept.name}
-                </button>
-              </div>
+
+            </div>
+            <div style={{ flex: '1 1 100%', display: 'flex', justifyContent: 'center', paddingTop: "20px" }}>
+              <button onClick={() => addRole(dept._id || dept.id, 'New Role')} style={{ padding: '12px 24px', background: 'transparent', border: '1px dashed var(--border-gold)', borderRadius: 'var(--r-sm)', color: 'var(--gold-30)', fontSize: 12, cursor: 'pointer' }}>
+                + Add Role to {dept.name}
+              </button>
             </div>
           </div>
         ))}

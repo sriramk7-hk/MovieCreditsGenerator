@@ -6,6 +6,7 @@ import { useCreditsStore } from '../../store/creditsStore';
 import { Badge } from '@/components/ui/badge';
 
 import { useProjectStore } from '../../store/projectStore';
+import { Plus, X, Move, ChevronDown } from "lucide-react"
 
 // ---- Flatten schema into a typed flat item list ----
 type FlatItem =
@@ -86,14 +87,19 @@ function DeptRow({ dept, isSelected, hasOverride, onSelect, onAddRole, onDelete,
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
-      <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--gold-40)', marginRight: 8 }}>Dept</span>
-      <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--gold-20)', letterSpacing: '0.04em' }}>{dept.name}</span>
-      <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)' }}>Order {dept.order}</span>
+      <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--gold-40)', marginRight: 8, flexShrink: 0 }}>Dept</span>
+      <input
+        value={dept.name}
+        onChange={(e) => useCreditsStore.getState().updateDepartmentName(dept._id || dept.id, e.target.value)}
+        placeholder="Department Name"
+        style={{ fontSize: 15, fontWeight: 600, color: 'var(--gold-20)', letterSpacing: '0.04em', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
+      />
+      <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>Order {dept.order}</span>
 
       <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
         {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
-        <button onClick={() => onAddRole(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: '1px solid var(--border-default)', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}>+ Role</button>
-        <button onClick={() => onDelete(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}>✕</button>
+        <button onClick={() => onAddRole(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
+        <button onClick={() => onDelete(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
     </div>
   );
@@ -128,16 +134,18 @@ function RoleRow({ role, isSelected, hasOverride, onSelect, onAddEntry, onDelete
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
-      {role.title && role.title !== "" ?
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic' }}>{role.title}</span>
-        : <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic' }}>Untitled Role</span>
-      }
-      <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)' }}>{role.entries.length} {role.entries.length === 1 ? 'entry' : 'entries'}</span>
+      <input
+        value={role.title}
+        onChange={(e) => useCreditsStore.getState().updateRoleTitle(role._id || role.id, e.target.value)}
+        placeholder="Role Title (e.g. Director)"
+        style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
+      />
+      <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)' }}>{role.entries.length} {/* role.entries.length === 1 ? 'entry' : 'entries' */}</span>
 
       <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
         {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
-        <button onClick={() => onAddEntry(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: '1px solid var(--border-default)', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}>+ Name</button>
-        <button onClick={() => onDelete(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}>✕</button>
+        <button onClick={() => onAddEntry(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
+        <button onClick={() => onDelete(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
     </div>
   );
@@ -204,7 +212,7 @@ function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }
       <div style={{ display: 'flex', gap: 4, marginLeft: 'auto', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
         {entry.flagged && <Badge variant="warning" className="text-[10px] mr-2">⚠ Flagged</Badge>}
         {!entry.flagged && hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8 }}>✦</span>}
-        <button onClick={() => onDelete(entry._id || entry.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}>✕</button>
+        <button onClick={() => onDelete(entry._id || entry.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
     </div>
   );
@@ -263,9 +271,23 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
     setScrollTop(e.currentTarget.scrollTop);
   }, []);
 
+  function AddButton({ fixed = false }: { fixed?: boolean }) {
+    return (
+      <div style={{ ...fixed && { position: 'absolute', top: totalHeight }, width: '100%', padding: '20px', display: 'flex', justifyContent: 'center' }}>
+        <button
+          onClick={() => addDepartment('New Department')}
+          style={{ padding: '8px 16px', background: 'var(--bg-elevated)', border: '1px dashed var(--border-gold)', borderRadius: 'var(--r-md)', color: 'var(--gold-20)', cursor: 'pointer', fontSize: 13, width: '100%' }}
+        >
+          + Add Department
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div ref={containerRef} style={{ flex: 1, height: '100%', overflow: 'hidden' }}>
       <div className="scroll-area" style={{ overflowY: 'auto', overflowX: 'hidden', height: containerHeight }} onScroll={onScroll}>
+        {totalHeight > containerHeight && <AddButton />}
         <div style={{ height: totalHeight, position: 'relative' }}>
           <div style={{ position: 'absolute', width: '100%', top: offset }}>
             {items.slice(startIndex, endIndex).map((item, i) => {
@@ -309,14 +331,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
             })}
           </div>
 
-          <div style={{ position: 'absolute', top: totalHeight, width: '100%', padding: '20px', display: 'flex', justifyContent: 'center' }}>
-            <button
-              onClick={() => addDepartment('New Department')}
-              style={{ padding: '8px 16px', background: 'var(--bg-elevated)', border: '1px dashed var(--border-gold)', borderRadius: 'var(--r-md)', color: 'var(--gold-20)', cursor: 'pointer', fontSize: 13, width: '100%' }}
-            >
-              + Add Department
-            </button>
-          </div>
+          <AddButton fixed />
         </div>
       </div>
     </div>
