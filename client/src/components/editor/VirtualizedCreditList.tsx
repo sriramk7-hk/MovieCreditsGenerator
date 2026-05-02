@@ -27,7 +27,7 @@ function flattenSchema(schema: CreditSchema): FlatItem[] {
   return items;
 }
 
-const ITEM_HEIGHTS: Record<FlatItem['type'], number> = { dept: 56, role: 40, entry: 44 };
+const ITEM_HEIGHTS: Record<FlatItem['type'], number> = { dept: 56, role: 40, entry: 58 };
 
 function getItemHeight(type: FlatItem['type']) {
   return ITEM_HEIGHTS[type];
@@ -89,7 +89,7 @@ function DeptRow({ dept, isSelected, hasOverride, onSelect, onAddRole, onDelete,
       <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--gold-40)', marginRight: 8 }}>Dept</span>
       <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--gold-20)', letterSpacing: '0.04em' }}>{dept.name}</span>
       <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)' }}>Order {dept.order}</span>
-      
+
       <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
         {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
         <button onClick={() => onAddRole(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: '1px solid var(--border-default)', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}>+ Role</button>
@@ -128,9 +128,12 @@ function RoleRow({ role, isSelected, hasOverride, onSelect, onAddEntry, onDelete
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
-      <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic' }}>{role.title}</span>
+      {role.title && role.title !== "" ?
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic' }}>{role.title}</span>
+        : <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic' }}>Untitled Role</span>
+      }
       <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)' }}>{role.entries.length} {role.entries.length === 1 ? 'entry' : 'entries'}</span>
-      
+
       <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
         {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
         <button onClick={() => onAddEntry(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: '1px solid var(--border-default)', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}>+ Name</button>
@@ -161,7 +164,7 @@ function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }
       }}
       onClick={() => onSelect(entry._id || entry.id)}
       style={{
-        height: 44, display: 'flex', alignItems: 'center', paddingLeft: 60, paddingRight: 20,
+        height: 58, display: 'flex', alignItems: 'center', paddingLeft: 60, paddingRight: 20,
         borderBottom: '1px solid var(--border-dim)',
         cursor: 'grab',
         background: isSelected ? 'var(--gold-glow)' : 'transparent',
@@ -169,33 +172,35 @@ function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
-      <input
-        value={entry.name}
-        onChange={(e) => useCreditsStore.getState().updateEntryName(entry._id || entry.id, e.target.value)}
-        style={{
-          fontSize: 14,
-          color: hasOverride ? 'var(--gold-30)' : 'var(--text-primary)',
-          fontWeight: hasOverride ? 700 : 400,
-          background: 'transparent', border: 'none', outline: 'none',
-          width: '150px' // Give it some bounded width so character fits
-        }}
-        placeholder="Actor Name"
-      />
-      <span style={{ margin: '0 8px', color: 'var(--text-muted)' }}>...</span>
-      <input
-        value={entry.characterName || ''}
-        onChange={(e) => useCreditsStore.getState().updateEntryCharacterName(entry._id || entry.id, e.target.value)}
-        style={{
-          fontSize: 13,
-          color: 'var(--text-secondary)',
-          fontStyle: 'italic',
-          background: 'transparent', border: 'none', outline: 'none',
-          width: '150px'
-        }}
-        placeholder="Character (optional)"
-      />
+      <div className='flex-column justify-items-start'>
+        <input
+          value={entry.name}
+          onChange={(e) => useCreditsStore.getState().updateEntryName(entry._id || entry.id, e.target.value)}
+          style={{
+            fontSize: 14,
+            color: hasOverride ? 'var(--gold-30)' : 'var(--text-primary)',
+            fontWeight: hasOverride ? 700 : 400,
+            background: 'transparent', border: 'none', outline: 'none',
+            width: '150px', // Give it some bounded width so character fits
+            paddingBottom: '3px'
+          }}
+          placeholder="Actor Name"
+        />
+        <input
+          value={entry.characterName || ''}
+          onChange={(e) => useCreditsStore.getState().updateEntryCharacterName(entry._id || entry.id, e.target.value)}
+          style={{
+            fontSize: 13,
+            color: 'var(--text-secondary)',
+            fontStyle: 'italic',
+            background: 'transparent', border: 'none', outline: 'none',
+            width: '150px'
+          }}
+          placeholder="Character (optional)"
+        />
+      </div>
       {entry.note && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--text-muted)' }}>({entry.note})</span>}
-      
+
       <div style={{ display: 'flex', gap: 4, marginLeft: 'auto', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
         {entry.flagged && <Badge variant="warning" className="text-[10px] mr-2">⚠ Flagged</Badge>}
         {!entry.flagged && hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8 }}>✦</span>}
@@ -214,14 +219,14 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
   const [scrollTop, setScrollTop] = useState(0);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
   const setSelectedItem = useCreditsStore((s) => s.setSelectedItem);
-  
+
   const addEntry = useCreditsStore((s) => s.addEntry);
   const deleteEntry = useCreditsStore((s) => s.deleteEntry);
   const addRole = useCreditsStore((s) => s.addRole);
   const deleteRole = useCreditsStore((s) => s.deleteRole);
   const addDepartment = useCreditsStore((s) => s.addDepartment);
   const deleteDepartment = useCreditsStore((s) => s.deleteDepartment);
-  
+
   const moveItem = useCreditsStore((s) => s.moveItem);
 
   const { project, activeVideoId } = useProjectStore();
@@ -274,7 +279,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       hasOverride={checkOverride(item.dept._id || item.dept.id, 'department')}
                       onSelect={handleSelect}
                       onAddRole={(deptId) => addRole(deptId, 'New Role')}
-                      onDelete={(deptId) => { if(confirm('Delete this department and all its contents?')) deleteDepartment(deptId); }}
+                      onDelete={(deptId) => { if (confirm('Delete this department and all its contents?')) deleteDepartment(deptId); }}
                       onMove={moveItem}
                     />
                   )}
@@ -285,7 +290,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       hasOverride={checkOverride(item.role._id || item.role.id, 'role')}
                       onSelect={handleSelect}
                       onAddEntry={(roleId) => addEntry(roleId, 'New Name')}
-                      onDelete={(roleId) => { if(confirm('Delete this role and all its names?')) deleteRole(roleId); }}
+                      onDelete={(roleId) => { if (confirm('Delete this role and all its names?')) deleteRole(roleId); }}
                       onMove={moveItem}
                     />
                   )}
@@ -303,9 +308,9 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
               );
             })}
           </div>
-          
+
           <div style={{ position: 'absolute', top: totalHeight, width: '100%', padding: '20px', display: 'flex', justifyContent: 'center' }}>
-            <button 
+            <button
               onClick={() => addDepartment('New Department')}
               style={{ padding: '8px 16px', background: 'var(--bg-elevated)', border: '1px dashed var(--border-gold)', borderRadius: 'var(--r-md)', color: 'var(--gold-20)', cursor: 'pointer', fontSize: 13, width: '100%' }}
             >

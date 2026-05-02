@@ -59,7 +59,7 @@ export const CreditEntry: React.FC<Props> = ({
                 fontFamily: getFontFamily(characterFontFamily || fontFamily),
                 fontSize: characterFontSize || defaultFontSize,
                 fontStyle: characterFontStyle || 'italic',
-                fontWeight: characterFontWeight || fontWeightToNumber(override.fontWeight),
+                fontWeight: characterFontWeight || fontWeightToNumber(override.fontWeight) || fontWeight,
               }}>
                 {entry.characterName}
               </span>
@@ -73,7 +73,7 @@ export const CreditEntry: React.FC<Props> = ({
                 fontFamily: getFontFamily(characterFontFamily || fontFamily),
                 fontSize: characterFontSize || defaultFontSize,
                 fontStyle: characterFontStyle || 'italic',
-                fontWeight: characterFontWeight || fontWeightToNumber(override.fontWeight),
+                fontWeight: characterFontWeight || fontWeightToNumber(override.fontWeight) || fontWeight,
               }}>
                 {entry.characterName}
               </span>

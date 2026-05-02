@@ -46,6 +46,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
     set.add(fonts.departmentHeader.family);
     set.add(fonts.roleTitle.family);
     set.add(fonts.entryName.family);
+    if (fonts.characterName?.family) set.add(fonts.characterName.family);
 
     // Overrides
     overrideMap.department.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
@@ -157,6 +158,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                 lineHeight={spacing.lineHeight}
                                 entryGap={spacing.entryGap}
                                 fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                                fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight))}
                                 defaultFontSize={fonts.entryName.size}
                                 overrideStyle={entryOverride}
                                 characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}

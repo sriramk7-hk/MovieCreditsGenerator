@@ -30,15 +30,19 @@ const FONT_LOADERS: Record<string, () => { fontFamily: string }> = {
   'Playfair Display': loadPlayfairDisplay,
 };
 
+// Standard weights to load for each font
+const SUPPORTED_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
+
 /**
  * Ensures all fonts used in the credits are loaded into the Remotion canvas.
  */
 export const FontLoader: React.FC<{ fonts: string[] }> = ({ fonts }) => {
   fonts.forEach((fontName) => {
-    const loader = FONT_LOADERS[fontName];
+    const loader = (FONT_LOADERS[fontName] as any);
     if (loader) {
       // Executing the function triggers the font injection into the document
-      loader();
+      // We load all standard weights so any user-selected weight is available
+      loader({ weights: SUPPORTED_WEIGHTS });
     }
   });
 

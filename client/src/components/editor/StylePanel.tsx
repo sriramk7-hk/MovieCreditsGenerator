@@ -194,6 +194,7 @@ export function StylePanel() {
                 </p>
                 <input
                   type="text"
+                  placeholder='Enter ...'
                   value={activeSelection.type === 'department' ? (activeSelection.data as any).name : activeSelection.type === 'role' ? (activeSelection.data as any).title : (activeSelection.data as any).name}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -230,6 +231,7 @@ export function StylePanel() {
                         const val = e.target.value;
                         useCreditsStore.getState().updateEntryImageUrl(activeSelection.data._id || activeSelection.data.id, val);
                       }}
+                      placeholder="Enter Image URL"
                       style={{
                         width: '100%',
                         background: 'var(--bg-canvas)',
@@ -252,7 +254,7 @@ export function StylePanel() {
                 <Select value={currentOverride?.fontWeight?.toString()}
                   onValueChange={(val: any) => handleOverrideChange({ fontWeight: parseInt(val) })}>
                   <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                    <SelectValue />
+                    <SelectValue placeholder="Select Font Weight" />
                   </SelectTrigger>
                   <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
                     {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}

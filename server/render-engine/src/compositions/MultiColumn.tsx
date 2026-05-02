@@ -5,7 +5,7 @@ import { CreditsRollProps } from './CreditsRoll';
 import { DepartmentHeader } from '../components/DepartmentHeader';
 import { CreditEntry } from '../components/CreditEntry';
 import { FontLoader, getFontFamily } from '../components/FontLoader';
-import { buildOverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
+import { buildOverrideMap, getOverride, resolveStyle, fontWeightToNumber } from '@shared/utils/resolveOverride';
 
 export interface MultiColumnProps extends CreditsRollProps {
   columns: 2 | 3;
@@ -37,6 +37,7 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
     set.add(fonts.departmentHeader.family);
     set.add(fonts.roleTitle.family);
     set.add(fonts.entryName.family);
+    if (fonts.characterName?.family) set.add(fonts.characterName.family);
 
     overrideMap.department.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
     overrideMap.role.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
@@ -94,8 +95,15 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
                             lineHeight={spacing.lineHeight}
                             entryGap={spacing.entryGap}
                             fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                            fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight))}
                             defaultFontSize={fonts.entryName.size}
                             overrideStyle={entryOverride}
+                            characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
+                            characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
+                            characterFontSize={fonts.characterName?.size}
+                            characterFontStyle={fonts.characterName?.style}
+                            characterFontWeight={fonts.characterName?.weight}
+                            characterPosition={template.layout.characterPosition}
                           />
                         </div>
                       );
