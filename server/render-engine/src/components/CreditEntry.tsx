@@ -11,6 +11,8 @@ interface Props {
   entryGap: number;
   fontFamily: string;
   defaultFontSize: number;
+  defaultFontStyle?: 'normal' | 'italic';
+  defaultTextDecoration?: 'none' | 'underline' | 'line-through';
   overrideStyle?: StyleOverride;
   wrapperStyle?: React.CSSProperties;
   characterColor?: string;
@@ -18,14 +20,17 @@ interface Props {
   characterFontSize?: number;
   characterFontStyle?: string;
   characterFontWeight?: number;
+  characterTextDecoration?: 'none' | 'underline' | 'line-through';
   fontWeight?: number;
   characterPosition?: 'left' | 'right';
 }
 
 export const CreditEntry: React.FC<Props> = ({
   entry, color, lineHeight, entryGap, fontFamily, defaultFontSize,
+  defaultFontStyle = 'normal', defaultTextDecoration = 'none',
   overrideStyle, wrapperStyle, characterColor, characterFontFamily, fontWeight,
-  characterFontSize, characterFontStyle, characterFontWeight, characterPosition = 'right'
+  characterFontSize, characterFontStyle, characterFontWeight, characterTextDecoration = 'none',
+  characterPosition = 'right'
 }) => {
   const override = overrideStyle ?? {};
 
@@ -36,6 +41,8 @@ export const CreditEntry: React.FC<Props> = ({
         fontSize: override.fontSize ?? defaultFontSize,
         fontWeight: fontWeightToNumber(override.fontWeight) || fontWeight,
         fontFamily: getFontFamily(override.fontFamily ?? fontFamily),
+        fontStyle: override.fontStyle ?? defaultFontStyle,
+        textDecoration: override.textDecoration ?? defaultTextDecoration,
         letterSpacing: override.letterSpacing ?? 1,
         textTransform: override.textTransform ?? 'none',
         lineHeight: `${lineHeight}px`,
@@ -60,12 +67,16 @@ export const CreditEntry: React.FC<Props> = ({
                 fontSize: characterFontSize || defaultFontSize,
                 fontStyle: characterFontStyle || 'italic',
                 fontWeight: characterFontWeight || fontWeightToNumber(override.fontWeight) || fontWeight,
+                textDecoration: characterTextDecoration,
               }}>
                 {entry.characterName}
               </span>
             )}
 
-            <span>{entry.name}</span>
+            <span style={{
+              fontStyle: override.fontStyle ?? defaultFontStyle,
+              textDecoration: override.textDecoration ?? defaultTextDecoration,
+            }}>{entry.name}</span>
 
             {characterPosition === 'right' && entry.characterName && (
               <span style={{
@@ -74,6 +85,7 @@ export const CreditEntry: React.FC<Props> = ({
                 fontSize: characterFontSize || defaultFontSize,
                 fontStyle: characterFontStyle || 'italic',
                 fontWeight: characterFontWeight || fontWeightToNumber(override.fontWeight) || fontWeight,
+                textDecoration: characterTextDecoration,
               }}>
                 {entry.characterName}
               </span>

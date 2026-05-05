@@ -74,7 +74,9 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
                         color: resolveStyle(roleOverride, 'color', colors.roleTitle),
                         fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
                         fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
-                        fontStyle: 'italic',
+                        fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'italic'),
+                        textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
+                        fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)),
                         height: spacing.lineHeight,
                         lineHeight: `${spacing.lineHeight}px`,
                         marginBottom: spacing.entryGap,
@@ -97,12 +99,15 @@ export const MultiColumn: React.FC<MultiColumnProps> = ({
                             fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
                             fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight))}
                             defaultFontSize={fonts.entryName.size}
+                            defaultFontStyle={fonts.entryName.style}
+                            defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
                             overrideStyle={entryOverride}
                             characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
                             characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
                             characterFontSize={fonts.characterName?.size}
                             characterFontStyle={fonts.characterName?.style}
                             characterFontWeight={fonts.characterName?.weight}
+                            characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
                             characterPosition={template.layout.characterPosition}
                           />
                         </div>

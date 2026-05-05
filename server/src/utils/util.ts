@@ -1,7 +1,85 @@
+import mongoose from 'mongoose';
 import { TemplateModel } from "../models/Template.model";
+import { CreditModel } from "../models/Credit.model";
 import { DEFAULT_TEMPLATE } from "../types/template.types";
 import { attachQueueEvents } from "./queue";
 import { JobType } from "../types/job.types";
+import fs from 'fs';
+import path from 'path';
+
+const generateMassiveCredits = (targetCount: number) => {
+  const departments = [
+    { name: "Cast", roles: ["Starring", "Supporting Cast", "Stunt Doubles"], ratio: 0.1 },
+    { name: "Direction & Production", roles: ["Assistant Directors", "Production Assistants", "Producers"], ratio: 0.05 },
+    { name: "Visual Effects", roles: ["Compositors", "3D Artists", "Roto Artists", "Matchmove", "VFX Production"], ratio: 0.5 }, // Massive section
+    { name: "Art Department", roles: ["Set Dressers", "Concept Artists", "Draftspersons", "Prop Makers"], ratio: 0.15 },
+    { name: "Sound & Music", roles: ["Foley Artists", "Sound Editors", "Orchestra", "Choir"], ratio: 0.1 },
+    { name: "Special Thanks", roles: ["Corporate Partners", "Supporting Studios", "Individual Thanks"], ratio: 0.1 }
+  ];
+
+  let currentTotal = 0;
+  const result = departments.map((dept, deptIdx) => {
+    const deptId = new mongoose.Types.ObjectId();
+    const namesInDept = Math.floor(targetCount * dept.ratio);
+    
+    const roles = dept.roles.map((roleTitle, roleIdx) => {
+      const roleId = new mongoose.Types.ObjectId();
+      const namesInRole = Math.floor(namesInDept / dept.roles.length);
+      
+      const entries = Array.from({ length: namesInRole }).map(() => {
+        currentTotal++;
+        return {
+          _id: new mongoose.Types.ObjectId(),
+          name: `User_${currentTotal}_Name`,
+          characterName: dept.name === "Cast" ? `Character_${currentTotal}` : null,
+          type: "text",
+          flagged: Math.random() > 0.98, // Randomly flag some for testing AI consistency
+        };
+      });
+
+      return {
+        _id: roleId,
+        title: roleTitle,
+        order: roleIdx,
+        layoutType: "block",
+        entries: entries
+      };
+    });
+
+    return {
+      _id: deptId,
+      name: dept.name,
+      order: deptIdx,
+      roles: roles
+    };
+  });
+
+  return result;
+};
+
+async function seedMassiveCredits(): Promise<void> {
+    const exists = await CreditModel.findOne({ userId: 'massive_test_user' });
+    if (exists) return;
+
+    const departments = generateMassiveCredits(2000);
+    const massiveCredit = new CreditModel({
+        userId: 'massive_test_user',
+        departments,
+        status: 'completed'
+    });
+
+    await massiveCredit.save();
+    console.log('✅ Massive credits seeded (2000 entries)');
+
+    // Also update the mock-credits.json file
+    const dataPath = path.join(__dirname, '../data/mock-credits.json');
+    try {
+        fs.writeFileSync(dataPath, JSON.stringify({ departments }, null, 2));
+        console.log('✅ mock-credits.json updated with massive data');
+    } catch (err) {
+        console.error('❌ Failed to update mock-credits.json:', err);
+    }
+}
 
 async function seedBuiltInTemplates(): Promise<void> {
     const exists = await TemplateModel.findOne({ isBuiltIn: true });
@@ -78,7 +156,8 @@ function addQueueEvents() {
 
 async function InitializeServer() {
     await seedBuiltInTemplates();
+    // await seedMassiveCredits();
     addQueueEvents();
 }
 
-export { InitializeServer }
+export { InitializeServer, generateMassiveCredits }

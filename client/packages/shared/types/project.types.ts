@@ -6,6 +6,7 @@ export interface StyleOverride {
   fontWeight?: number;
   fontFamily?: string;
   fontStyle?: 'normal' | 'italic';
+  textDecoration?: 'none' | 'underline' | 'line-through';
   letterSpacing?: number;
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
   isHighlighted?: boolean;

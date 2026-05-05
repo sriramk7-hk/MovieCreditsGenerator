@@ -11,6 +11,7 @@ const StyleOverrideSchema = new Schema(
     fontWeight: { type: Number, default: 400, enum: [100, 200, 300, 400, 500, 600, 700, 800, 900] },
     fontFamily: String,
     fontStyle: { type: String, enum: ['normal', 'italic'] },
+    textDecoration: { type: String, enum: ['none', 'underline', 'line-through'] },
     letterSpacing: Number,
     textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
     isHighlighted: Boolean,

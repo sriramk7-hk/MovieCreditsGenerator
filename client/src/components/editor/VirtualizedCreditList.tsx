@@ -4,9 +4,10 @@ import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react'
 import type { CreditSchema, Department, Role, CreditEntry } from '../../types/credit.types';
 import { useCreditsStore } from '../../store/creditsStore';
 import { Badge } from '@/components/ui/badge';
+import { FadedInput } from '@/components/ui/faded-input';
 
 import { useProjectStore } from '../../store/projectStore';
-import { Plus, X, Move, ChevronDown } from "lucide-react"
+import { Plus, X, ChevronDown } from "lucide-react"
 
 // ---- Flatten schema into a typed flat item list ----
 type FlatItem =
@@ -14,12 +15,14 @@ type FlatItem =
   | { type: 'role'; role: Role }
   | { type: 'entry'; entry: CreditEntry };
 
-function flattenSchema(schema: CreditSchema): FlatItem[] {
+function flattenSchema(schema: CreditSchema, expandedDepts: Set<string>, expandedRoles: Set<string>): FlatItem[] {
   const items: FlatItem[] = [];
   for (const dept of schema.departments) {
     items.push({ type: 'dept', dept });
+    if (!expandedDepts.has(dept._id || dept.id)) continue;
     for (const role of dept.roles) {
       items.push({ type: 'role', role });
+      if (!expandedRoles.has(role._id || role.id)) continue;
       for (const entry of role.entries) {
         items.push({ type: 'entry', entry });
       }
@@ -57,13 +60,22 @@ function useVirtualWindow(itemCount: number, heights: number[], containerHeight:
   return { startIndex, endIndex, offset, totalHeight };
 }
 
+
 // ---- Row Components ----
-function DeptRow({ dept, isSelected, hasOverride, onSelect, onAddRole, onDelete, onMove }: { dept: Department; isSelected: boolean; hasOverride: boolean; onSelect: (id: string, type: 'dept') => void; onAddRole: (deptId: string) => void; onDelete: (deptId: string) => void; onMove: (draggedId: string, targetId: string, type: 'dept') => void }) {
+function DeptRow({ dept, isSelected, isExpanded, hasOverride, onSelect, onAddRole, onDelete, onMove, onToggle }: {
+  dept: Department; isSelected: boolean; isExpanded: boolean; hasOverride: boolean;
+  onSelect: (id: string, type: 'dept') => void;
+  onAddRole: (deptId: string) => void;
+  onDelete: (deptId: string) => void;
+  onMove: (draggedId: string, targetId: string, type: 'dept') => void;
+  onToggle: (id: string) => void;
+}) {
+  const id = dept._id || dept.id;
   return (
     <div
       draggable
       onDragStart={(e) => {
-        e.dataTransfer.setData('text/plain', JSON.stringify({ id: dept._id || dept.id, type: 'dept' }));
+        e.dataTransfer.setData('text/plain', JSON.stringify({ id, type: 'dept' }));
         e.dataTransfer.effectAllowed = 'move';
       }}
       onDragOver={(e) => {
@@ -74,10 +86,10 @@ function DeptRow({ dept, isSelected, hasOverride, onSelect, onAddRole, onDelete,
         e.preventDefault();
         const data = JSON.parse(e.dataTransfer.getData('text/plain'));
         if (data.type === 'dept') {
-          onMove(data.id, dept._id || dept.id, 'dept');
+          onMove(data.id, id, 'dept');
         }
       }}
-      onClick={() => onSelect(dept._id || dept.id, 'dept')}
+      onClick={() => onSelect(id, 'dept')}
       style={{
         height: 56, display: 'flex', alignItems: 'center', padding: '0 20px',
         borderBottom: '1px solid var(--border-subtle)',
@@ -87,30 +99,57 @@ function DeptRow({ dept, isSelected, hasOverride, onSelect, onAddRole, onDelete,
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
+      <button
+        onClick={(e) => { e.stopPropagation(); onToggle(id); }}
+        style={{
+          background: 'transparent', border: 'none', cursor: 'pointer',
+          padding: '2px 4px', marginRight: 6, color: 'var(--gold-40)', flexShrink: 0,
+          display: 'flex', alignItems: 'center',
+          transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+          transition: 'transform 150ms ease',
+        }}
+      >
+        <ChevronDown size={14} />
+      </button>
       <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--gold-40)', marginRight: 8, flexShrink: 0 }}>Dept</span>
-      <input
+      <FadedInput
         value={dept.name}
-        onChange={(e) => useCreditsStore.getState().updateDepartmentName(dept._id || dept.id, e.target.value)}
+        onChange={(e) => useCreditsStore.getState().updateDepartmentName(id, e.target.value)}
+        onClick={(e) => e.stopPropagation()}
         placeholder="Department Name"
-        style={{ fontSize: 15, fontWeight: 600, color: 'var(--gold-20)', letterSpacing: '0.04em', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
+        wrapperStyle={{ flex: 1, minWidth: 0 }}
+        inputStyle={{ fontSize: 15, fontWeight: 600, color: 'var(--gold-20)', letterSpacing: '0.04em', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
       />
-      <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>Order {dept.order}</span>
+      {!isExpanded && (
+        <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0, marginLeft: 8 }}>
+          {dept.roles.length} {dept.roles.length === 1 ? 'role' : 'roles'}
+        </span>
+      )}
+      <span style={{ marginLeft: isExpanded ? 'auto' : 8, fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>Order {dept.order}</span>
 
       <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
         {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
-        <button onClick={() => onAddRole(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
-        <button onClick={() => onDelete(dept._id || dept.id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
+        <button onClick={() => onAddRole(id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
+        <button onClick={() => onDelete(id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
     </div>
   );
 }
 
-function RoleRow({ role, isSelected, hasOverride, onSelect, onAddEntry, onDelete, onMove }: { role: Role; isSelected: boolean; hasOverride: boolean; onSelect: (id: string, type: 'role') => void; onAddEntry: (roleId: string) => void; onDelete: (roleId: string) => void; onMove: (draggedId: string, targetId: string, type: 'role') => void }) {
+function RoleRow({ role, isSelected, isExpanded, hasOverride, onSelect, onAddEntry, onDelete, onMove, onToggle }: {
+  role: Role; isSelected: boolean; isExpanded: boolean; hasOverride: boolean;
+  onSelect: (id: string, type: 'role') => void;
+  onAddEntry: (roleId: string) => void;
+  onDelete: (roleId: string) => void;
+  onMove: (draggedId: string, targetId: string, type: 'role') => void;
+  onToggle: (id: string) => void;
+}) {
+  const id = role._id || role.id;
   return (
     <div
       draggable
       onDragStart={(e) => {
-        e.dataTransfer.setData('text/plain', JSON.stringify({ id: role._id || role.id, type: 'role' }));
+        e.dataTransfer.setData('text/plain', JSON.stringify({ id, type: 'role' }));
         e.dataTransfer.effectAllowed = 'move';
       }}
       onDragOver={(e) => {
@@ -121,12 +160,12 @@ function RoleRow({ role, isSelected, hasOverride, onSelect, onAddEntry, onDelete
         e.preventDefault();
         const data = JSON.parse(e.dataTransfer.getData('text/plain'));
         if (data.type === 'role') {
-          onMove(data.id, role._id || role.id, 'role');
+          onMove(data.id, id, 'role');
         }
       }}
-      onClick={() => onSelect(role._id || role.id, 'role')}
+      onClick={() => onSelect(id, 'role')}
       style={{
-        height: 40, display: 'flex', alignItems: 'center', paddingLeft: 40, paddingRight: 20,
+        height: 40, display: 'flex', alignItems: 'center', paddingLeft: 20, paddingRight: 20,
         borderBottom: '1px solid var(--border-dim)',
         cursor: 'grab',
         background: isSelected ? 'var(--gold-glow)' : 'transparent',
@@ -134,18 +173,34 @@ function RoleRow({ role, isSelected, hasOverride, onSelect, onAddEntry, onDelete
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
-      <input
+      <button
+        onClick={(e) => { e.stopPropagation(); onToggle(id); }}
+        style={{
+          background: 'transparent', border: 'none', cursor: 'pointer',
+          padding: '2px 4px', marginRight: 6, marginLeft: 20, color: 'var(--text-muted)', flexShrink: 0,
+          display: 'flex', alignItems: 'center',
+          transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+          transition: 'transform 150ms ease',
+        }}
+      >
+        <ChevronDown size={12} />
+      </button>
+      <FadedInput
         value={role.title}
-        onChange={(e) => useCreditsStore.getState().updateRoleTitle(role._id || role.id, e.target.value)}
+        onChange={(e) => useCreditsStore.getState().updateRoleTitle(id, e.target.value)}
+        onClick={(e) => e.stopPropagation()}
         placeholder="Role Title (e.g. Director)"
-        style={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
+        wrapperStyle={{ flex: 1, minWidth: 0 }}
+        inputStyle={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
       />
-      <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)' }}>{role.entries.length} {/* role.entries.length === 1 ? 'entry' : 'entries' */}</span>
+      <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>
+        {role.entries.length} {role.entries.length === 1 ? 'entry' : 'entries'}
+      </span>
 
       <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
         {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
-        <button onClick={() => onAddEntry(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
-        <button onClick={() => onDelete(role._id || role.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
+        <button onClick={() => onAddEntry(id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
+        <button onClick={() => onDelete(id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
     </div>
   );
@@ -181,30 +236,33 @@ function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }
       }}
     >
       <div className='flex-column justify-items-start'>
-        <input
+        <FadedInput
           value={entry.name}
           onChange={(e) => useCreditsStore.getState().updateEntryName(entry._id || entry.id, e.target.value)}
-          style={{
+          onClick={(e) => e.stopPropagation()}
+          placeholder="Actor Name"
+          wrapperStyle={{ width: '150px' }}
+          inputStyle={{
             fontSize: 14,
             color: hasOverride ? 'var(--gold-30)' : 'var(--text-primary)',
             fontWeight: hasOverride ? 700 : 400,
             background: 'transparent', border: 'none', outline: 'none',
-            width: '150px', // Give it some bounded width so character fits
-            paddingBottom: '3px'
+            width: '100%', paddingBottom: '3px',
           }}
-          placeholder="Actor Name"
         />
-        <input
+        <FadedInput
           value={entry.characterName || ''}
           onChange={(e) => useCreditsStore.getState().updateEntryCharacterName(entry._id || entry.id, e.target.value)}
-          style={{
+          onClick={(e) => e.stopPropagation()}
+          placeholder="Character (optional)"
+          wrapperStyle={{ width: '150px' }}
+          inputStyle={{
             fontSize: 13,
             color: 'var(--text-secondary)',
             fontStyle: 'italic',
             background: 'transparent', border: 'none', outline: 'none',
-            width: '150px'
+            width: '100%',
           }}
-          placeholder="Character (optional)"
         />
       </div>
       {entry.note && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--text-muted)' }}>({entry.note})</span>}
@@ -225,6 +283,11 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerHeight, setContainerHeight] = useState(600);
   const [scrollTop, setScrollTop] = useState(0);
+
+  // All depts and roles start collapsed on mount (empty sets = nothing expanded)
+  const [expandedDepts, setExpandedDepts] = useState<Set<string>>(() => new Set());
+  const [expandedRoles, setExpandedRoles] = useState<Set<string>>(() => new Set());
+
   const selectedItem = useCreditsStore((s) => s.selectedItem);
   const setSelectedItem = useCreditsStore((s) => s.setSelectedItem);
 
@@ -239,6 +302,22 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
 
   const { project, activeVideoId } = useProjectStore();
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+
+  const toggleDept = useCallback((id: string) => {
+    setExpandedDepts(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleRole = useCallback((id: string) => {
+    setExpandedRoles(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
 
   const checkOverride = useCallback((id: string, type: 'department' | 'role' | 'entry') => {
     if (!activeVideo) return false;
@@ -255,7 +334,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
     }
   };
 
-  const items = useMemo(() => flattenSchema(schema), [schema]);
+  const items = useMemo(() => flattenSchema(schema, expandedDepts, expandedRoles), [schema, expandedDepts, expandedRoles]);
   const heights = useMemo(() => items.map((item) => getItemHeight(item.type)), [items]);
 
   useEffect(() => {
@@ -298,8 +377,10 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                     <DeptRow
                       dept={item.dept}
                       isSelected={(item.dept._id || item.dept.id) === selectedItem?.id && selectedItem?.type === 'dept'}
+                      isExpanded={expandedDepts.has(item.dept._id || item.dept.id)}
                       hasOverride={checkOverride(item.dept._id || item.dept.id, 'department')}
                       onSelect={handleSelect}
+                      onToggle={toggleDept}
                       onAddRole={(deptId) => addRole(deptId, 'New Role')}
                       onDelete={(deptId) => { if (confirm('Delete this department and all its contents?')) deleteDepartment(deptId); }}
                       onMove={moveItem}
@@ -309,8 +390,10 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                     <RoleRow
                       role={item.role}
                       isSelected={(item.role._id || item.role.id) === selectedItem?.id && selectedItem?.type === 'role'}
+                      isExpanded={expandedRoles.has(item.role._id || item.role.id)}
                       hasOverride={checkOverride(item.role._id || item.role.id, 'role')}
                       onSelect={handleSelect}
+                      onToggle={toggleRole}
                       onAddEntry={(roleId) => addEntry(roleId, 'New Name')}
                       onDelete={(roleId) => { if (confirm('Delete this role and all its names?')) deleteRole(roleId); }}
                       onMove={moveItem}

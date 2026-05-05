@@ -2,7 +2,6 @@ import React from 'react';
 import { useCurrentFrame, useVideoConfig, interpolate, Easing } from 'remotion';
 import { Department } from '@shared/types/credit.types';
 import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
-import { DepartmentHeader } from '../components/DepartmentHeader';
 import { TemplateObject } from '@shared/types/template.types';
 import { FontLoader, getFontFamily } from '../components/FontLoader';
 import { ElementOverride } from '@shared/types/project.types';
@@ -101,7 +100,8 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                             color: resolveStyle(roleOverride, 'color', colors.roleTitle),
                             fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
                             fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
-                            fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style),
+                            fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'normal'),
+                            textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
                             fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)),
                             height: spacing.lineHeight,
                             lineHeight: `${spacing.lineHeight}px`,
@@ -136,10 +136,13 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                   fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
                                   fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight))}
                                   defaultFontSize={fonts.entryName.size}
+                                  defaultFontStyle={fonts.entryName.style}
+                                  defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
                                   overrideStyle={entryOverride}
                                   characterFontSize={fonts.characterName?.size}
                                   characterFontStyle={fonts.characterName?.style}
                                   characterFontWeight={fonts.characterName?.weight}
+                                  characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
                                   characterPosition={roleCharPos}
                                   wrapperStyle={{
                                     width: '100%',
@@ -162,12 +165,15 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                 fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
                                 fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight))}
                                 defaultFontSize={fonts.entryName.size}
+                                defaultFontStyle={fonts.entryName.style}
+                                defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
                                 overrideStyle={entryOverride}
                                 characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
                                 characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
                                 characterFontSize={fonts.characterName?.size}
                                 characterFontStyle={fonts.characterName?.style}
                                 characterFontWeight={fonts.characterName?.weight}
+                                characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
                                 characterPosition={roleCharPos}
                                 wrapperStyle={{
                                   width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',

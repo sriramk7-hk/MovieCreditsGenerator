@@ -18,6 +18,49 @@ import { SplitScreenSettings } from './settings/SplitScreenSettings';
 
 const GOOGLE_FONTS = ALL_FONT_NAMES;
 
+type FontStyleValue = 'normal' | 'italic';
+type TextDecorationValue = 'none' | 'underline' | 'line-through';
+
+function FontStyleButtons({ fontStyle = 'normal', textDecoration = 'none', onChange }: {
+  fontStyle?: FontStyleValue;
+  textDecoration?: TextDecorationValue;
+  onChange: (fs: FontStyleValue, td: TextDecorationValue) => void;
+}) {
+  const btn = (active: boolean, extraStyle?: React.CSSProperties): React.CSSProperties => ({
+    padding: '3px 9px',
+    fontSize: 12,
+    fontWeight: 600,
+    border: '1px solid',
+    borderColor: active ? 'var(--gold-30)' : 'var(--border-default)',
+    background: active ? 'var(--gold-glow)' : 'transparent',
+    color: active ? 'var(--gold-20)' : 'var(--text-muted)',
+    borderRadius: 'var(--r-xs)',
+    cursor: 'pointer',
+    lineHeight: 1.4,
+    ...extraStyle,
+  });
+  return (
+    <div style={{ display: 'flex', gap: 4, marginTop: 8 }}>
+      <button title="Normal" style={btn(fontStyle === 'normal' && textDecoration === 'none')}
+        onClick={() => onChange('normal', 'none')}>
+        N
+      </button>
+      <button title="Italic" style={btn(fontStyle === 'italic', { fontStyle: 'italic' })}
+        onClick={() => onChange(fontStyle === 'italic' ? 'normal' : 'italic', textDecoration)}>
+        I
+      </button>
+      <button title="Underline" style={btn(textDecoration === 'underline', { textDecoration: 'underline' })}
+        onClick={() => onChange(fontStyle, textDecoration === 'underline' ? 'none' : 'underline')}>
+        U
+      </button>
+      <button title="Strikethrough" style={btn(textDecoration === 'line-through', { textDecoration: 'line-through' })}
+        onClick={() => onChange(fontStyle, textDecoration === 'line-through' ? 'none' : 'line-through')}>
+        S
+      </button>
+    </div>
+  );
+}
+
 interface ColorFieldProps { label: string; value: string; onChange: (v: string) => void }
 function ColorField({ label, value, onChange }: ColorFieldProps) {
   return (
@@ -187,7 +230,7 @@ export function StylePanel() {
             <NumberField label="Font Size" value={currentOverride?.fontSize ?? (activeSelection.type === 'department' ? currentFonts.departmentHeader.size : activeSelection.type === 'role' ? currentFonts.roleTitle.size : currentFonts.entryName.size)}
               onChange={(v) => handleOverrideChange({ fontSize: v })} />
 
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               <div style={{ flex: 1 }}>
                 <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 400 }}>Font Weight</p>
                 <Select value={currentOverride?.fontWeight?.toString()}
@@ -200,6 +243,14 @@ export function StylePanel() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 2, fontWeight: 400 }}>Font Style</p>
+              <FontStyleButtons
+                fontStyle={currentOverride?.fontStyle ?? 'normal'}
+                textDecoration={currentOverride?.textDecoration ?? 'none'}
+                onChange={(fs, td) => handleOverrideChange({ fontStyle: fs, textDecoration: td })}
+              />
             </div>
 
             {(activeSelection.type === 'department' || activeSelection.type === 'role' || activeSelection.type === 'entry') && (
@@ -310,6 +361,45 @@ export function StylePanel() {
 
       <p className="section-label" style={{ marginBottom: 12 }}>Typography Mods</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+
+        {/* DEPARTMENT STYLE */}
+        { /* <div style={{ marginBottom: 20 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>Dept Header Font</p>
+          <div style={{ marginBottom: 12 }}>
+            <Select value={currentFonts.departmentHeader.family}
+              onValueChange={(val) => updateTemplateModifications({ fonts: { ...currentFonts, departmentHeader: { ...currentFonts.departmentHeader, family: val } } as any })}>
+              <SelectTrigger className="w-full" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                <SelectValue placeholder="Select Font" />
+              </SelectTrigger>
+              <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                {GOOGLE_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div style={{ flex: 2, marginBottom: 12 }}>
+            <NumberField label="Dept Font Size" value={currentFonts.departmentHeader.size} noMargin
+              onChange={(v) => updateTemplateModifications({ fonts: { ...currentFonts, departmentHeader: { ...currentFonts.departmentHeader, size: v } } as any })} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 600 }}>Dept Weight</p>
+            <Select value={currentFonts.departmentHeader.weight?.toString()}
+              onValueChange={(val: any) => updateTemplateModifications({ fonts: { ...currentFonts, departmentHeader: { ...currentFonts.departmentHeader, weight: parseInt(val) } } as any })}>
+              <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
+                <SelectValue placeholder="Weight" />
+              </SelectTrigger>
+              <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
+                {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <FontStyleButtons
+              fontStyle={currentFonts.departmentHeader.style ?? 'normal'}
+              textDecoration={currentFonts.departmentHeader.decoration ?? 'none'}
+              onChange={(fs, td) => updateTemplateModifications({ fonts: { ...currentFonts, departmentHeader: { ...currentFonts.departmentHeader, style: fs, decoration: td } } as any })}
+            />
+          </div>
+        </div>
+        <div className="style-divider" /> */ }
+
         <div style={{ marginBottom: 20 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 600 }}>Role Title Font</p>
           <div style={{ marginBottom: 12 }}>
@@ -340,6 +430,11 @@ export function StylePanel() {
                 {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
               </SelectContent>
             </Select>
+            <FontStyleButtons
+              fontStyle={currentFonts.roleTitle.style ?? 'normal'}
+              textDecoration={currentFonts.roleTitle.decoration ?? 'none'}
+              onChange={(fs, td) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, style: fs, decoration: td } } as any })}
+            />
           </div>
         </div>
         <div className="style-divider" />
@@ -373,6 +468,11 @@ export function StylePanel() {
                 {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
               </SelectContent>
             </Select>
+            <FontStyleButtons
+              fontStyle={currentFonts.entryName.style ?? 'normal'}
+              textDecoration={currentFonts.entryName.decoration ?? 'none'}
+              onChange={(fs, td) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, style: fs, decoration: td } } as any })}
+            />
           </div>
         </div>
         <div className="style-divider" />
@@ -406,6 +506,11 @@ export function StylePanel() {
                 {[100, 200, 300, 400, 500, 600, 700, 800, 900].map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
               </SelectContent>
             </Select>
+            <FontStyleButtons
+              fontStyle={(currentFonts.characterName?.style ?? currentFonts.entryName.style) ?? 'normal'}
+              textDecoration={(currentFonts.characterName?.decoration ?? currentFonts.entryName.decoration) ?? 'none'}
+              onChange={(fs, td) => updateTemplateModifications({ fonts: { ...currentFonts, characterName: { ...(currentFonts.characterName || currentFonts.entryName), style: fs, decoration: td } } as any })}
+            />
           </div>
         </div>
       </div>
