@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { VirtualizedCreditList } from '../../../../components/editor/VirtualizedCreditList';
 import { StylePanel } from '../../../../components/editor/StylePanel';
+import { FreeElementsPanel } from '../../../../components/editor/FreeElementsPanel';
 import { LivePreview } from '../../../../components/editor/LivePreview';
 import { DirectorAssistant } from '../../../../components/chat/DirectorAssistant';
 import { EditorSideNav } from '../../../../components/editor/EditorSideNav';
@@ -115,7 +116,8 @@ export default function ScopedEditorPage() {
           templateModifications: video.templateModifications,
           departmentOverrides: video.departmentOverrides,
           roleOverrides: video.roleOverrides,
-          entryOverrides: video.entryOverrides
+          entryOverrides: video.entryOverrides,
+          freeElements: video.freeElements
         }));
       }
 
@@ -264,6 +266,7 @@ export default function ScopedEditorPage() {
           </div>
           <div style={{ flex: 1, overflowY: 'auto', paddingTop: 16 }}>
             <StylePanel />
+            <FreeElementsPanel />
           </div>
         </div>
       </div>

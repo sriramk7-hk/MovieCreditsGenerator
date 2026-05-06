@@ -139,7 +139,8 @@ export const useCreditsStore = create<CreditsState>()(
           for (const dept of state.schema.departments) {
             const role = dept.roles.find((r) => (r._id || r.id) === roleId);
             if (role) {
-              role.entries.push({ _id: generateObjectId(), name });
+              const newId = generateObjectId();
+              role.entries.push({ _id: newId, id: newId, name });
               state.schema.totalEntries += 1;
               state.isDirty = true;
               return;
@@ -168,8 +169,10 @@ export const useCreditsStore = create<CreditsState>()(
           if (!state.schema) return;
           const dept = state.schema.departments.find(d => (d._id || d.id) === deptId);
           if (dept) {
+            const newRoleId = generateObjectId();
             dept.roles.push({
-              _id: generateObjectId(),
+              _id: newRoleId,
+              id: newRoleId,
               title,
               order: dept.roles.length,
               entries: []
@@ -196,8 +199,10 @@ export const useCreditsStore = create<CreditsState>()(
       addDepartment: (name) =>
         set((state) => {
           if (!state.schema) return;
+          const newDeptId = generateObjectId();
           state.schema.departments.push({
-            _id: generateObjectId(),
+            _id: newDeptId,
+            id: newDeptId,
             name,
             order: state.schema.departments.length,
             roles: []
@@ -237,7 +242,8 @@ export const useCreditsStore = create<CreditsState>()(
             const role = dept.roles.find((r) => (r._id || r.id) === roleId);
             if (role) {
               role.title = '';
-              role.entries.push({ _id: generateObjectId(), type: 'image', name: 'Production Logo', imageUrl });
+              const newImgId = generateObjectId();
+              role.entries.push({ _id: newImgId, id: newImgId, type: 'image', name: 'Production Logo', imageUrl });
               state.schema.totalEntries += 1;
               state.isDirty = true;
               return;

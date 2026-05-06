@@ -11,7 +11,7 @@ import { CardPreview } from './CardPreview';
 import { ScrollPreview } from './ScrollPreview';
 import { KineticPreview } from './KineticPreview';
 import { SplitScreenPreview } from './SplitScreenPreview';
-import { buildOverrideMap, OverrideMap } from '@shared/utils/resolveOverride';
+import { buildOverrideMap, OverrideMap, buildAnimationMap, AnimationAssetMap } from '@shared/utils/resolveOverride';
 
 
 export function LivePreview({
@@ -25,12 +25,20 @@ export function LivePreview({
   const template = customTemplate;
   const layout = customLayout;
 
-  const { project, activeVideoId, setElementOverride } = useProjectStore();
+  const { project, activeVideoId, setElementOverride, updateFreeElement } = useProjectStore();
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
 
   // Build override map from the active video deliverable
   const overrideMap: OverrideMap = useMemo(() => {
     return buildOverrideMap(
+      activeVideo?.departmentOverrides,
+      activeVideo?.roleOverrides,
+      activeVideo?.entryOverrides,
+    );
+  }, [activeVideo?.departmentOverrides, activeVideo?.roleOverrides, activeVideo?.entryOverrides]);
+
+  const animationMap: AnimationAssetMap = useMemo(() => {
+    return buildAnimationMap(
       activeVideo?.departmentOverrides,
       activeVideo?.roleOverrides,
       activeVideo?.entryOverrides,
@@ -163,10 +171,14 @@ export function LivePreview({
                     currentY={currentY}
                     columns={columns}
                     overrideMap={overrideMap}
+                    animationMap={animationMap}
                     scale={scale}
+                    canvasRef={containerRef}
                     onImageDrag={(entryId, offsetX, offsetY) =>
                       setElementOverride('entry', entryId, { offsetX, offsetY })
                     }
+                    freeElements={activeVideo?.freeElements}
+                    onFreeElementDrag={(id, x, y) => updateFreeElement(id, { x, y })}
                 />
             ) : layoutType === 'kinetic' ? (
                 <KineticPreview 

@@ -15,6 +15,7 @@ import { ScrollSettings } from './settings/ScrollSettings';
 import { CardSettings } from './settings/CardSettings';
 import { SpacingSettings } from './settings/SpacingSettings';
 import { SplitScreenSettings } from './settings/SplitScreenSettings';
+import { AnimationAssetPanel } from './AnimationAssetPanel';
 
 const GOOGLE_FONTS = ALL_FONT_NAMES;
 
@@ -383,6 +384,9 @@ export function StylePanel() {
           </div>
         </div>
       )}
+
+      {/* Animation asset for the selected element — inline with its overrides */}
+      <AnimationAssetPanel />
 
       {/* Template Modifications Section (Project Level) */}
       <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>

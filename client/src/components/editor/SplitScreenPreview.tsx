@@ -1,11 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { CreditSchema } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
 import { ScrollPreview } from './ScrollPreview';
 import { HorizontalTickerPreview } from './HorizontalTickerPreview';
-import { OverrideMap } from '@shared/utils/resolveOverride';
+import { OverrideMap, buildAnimationMap } from '@shared/utils/resolveOverride';
 
 interface SplitScreenPreviewProps {
   schema: CreditSchema;
@@ -24,6 +24,9 @@ export function SplitScreenPreview({
   elapsed,
   overrideMap,
 }: SplitScreenPreviewProps) {
+
+  const dummyCanvasRef = useRef<HTMLDivElement>(null);
+  const emptyAnimationMap = buildAnimationMap([], [], []);
 
   const position = template.layout.splitPosition || 'right';
   const ratio = template.layout.splitRatio || 0.5;
@@ -77,12 +80,15 @@ export function SplitScreenPreview({
                 scrollSpeed={template.layout.scrollSpeed}
             />
         ) : (
-            <ScrollPreview 
+            <ScrollPreview
                 schema={schema}
                 template={template}
                 currentY={currentY}
                 columns={columns}
                 overrideMap={overrideMap}
+                animationMap={emptyAnimationMap}
+                scale={1}
+                canvasRef={dummyCanvasRef}
             />
         )}
         

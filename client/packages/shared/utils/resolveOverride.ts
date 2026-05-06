@@ -4,7 +4,7 @@
 //  to apply per-element overrides from the VideoDeliverable context.
 // ============================================================
 
-import type { ElementOverride, StyleOverride } from '../types/project.types';
+import type { AnimationAsset, ElementOverride, StyleOverride } from '../types/project.types';
 
 /**
  * Lookup table for quick element ID → override resolution.
@@ -63,6 +63,46 @@ export function getOverride(
   level: 'department' | 'role' | 'entry',
   elementId?: string,
 ): StyleOverride | undefined {
+  if (!elementId) return undefined;
+  return map[level].get(elementId);
+}
+
+/**
+ * Lookup table for quick element ID → AnimationAsset resolution.
+ * Mirrors OverrideMap / buildOverrideMap for animation assets.
+ */
+export interface AnimationAssetMap {
+  department: Map<string, AnimationAsset>;
+  role: Map<string, AnimationAsset>;
+  entry: Map<string, AnimationAsset>;
+}
+
+export function buildAnimationMap(
+  departmentOverrides?: ElementOverride[],
+  roleOverrides?: ElementOverride[],
+  entryOverrides?: ElementOverride[],
+): AnimationAssetMap {
+  const toMap = (arr?: ElementOverride[]) => {
+    const map = new Map<string, AnimationAsset>();
+    if (arr) {
+      for (const o of arr) {
+        if (o.animationAsset) map.set(String(o.targetId), o.animationAsset);
+      }
+    }
+    return map;
+  };
+  return {
+    department: toMap(departmentOverrides),
+    role: toMap(roleOverrides),
+    entry: toMap(entryOverrides),
+  };
+}
+
+export function getAnimationAsset(
+  map: AnimationAssetMap,
+  level: 'department' | 'role' | 'entry',
+  elementId?: string,
+): AnimationAsset | undefined {
   if (!elementId) return undefined;
   return map[level].get(elementId);
 }

@@ -94,6 +94,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
       departmentOverrides,
       roleOverrides,
       entryOverrides,
+      freeElements,
       videoName,
       baseTemplateId
     } = req.body;
@@ -112,6 +113,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
     if (departmentOverrides) video.departmentOverrides = departmentOverrides;
     if (roleOverrides) video.roleOverrides = roleOverrides;
     if (entryOverrides) video.entryOverrides = entryOverrides;
+    if (freeElements !== undefined) video.freeElements = freeElements;
 
     await project.save();
 

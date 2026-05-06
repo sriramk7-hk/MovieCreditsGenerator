@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { FadedInput } from '@/components/ui/faded-input';
 
 import { useProjectStore } from '../../store/projectStore';
-import { Plus, X, ChevronDown } from "lucide-react"
+import { Plus, X, ChevronDown, Sparkles } from "lucide-react"
 
 // ---- Flatten schema into a typed flat item list ----
 type FlatItem =
@@ -62,8 +62,8 @@ function useVirtualWindow(itemCount: number, heights: number[], containerHeight:
 
 
 // ---- Row Components ----
-function DeptRow({ dept, isSelected, isExpanded, hasOverride, onSelect, onAddRole, onDelete, onMove, onToggle }: {
-  dept: Department; isSelected: boolean; isExpanded: boolean; hasOverride: boolean;
+function DeptRow({ dept, isSelected, isExpanded, hasOverride, hasAnimation, onSelect, onAddRole, onDelete, onMove, onToggle }: {
+  dept: Department; isSelected: boolean; isExpanded: boolean; hasOverride: boolean; hasAnimation: boolean;
   onSelect: (id: string, type: 'dept') => void;
   onAddRole: (deptId: string) => void;
   onDelete: (deptId: string) => void;
@@ -127,8 +127,15 @@ function DeptRow({ dept, isSelected, isExpanded, hasOverride, onSelect, onAddRol
       )}
       <span style={{ marginLeft: isExpanded ? 'auto' : 8, fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>Order {dept.order}</span>
 
-      <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
-        {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
+      <div style={{ display: 'flex', gap: 4, marginLeft: 16, alignItems: 'center' }} onClick={e => e.stopPropagation()}>
+        {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 4 }}>✦</span>}
+        {hasAnimation && <button
+          onClick={() => onSelect(id, 'dept')}
+          title={hasAnimation ? 'Has animation asset' : 'Add animation asset'}
+          style={{ padding: '4px 6px', background: 'transparent', border: 'none', cursor: 'pointer', color: hasAnimation ? 'var(--gold-30)' : 'var(--border-subtle)', display: 'flex', alignItems: 'center' }}
+        >
+          <Sparkles size={13} />
+        </button>}
         <button onClick={() => onAddRole(id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
         <button onClick={() => onDelete(id)} style={{ padding: '4px 8px', fontSize: 12, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
@@ -136,8 +143,8 @@ function DeptRow({ dept, isSelected, isExpanded, hasOverride, onSelect, onAddRol
   );
 }
 
-function RoleRow({ role, isSelected, isExpanded, hasOverride, onSelect, onAddEntry, onDelete, onMove, onToggle }: {
-  role: Role; isSelected: boolean; isExpanded: boolean; hasOverride: boolean;
+function RoleRow({ role, isSelected, isExpanded, hasOverride, hasAnimation, onSelect, onAddEntry, onDelete, onMove, onToggle }: {
+  role: Role; isSelected: boolean; isExpanded: boolean; hasOverride: boolean; hasAnimation: boolean;
   onSelect: (id: string, type: 'role') => void;
   onAddEntry: (roleId: string) => void;
   onDelete: (roleId: string) => void;
@@ -201,8 +208,15 @@ function RoleRow({ role, isSelected, isExpanded, hasOverride, onSelect, onAddEnt
         {role.entries.length} {role.entries.length === 1 ? 'entry' : 'entries'}
       </span>
 
-      <div style={{ display: 'flex', gap: 4, marginLeft: 16 }} onClick={e => e.stopPropagation()}>
-        {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8, alignSelf: 'center' }}>✦</span>}
+      <div style={{ display: 'flex', gap: 4, marginLeft: 16, alignItems: 'center' }} onClick={e => e.stopPropagation()}>
+        {hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 4 }}>✦</span>}
+        {hasAnimation && <button
+          onClick={() => onSelect(id, 'role')}
+          title={hasAnimation ? 'Has animation asset' : 'Add animation asset'}
+          style={{ padding: '2px 4px', background: 'transparent', border: 'none', cursor: 'pointer', color: hasAnimation ? 'var(--gold-30)' : 'var(--border-subtle)', display: 'flex', alignItems: 'center' }}
+        >
+          <Sparkles size={12} />
+        </button>}
         <button onClick={() => onAddEntry(id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
         <button onClick={() => onDelete(id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
@@ -210,7 +224,7 @@ function RoleRow({ role, isSelected, isExpanded, hasOverride, onSelect, onAddEnt
   );
 }
 
-function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }: { entry: CreditEntry; isSelected: boolean; hasOverride: boolean; onSelect: (id: string) => void; onDelete: (entryId: string) => void; onMove: (draggedId: string, targetId: string, type: 'entry') => void }) {
+function EntryRow({ entry, isSelected, hasOverride, hasAnimation, onSelect, onDelete, onMove }: { entry: CreditEntry; isSelected: boolean; hasOverride: boolean; hasAnimation: boolean; onSelect: (id: string) => void; onDelete: (entryId: string) => void; onMove: (draggedId: string, targetId: string, type: 'entry') => void }) {
   return (
     <div
       draggable
@@ -289,7 +303,14 @@ function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }
 
       <div style={{ display: 'flex', gap: 4, marginLeft: 'auto', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
         {entry.flagged && <Badge variant="warning" className="text-[10px] mr-2">⚠ Flagged</Badge>}
-        {!entry.flagged && hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 8 }}>✦</span>}
+        {!entry.flagged && hasOverride && <span style={{ fontSize: 10, color: 'var(--gold-40)', marginRight: 4 }}>✦</span>}
+        {hasAnimation && <button
+          onClick={() => onSelect(entry._id || entry.id)}
+          title={hasAnimation ? 'Has animation asset' : 'Add animation asset'}
+          style={{ padding: '2px 4px', background: 'transparent', border: 'none', cursor: 'pointer', color: hasAnimation ? 'var(--gold-30)' : 'var(--border-subtle)', display: 'flex', alignItems: 'center' }}
+        >
+          <Sparkles size={12} />
+        </button>}
         <button onClick={() => onDelete(entry._id || entry.id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
     </div>
@@ -346,6 +367,13 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
     return !!overridesArray?.find((o: any) => o.targetId === id);
   }, [activeVideo]);
 
+  const checkAnimation = useCallback((id: string, type: 'department' | 'role' | 'entry') => {
+    if (!activeVideo) return false;
+    const arrayName = `${type}Overrides` as keyof typeof activeVideo;
+    const overridesArray = activeVideo[arrayName] as any[];
+    return !!overridesArray?.find((o: any) => o.targetId === id)?.animationAsset;
+  }, [activeVideo]);
+
   const handleSelect = (id: string, type: 'entry' | 'role' | 'dept') => {
     if (selectedItem?.id === id && selectedItem?.type === type) {
       setSelectedItem(null);
@@ -399,6 +427,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       isSelected={(item.dept._id || item.dept.id) === selectedItem?.id && selectedItem?.type === 'dept'}
                       isExpanded={expandedDepts.has(item.dept._id || item.dept.id)}
                       hasOverride={checkOverride(item.dept._id || item.dept.id, 'department')}
+                      hasAnimation={checkAnimation(item.dept._id || item.dept.id, 'department')}
                       onSelect={handleSelect}
                       onToggle={toggleDept}
                       onAddRole={(deptId) => addRole(deptId, 'New Role')}
@@ -412,6 +441,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       isSelected={(item.role._id || item.role.id) === selectedItem?.id && selectedItem?.type === 'role'}
                       isExpanded={expandedRoles.has(item.role._id || item.role.id)}
                       hasOverride={checkOverride(item.role._id || item.role.id, 'role')}
+                      hasAnimation={checkAnimation(item.role._id || item.role.id, 'role')}
                       onSelect={handleSelect}
                       onToggle={toggleRole}
                       onAddEntry={(roleId) => addEntry(roleId, 'New Name')}
@@ -424,6 +454,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       entry={item.entry}
                       isSelected={(item.entry._id || item.entry.id) === selectedItem?.id && selectedItem?.type === 'entry'}
                       hasOverride={checkOverride(item.entry._id || item.entry.id, 'entry')}
+                      hasAnimation={checkAnimation(item.entry._id || item.entry.id, 'entry')}
                       onSelect={(id) => handleSelect(id, 'entry')}
                       onDelete={(entryId) => deleteEntry(entryId)}
                       onMove={moveItem}
