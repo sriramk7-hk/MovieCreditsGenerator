@@ -10,6 +10,7 @@ import { CreditModel, TemplateModel, ProjectModel } from '../models';
 
 import { RenderChunkJobData, RenderAssembleJobData, JobStatus } from '../types/job.types';
 import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
+import { mergeTemplate } from '@shared/utils/mergeTemplate';
 import { calculateLayout } from '../services/layout.service';
 
 import { bundle } from '@remotion/bundler';
@@ -85,17 +86,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
       id: 'default',
     };
 
-    // Deep merge modifications into base template
-    const template: TemplateObject = {
-      ...baseTemplate,
-      colors: { ...baseTemplate.colors, ...(video.templateModifications?.colors || {}) },
-      fonts: {
-        ...baseTemplate.fonts,
-        ...(video.templateModifications?.fonts || {})
-      },
-      spacing: { ...baseTemplate.spacing, ...(video.templateModifications?.spacing || {}) },
-      layout: { ...baseTemplate.layout, ...(video.templateModifications?.layout || {}) },
-    };
+    const template = mergeTemplate(baseTemplate as unknown as TemplateObject, video.templateModifications);
 
     // 3. Ensure bundle is ready
     const currentBundle = await ensureBundle();
@@ -130,8 +121,6 @@ const chunkWorker = new Worker<RenderChunkJobData>(
       compositionId = 'Kinetic';
     } else if (template.layout.layoutType === 'split-screen') {
       compositionId = 'SplitScreen';
-    } else if (layout.columns > 1) {
-      compositionId = 'MultiColumn';
     }
 
     const composition = await selectComposition({

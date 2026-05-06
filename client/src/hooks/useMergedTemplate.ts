@@ -1,10 +1,13 @@
+'use client';
+
 import { useMemo } from 'react';
 import type { TemplateObject } from '../types/template.types';
 import { useProjectStore } from '../store/projectStore';
+import { mergeTemplate } from '@shared/utils/mergeTemplate';
 
 /**
- * Derives a complete template configuration by deeply merging the base template
- * with the active VideoDeliverable's templateModifications from the ProjectStore.
+ * React hook — wraps the shared pure mergeTemplate in useMemo.
+ * Recomputes only when the base template or active video's modifications change.
  */
 export function useMergedTemplate(baseTemplate: TemplateObject | null): TemplateObject | null {
   const { project, activeVideoId } = useProjectStore();
@@ -13,17 +16,6 @@ export function useMergedTemplate(baseTemplate: TemplateObject | null): Template
 
   return useMemo(() => {
     if (!baseTemplate) return null;
-    return {
-      ...baseTemplate,
-      colors: { ...baseTemplate.colors, ...mods.colors },
-      fonts: {
-        departmentHeader: { ...baseTemplate.fonts.departmentHeader, ...mods.fonts?.departmentHeader },
-        roleTitle: { ...baseTemplate.fonts.roleTitle, ...mods.fonts?.roleTitle },
-        entryName: { ...baseTemplate.fonts.entryName, ...mods.fonts?.entryName },
-        characterName: { ...(baseTemplate.fonts.characterName || {}), ...(mods.fonts?.characterName || {}) },
-      },
-      layout: { ...baseTemplate.layout, ...mods.layout },
-      spacing: { ...baseTemplate.spacing, ...mods.spacing },
-    };
+    return mergeTemplate(baseTemplate, mods);
   }, [mods, baseTemplate]);
 }

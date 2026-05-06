@@ -19,7 +19,7 @@ const CreditEntrySchema = new Schema(
 
 const RoleSchema = new Schema(
   {
-    title: { type: String, required: true },
+    title: { type: String, default: '' },
     order: { type: Number, required: true },
     layoutType: { type: String, enum: ['block', 'inline'], default: 'block' },
     entries: [CreditEntrySchema],

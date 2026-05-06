@@ -89,7 +89,7 @@ function NumberField({ label, value, min = 8, max = 120, noMargin, onChange }: N
           onChange={(e) => onChange(parseInt(e.target.value))}
           style={{ flex: 1, accentColor: 'var(--gold-30)', height: 4 }}
         />
-        <input type="number" value={value}
+        <input type="text" inputMode='numeric' pattern="[0-9]*" value={value}
           onChange={(e) => onChange(parseInt(e.target.value) || min)}
           style={{ width: 45, background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-xs)', fontSize: 11, padding: '2px 4px', color: 'var(--text-primary)' }}
         />
@@ -184,6 +184,14 @@ export function StylePanel() {
     entryGap: mods.spacing?.entryGap ?? template?.spacing.entryGap ?? 12,
     topPadding: mods.spacing?.topPadding ?? template?.spacing.topPadding ?? 1080,
     bottomPadding: mods.spacing?.bottomPadding ?? template?.spacing.bottomPadding ?? 1080,
+  };
+  const currentImageStyle = {
+    maxWidth: mods.imageStyle?.maxWidth ?? template?.imageStyle?.maxWidth ?? 80,
+    maxHeight: mods.imageStyle?.maxHeight ?? template?.imageStyle?.maxHeight ?? 200,
+    borderRadius: mods.imageStyle?.borderRadius ?? template?.imageStyle?.borderRadius ?? 0,
+    opacity: mods.imageStyle?.opacity ?? template?.imageStyle?.opacity ?? 1,
+    objectFit: mods.imageStyle?.objectFit ?? template?.imageStyle?.objectFit ?? 'contain',
+    alignment: mods.imageStyle?.alignment ?? template?.imageStyle?.alignment ?? 'center',
   };
 
   // Sync CSS vars dynamically incorporating modifications
@@ -318,10 +326,8 @@ export function StylePanel() {
                 )}
 
                 {activeSelection.type === 'entry' && (activeSelection.data as any).type === 'image' && (
-                  <>
-                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, marginTop: 12 }}>
-                      Image URL
-                    </p>
+                  <div style={{ marginTop: 12, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Image URL</p>
                     <input
                       type="text"
                       value={(activeSelection.data as any).imageUrl || ''}
@@ -338,10 +344,39 @@ export function StylePanel() {
                         padding: '8px 10px',
                         fontSize: 13,
                         color: 'var(--text-primary)',
-                        fontFamily: 'inherit'
+                        fontFamily: 'inherit',
+                        marginBottom: 12,
                       }}
                     />
-                  </>
+                    <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8 }}>Image Overrides</p>
+                    <NumberField label="Max Width" value={currentOverride?.imageMaxWidth ?? currentImageStyle.maxWidth} min={10} max={800}
+                      onChange={(v) => handleOverrideChange({ imageMaxWidth: v })} />
+                    <NumberField label="Max Height (px)" value={currentOverride?.imageMaxHeight ?? currentImageStyle.maxHeight} min={40} max={800}
+                      onChange={(v) => handleOverrideChange({ imageMaxHeight: v })} />
+                    <NumberField label="Border Radius (px)" value={currentOverride?.imageBorderRadius ?? currentImageStyle.borderRadius} min={0} max={100}
+                      onChange={(v) => handleOverrideChange({ imageBorderRadius: v })} />
+                    <div style={{ marginBottom: 12 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Opacity</span>
+                        <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{((currentOverride?.imageOpacity ?? currentImageStyle.opacity) * 100).toFixed(0)}%</span>
+                      </div>
+                      <input type="range" min={0} max={100} value={Math.round((currentOverride?.imageOpacity ?? currentImageStyle.opacity) * 100)}
+                        onChange={(e) => handleOverrideChange({ imageOpacity: parseInt(e.target.value) / 100 })}
+                        style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }}
+                      />
+                    </div>
+                    <div style={{ marginBottom: 8 }}>
+                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Object Fit</p>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        {(['contain', 'cover', 'fill'] as const).map((fit) => (
+                          <Button key={fit} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                            variant={(currentOverride?.imageObjectFit ?? currentImageStyle.objectFit) === fit ? 'gold' : 'secondary'}
+                            onClick={() => handleOverrideChange({ imageObjectFit: fit })}
+                          >{fit}</Button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
@@ -515,6 +550,48 @@ export function StylePanel() {
         </div>
       </div>
 
+      <p className="section-label" style={{ marginBottom: 12 }}>Image Styles</p>
+      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+        <NumberField label="Max Width" value={currentImageStyle.maxWidth} min={10} max={800}
+          onChange={(v) => updateTemplateModifications({ imageStyle: { ...currentImageStyle, maxWidth: v } } as any)} />
+        <NumberField label="Max Height (px)" value={currentImageStyle.maxHeight} min={40} max={800}
+          onChange={(v) => updateTemplateModifications({ imageStyle: { ...currentImageStyle, maxHeight: v } } as any)} />
+        <NumberField label="Border Radius (px)" value={currentImageStyle.borderRadius} min={0} max={100}
+          onChange={(v) => updateTemplateModifications({ imageStyle: { ...currentImageStyle, borderRadius: v } } as any)} />
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Opacity</span>
+            <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{(currentImageStyle.opacity * 100).toFixed(0)}%</span>
+          </div>
+          <input type="range" min={0} max={100} value={Math.round(currentImageStyle.opacity * 100)}
+            onChange={(e) => updateTemplateModifications({ imageStyle: { ...currentImageStyle, opacity: parseInt(e.target.value) / 100 } } as any)}
+            style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }}
+          />
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Object Fit</p>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {(['contain', 'cover', 'fill'] as const).map((fit) => (
+              <Button key={fit} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                variant={currentImageStyle.objectFit === fit ? 'gold' : 'secondary'}
+                onClick={() => updateTemplateModifications({ imageStyle: { ...currentImageStyle, objectFit: fit } } as any)}
+              >{fit}</Button>
+            ))}
+          </div>
+        </div>
+        <div style={{ marginBottom: 4 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Alignment</p>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {(['left', 'center', 'right'] as const).map((align) => (
+              <Button key={align} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                variant={currentImageStyle.alignment === align ? 'gold' : 'secondary'}
+                onClick={() => updateTemplateModifications({ imageStyle: { ...currentImageStyle, alignment: align } } as any)}
+              >{align}</Button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <p className="section-label" style={{ marginBottom: 12 }}>Timing &amp; Layout</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
         {/* NOTE: Decision to implementit later */}
@@ -535,6 +612,36 @@ export function StylePanel() {
         </div> */}
 
 
+
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Default Columns</p>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {([1, 2, 3] as const).map((c) => (
+              <Button key={c} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
+                variant={currentLayout.columns === c ? 'gold' : 'secondary'}
+                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, columns: c } as any })}
+              >
+                {c} col
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Name Position</p>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {(['left', 'right'] as const).map((pos) => (
+              <Button key={pos} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
+                variant={currentLayout.characterPosition === pos ? 'gold' : 'secondary'}
+                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, characterPosition: pos } as any })}
+              >
+                {pos === 'left' ? '← Left' : 'Right →'}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginBottom: 16 }} />
 
         {(currentLayout.layoutType === 'scroll' || currentLayout.layoutType === 'split-screen') ? (
           <>

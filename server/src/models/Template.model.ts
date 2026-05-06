@@ -60,6 +60,16 @@ const TemplateModelSchema = new Schema(
         height: { type: Number, required: true },
       },
     },
+    imageStyle: {
+      maxWidth: Number,
+      maxHeight: Number,
+      borderRadius: Number,
+      opacity: Number,
+      objectFit: { type: String, enum: ['contain', 'cover', 'fill', 'none'], default: 'contain' },
+      alignment: { type: String, enum: ['left', 'center', 'right'], default: 'center' },
+      marginTop: Number,
+      marginBottom: Number,
+    },
     isBuiltIn: { type: Boolean, default: false },
   },
   { timestamps: true }

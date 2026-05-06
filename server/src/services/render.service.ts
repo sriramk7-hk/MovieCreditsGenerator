@@ -9,7 +9,8 @@ import {
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
-import { DEFAULT_TEMPLATE } from '../types/template.types';
+import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
+import { mergeTemplate } from '@shared/utils/mergeTemplate';
 import { calculateLayout } from './layout.service';
 
 // ---- BullMQ Queues ----
@@ -76,14 +77,7 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro
     id: 'default',
   };
 
-  // Resolve Template with Style Precedence: modifications > base
-  const template: any = {
-    ...baseTemplate,
-    colors: { ...baseTemplate.colors, ...(video.templateModifications?.colors || {}) },
-    fonts: { ...baseTemplate.fonts, ...(video.templateModifications?.fonts || {}) },
-    spacing: { ...baseTemplate.spacing, ...(video.templateModifications?.spacing || {}) },
-    layout: { ...baseTemplate.layout, ...(video.templateModifications?.layout || {}) },
-  };
+  const template = mergeTemplate(baseTemplate as unknown as TemplateObject, video.templateModifications);
 
   // 2. Calculate Layout
   const layout = calculateLayout(

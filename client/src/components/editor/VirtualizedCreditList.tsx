@@ -185,14 +185,18 @@ function RoleRow({ role, isSelected, isExpanded, hasOverride, onSelect, onAddEnt
       >
         <ChevronDown size={12} />
       </button>
-      <FadedInput
-        value={role.title}
-        onChange={(e) => useCreditsStore.getState().updateRoleTitle(id, e.target.value)}
-        onClick={(e) => e.stopPropagation()}
-        placeholder="Role Title (e.g. Director)"
-        wrapperStyle={{ flex: 1, minWidth: 0 }}
-        inputStyle={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
-      />
+      {role.entries.some(e => e.type === 'image') ? (
+        <span style={{ flex: 1, minWidth: 0, fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic' }}>Image block</span>
+      ) : (
+        <FadedInput
+          value={role.title}
+          onChange={(e) => useCreditsStore.getState().updateRoleTitle(id, e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          placeholder="Role Title (e.g. Director)"
+          wrapperStyle={{ flex: 1, minWidth: 0 }}
+          inputStyle={{ fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
+        />
+      )}
       <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>
         {role.entries.length} {role.entries.length === 1 ? 'entry' : 'entries'}
       </span>
@@ -235,35 +239,51 @@ function EntryRow({ entry, isSelected, hasOverride, onSelect, onDelete, onMove }
         transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
-      <div className='flex-column justify-items-start'>
-        <FadedInput
-          value={entry.name}
-          onChange={(e) => useCreditsStore.getState().updateEntryName(entry._id || entry.id, e.target.value)}
-          onClick={(e) => e.stopPropagation()}
-          placeholder="Actor Name"
-          wrapperStyle={{ width: '150px' }}
-          inputStyle={{
-            fontSize: 14,
-            color: hasOverride ? 'var(--gold-30)' : 'var(--text-primary)',
-            fontWeight: hasOverride ? 700 : 400,
-            background: 'transparent', border: 'none', outline: 'none',
-            width: '100%', paddingBottom: '3px',
-          }}
-        />
-        <FadedInput
-          value={entry.characterName || ''}
-          onChange={(e) => useCreditsStore.getState().updateEntryCharacterName(entry._id || entry.id, e.target.value)}
-          onClick={(e) => e.stopPropagation()}
-          placeholder="Character (optional)"
-          wrapperStyle={{ width: '150px' }}
-          inputStyle={{
-            fontSize: 13,
-            color: 'var(--text-secondary)',
-            fontStyle: 'italic',
-            background: 'transparent', border: 'none', outline: 'none',
-            width: '100%',
-          }}
-        />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {entry.type === 'image' && (
+          entry.imageUrl ? (
+            <img
+              src={entry.imageUrl}
+              alt="preview"
+              style={{ width: 32, height: 32, objectFit: 'contain', borderRadius: 3, border: '1px solid var(--border-subtle)', background: 'rgba(255,255,255,0.05)', flexShrink: 0 }}
+              onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.2'; }}
+            />
+          ) : (
+            <div style={{ width: 32, height: 32, borderRadius: 3, border: '1px dashed var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>🖼️</div>
+          )
+        )}
+        <div className='flex-column justify-items-start'>
+          <FadedInput
+            value={entry.name}
+            onChange={(e) => useCreditsStore.getState().updateEntryName(entry._id || entry.id, e.target.value)}
+            onClick={(e) => e.stopPropagation()}
+            placeholder={entry.type === 'image' ? 'Image label' : 'Actor Name'}
+            wrapperStyle={{ width: entry.type === 'image' ? '120px' : '150px' }}
+            inputStyle={{
+              fontSize: 14,
+              color: hasOverride ? 'var(--gold-30)' : 'var(--text-primary)',
+              fontWeight: hasOverride ? 700 : 400,
+              background: 'transparent', border: 'none', outline: 'none',
+              width: '100%', paddingBottom: '3px',
+            }}
+          />
+          {entry.type !== 'image' && (
+            <FadedInput
+              value={entry.characterName || ''}
+              onChange={(e) => useCreditsStore.getState().updateEntryCharacterName(entry._id || entry.id, e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              placeholder="Character (optional)"
+              wrapperStyle={{ width: '150px' }}
+              inputStyle={{
+                fontSize: 13,
+                color: 'var(--text-secondary)',
+                fontStyle: 'italic',
+                background: 'transparent', border: 'none', outline: 'none',
+                width: '100%',
+              }}
+            />
+          )}
+        </div>
       </div>
       {entry.note && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--text-muted)' }}>({entry.note})</span>}
 

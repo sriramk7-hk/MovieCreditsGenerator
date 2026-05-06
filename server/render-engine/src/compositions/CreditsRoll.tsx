@@ -1,5 +1,5 @@
 import React from 'react';
-import { useCurrentFrame, useVideoConfig, interpolate, Easing } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { Department } from '@shared/types/credit.types';
 import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
 import { TemplateObject } from '@shared/types/template.types';
@@ -15,6 +15,7 @@ export interface CreditsRollProps {
   scrollSpeed: number;    // pixels per second
   fps: number;
   departments: Department[];
+  columns?: number;       // global default column count (per-role overrides take precedence)
   departmentOverrides?: ElementOverride[];
   roleOverrides?: ElementOverride[];
   entryOverrides?: ElementOverride[];
@@ -24,6 +25,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
   template,
   scrollSpeed,
   departments,
+  columns,
   departmentOverrides,
   roleOverrides,
   entryOverrides,
@@ -31,23 +33,22 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
   const frame = useCurrentFrame();
   const { height, fps } = useVideoConfig();
 
-  const { colors, fonts, spacing, layout } = template;
+  const { colors, fonts, spacing, layout, imageStyle } = template;
 
   const overrideMap = React.useMemo(
     () => buildOverrideMap(departmentOverrides, roleOverrides, entryOverrides),
     [departmentOverrides, roleOverrides, entryOverrides]
   );
 
-  // Collect all unique fonts to load
+  console.log(overrideMap.role)
+
   const usedFonts = React.useMemo(() => {
     const set = new Set<string>();
-    // Template defaults
     set.add(fonts.departmentHeader.family);
     set.add(fonts.roleTitle.family);
     set.add(fonts.entryName.family);
     if (fonts.characterName?.family) set.add(fonts.characterName.family);
 
-    // Overrides
     overrideMap.department.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
     overrideMap.role.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
     overrideMap.entry.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
@@ -55,8 +56,8 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
     return Array.from(set);
   }, [fonts, overrideMap]);
 
-  // Smooth scroll from bottom (height) to top (-totalHeightPx)
   const translateY = height - (frame * scrollSpeed) / fps;
+  const defaultColumns = columns || layout.columns || 1;
 
   return (
     <div
@@ -79,17 +80,19 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
       >
         <div style={{ height: spacing.topPadding }} />
         {departments.map((dept) => {
-          const deptOverride = getOverride(overrideMap, 'department', dept._id || dept.id);
-
           return (
-            <div key={dept.id} style={{ marginBottom: spacing.departmentGap }}>
+            <div key={dept._id || dept.id}>
+              <div style={{ height: spacing.departmentGap }} />
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
                 {dept.roles.map((role) => {
                   const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+                  console.log(role._id, roleOverride)
                   const isInline = role.layoutType === 'inline';
+                  const roleCols = roleOverride?.columns || defaultColumns;
+                  const roleCharPos = roleOverride?.characterPosition || layout.characterPosition;
 
                   return (
-                    <div key={role.id} style={{
+                    <div key={role._id || role.id} style={{
                       marginBottom: spacing.roleGap,
                       flex: isInline ? '1 1 0' : '1 1 100%',
                       padding: isInline ? '0 20px' : 0
@@ -111,19 +114,17 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                           {role.title}
                         </div>
                       )}
-                      {/* Entries Grid */}
+                      {/* Entries Grid — per-role column count, matching front-end ScrollPreview */}
                       <div style={{
                         display: 'flex',
                         flexWrap: 'wrap',
                         justifyContent: 'center',
-                        maxWidth: (roleOverride?.columns || layout.columns) > 1 ? '85%' : '100%',
+                        maxWidth: roleCols > 1 ? '85%' : '100%',
                         margin: '0 auto'
                       }}>
                         {role.entries.map((entry, idx) => {
                           const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
-                          const roleCols = roleOverride?.columns || layout.columns;
                           const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
-                          const roleCharPos = roleOverride?.characterPosition || layout.characterPosition;
 
                           if (entry.type === 'image' && entry.imageUrl) {
                             return (
@@ -144,11 +145,8 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                   characterFontWeight={fonts.characterName?.weight}
                                   characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
                                   characterPosition={roleCharPos}
-                                  wrapperStyle={{
-                                    width: '100%',
-                                    margin: '20px 0',
-                                    marginBottom: 0
-                                  }}
+                                  imageStyle={imageStyle}
+                                  wrapperStyle={{ width: '100%', margin: '20px 0', marginBottom: 0 }}
                                 />
                                 {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
                               </React.Fragment>
@@ -175,6 +173,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                 characterFontWeight={fonts.characterName?.weight}
                                 characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
                                 characterPosition={roleCharPos}
+                                imageStyle={imageStyle}
                                 wrapperStyle={{
                                   width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
                                   marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,

@@ -60,9 +60,6 @@ export function ScrollPreview({
                 const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
                 const isInline = role.layoutType === 'inline';
 
-                console.log("ROLE OVERRIDE", roleOverride?.fontWeight);
-
-                console.log(role.title, "FONT WEIGHT", fontWeightToNumber(roleOverride?.fontWeight), template.fonts.roleTitle.weight)
                 return (
                   <div key={index} style={{
                     marginBottom: template.spacing.roleGap,
@@ -103,10 +100,22 @@ export function ScrollPreview({
                         const roleCharPos = roleOverride?.characterPosition || template.layout.characterPosition;
 
                         if (entry.type === 'image' && entry.imageUrl) {
+                          const imgStyle = template.imageStyle;
+                          const entryImgOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
                           return (
                             <React.Fragment key={idx}>
-                              <div style={{ width: '100%', display: 'flex', justifyContent: 'center', margin: '20px 0' }}>
-                                <img src={entry.imageUrl} alt={entry.name} style={{ maxWidth: '80%', maxHeight: 200, objectFit: 'contain' }} />
+                              <div style={{ width: '100%', display: 'flex', justifyContent: entryImgOverride?.imageObjectFit === 'fill' ? 'stretch' : (imgStyle?.alignment ?? 'center'), margin: `${imgStyle?.marginTop ?? 20}px 0 ${imgStyle?.marginBottom ?? 0}px` }}>
+                                <img
+                                  src={entry.imageUrl}
+                                  alt={entry.name}
+                                  style={{
+                                    maxWidth: entryImgOverride?.imageMaxWidth ?? imgStyle?.maxWidth ?? 200,
+                                    maxHeight: entryImgOverride?.imageMaxHeight ?? imgStyle?.maxHeight ?? 200,
+                                    borderRadius: entryImgOverride?.imageBorderRadius ?? imgStyle?.borderRadius ?? 0,
+                                    opacity: entryImgOverride?.imageOpacity ?? imgStyle?.opacity ?? 1,
+                                    objectFit: (entryImgOverride?.imageObjectFit ?? imgStyle?.objectFit ?? 'contain') as React.CSSProperties['objectFit'],
+                                  }}
+                                />
                               </div>
                               {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
                             </React.Fragment>

@@ -29,7 +29,7 @@ export function buildOverrideMap(
     const map = new Map<string, StyleOverride>();
     if (arr) {
       for (const o of arr) {
-        map.set(o.targetId, o.overrides);
+        map.set(String(o.targetId), o.overrides);
       }
     }
     return map;

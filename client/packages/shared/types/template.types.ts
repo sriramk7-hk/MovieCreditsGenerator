@@ -30,6 +30,17 @@ export interface SpacingConfig {
   bottomPadding: number;    // px at end of credits (blank trail-out)
 }
 
+export interface ImageStyleConfig {
+  maxWidth?: number;       // percentage (1-100)
+  maxHeight?: number;      // px
+  borderRadius?: number;   // px
+  opacity?: number;        // 0-1
+  objectFit?: 'contain' | 'cover' | 'fill' | 'none';
+  alignment?: 'left' | 'center' | 'right';
+  marginTop?: number;      // px
+  marginBottom?: number;   // px
+}
+
 export interface LayoutConfig {
   columns: 1 | 2 | 3;
   scrollSpeed: number;      // pixels per second
@@ -61,6 +72,7 @@ export interface TemplateObject {
   colors: ColorPalette;
   spacing: SpacingConfig;
   layout: LayoutConfig;
+  imageStyle?: ImageStyleConfig;
   isBuiltIn: boolean;
   createdAt: string;
   updatedAt: string;

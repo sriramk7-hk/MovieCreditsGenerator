@@ -19,6 +19,11 @@ const StyleOverrideSchema = new Schema(
     offsetY: Number,
     columns: { type: Number, enum: [1, 2, 3] },
     characterPosition: { type: String, enum: ['left', 'right'] },
+    imageMaxWidth: Number,
+    imageMaxHeight: Number,
+    imageBorderRadius: Number,
+    imageOpacity: Number,
+    imageObjectFit: { type: String, enum: ['contain', 'cover', 'fill', 'none'] },
   },
   { _id: false }
 );

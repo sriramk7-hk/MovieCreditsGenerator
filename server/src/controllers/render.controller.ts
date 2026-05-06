@@ -5,7 +5,8 @@ import { ProjectModel } from '../models/Project.model';
 import { calculateLayout } from '../services/layout.service';
 import { enqueueRenderJob } from '../services/render.service';
 import { createError } from '../middleware/error.middleware';
-import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
+import { TemplateObject } from '../types/template.types';
+import { mergeTemplate } from '@shared/utils/mergeTemplate';
 import { v4 as uuidv4 } from 'uuid';
 
 type AuthRequest = Request & { userId: string; plan: 'basic' | 'pro' };
@@ -45,15 +46,7 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
     const dbTemplate = await TemplateModel.findById(video.baseTemplateId);
     if (!dbTemplate) throw createError('Base Template not found', 404);
     
-    // Merge modifications deeply to preserve base settings
-    const baseTemplate = dbTemplate.toObject();
-    const template: any = {
-      ...baseTemplate,
-      colors: { ...baseTemplate.colors, ...(video.templateModifications?.colors || {}) },
-      fonts: { ...baseTemplate.fonts, ...(video.templateModifications?.fonts || {}) },
-      spacing: { ...baseTemplate.spacing, ...(video.templateModifications?.spacing || {}) },
-      layout: { ...baseTemplate.layout, ...(video.templateModifications?.layout || {}) },
-    };
+    const template = mergeTemplate(dbTemplate.toObject() as unknown as TemplateObject, video.templateModifications);
 
     // Calculate layout
     const layout = calculateLayout(
@@ -124,14 +117,7 @@ export async function previewLayout(req: Request, res: Response, next: NextFunct
     const dbTemplate = await TemplateModel.findById(video.baseTemplateId);
     if (!dbTemplate) throw createError('Base Template not found', 404);
 
-    const baseTemplate = dbTemplate.toObject();
-    const template: any = {
-      ...baseTemplate,
-      colors: { ...baseTemplate.colors, ...(video.templateModifications?.colors || {}) },
-      fonts: { ...baseTemplate.fonts, ...(video.templateModifications?.fonts || {}) },
-      spacing: { ...baseTemplate.spacing, ...(video.templateModifications?.spacing || {}) },
-      layout: { ...baseTemplate.layout, ...(video.templateModifications?.layout || {}) },
-    };
+    const template = mergeTemplate(dbTemplate.toObject() as unknown as TemplateObject, video.templateModifications);
 
     const layout = calculateLayout(
       credit.toObject() as Parameters<typeof calculateLayout>[0],

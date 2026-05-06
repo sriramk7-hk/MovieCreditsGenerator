@@ -156,7 +156,7 @@ function addQueueEvents() {
 
 async function InitializeServer() {
     await seedBuiltInTemplates();
-    // await seedMassiveCredits();
+    await seedMassiveCredits();
     addQueueEvents();
 }
 

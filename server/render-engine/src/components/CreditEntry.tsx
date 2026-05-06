@@ -1,6 +1,7 @@
 import React from 'react';
 import { CreditEntry as CreditEntryType } from '@shared/types/credit.types';
 import { StyleOverride } from '@shared/types/project.types';
+import { ImageStyleConfig } from '@shared/types/template.types';
 import { getFontFamily } from './FontLoader';
 import { fontWeightToNumber } from '@shared/utils/resolveOverride';
 
@@ -23,6 +24,7 @@ interface Props {
   characterTextDecoration?: 'none' | 'underline' | 'line-through';
   fontWeight?: number;
   characterPosition?: 'left' | 'right';
+  imageStyle?: ImageStyleConfig;
 }
 
 export const CreditEntry: React.FC<Props> = ({
@@ -30,7 +32,7 @@ export const CreditEntry: React.FC<Props> = ({
   defaultFontStyle = 'normal', defaultTextDecoration = 'none',
   overrideStyle, wrapperStyle, characterColor, characterFontFamily, fontWeight,
   characterFontSize, characterFontStyle, characterFontWeight, characterTextDecoration = 'none',
-  characterPosition = 'right'
+  characterPosition = 'right', imageStyle,
 }) => {
   const override = overrideStyle ?? {};
 
@@ -56,7 +58,19 @@ export const CreditEntry: React.FC<Props> = ({
       }}
     >
       {entry.type === 'image' && entry.imageUrl ? (
-        <img src={entry.imageUrl} style={{ maxWidth: '80%', maxHeight: 200, objectFit: 'contain' }} />
+        <img
+          src={entry.imageUrl}
+          alt={entry.name || ''}
+          style={{
+            maxWidth: override.imageMaxWidth ?? imageStyle?.maxWidth ?? 200,
+            maxHeight: override.imageMaxHeight ?? imageStyle?.maxHeight ?? 200,
+            borderRadius: override.imageBorderRadius ?? imageStyle?.borderRadius ?? 0,
+            opacity: override.imageOpacity ?? imageStyle?.opacity ?? 1,
+            objectFit: (override.imageObjectFit ?? imageStyle?.objectFit ?? 'contain') as React.CSSProperties['objectFit'],
+            display: 'block',
+            margin: `${imageStyle?.marginTop ?? 0}px auto ${imageStyle?.marginBottom ?? 0}px`,
+          }}
+        />
       ) : (
         <>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 12 }}>

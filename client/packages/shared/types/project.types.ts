@@ -14,6 +14,11 @@ export interface StyleOverride {
   offsetY?: number;
   columns?: 1 | 2 | 3;
   characterPosition?: 'left' | 'right';
+  imageMaxWidth?: number;
+  imageMaxHeight?: number;
+  imageBorderRadius?: number;
+  imageOpacity?: number;
+  imageObjectFit?: 'contain' | 'cover' | 'fill' | 'none';
 }
 
 export interface ElementOverride {

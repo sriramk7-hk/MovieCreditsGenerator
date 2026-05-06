@@ -237,6 +237,7 @@ export const useCreditsStore = create<CreditsState>()(
             const role = dept.roles.find((r) => (r._id || r.id) === roleId);
             if (role) {
               const newId = `entry_${Date.now()}`;
+              role.title = '';
               role.entries.push({ id: newId, type: 'image', name: 'Production Logo', imageUrl });
               state.schema.totalEntries += 1;
               state.isDirty = true;
