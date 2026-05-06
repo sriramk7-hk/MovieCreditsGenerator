@@ -12,6 +12,9 @@ export interface StyleOverride {
   isHighlighted?: boolean;
   offsetX?: number;
   offsetY?: number;
+  zIndex?: number;
+  position?: 'left' | 'right' | 'top' | 'bottom';
+  isFixed?: boolean;
   columns?: 1 | 2 | 3;
   characterPosition?: 'left' | 'right';
   imageMaxWidth?: number;

@@ -15,8 +15,11 @@ const StyleOverrideSchema = new Schema(
     letterSpacing: Number,
     textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
     isHighlighted: Boolean,
-    offsetX: Number, // Only used when a user manually drags an element
-    offsetY: Number,
+    offsetX: { type: Number, default: 0 },
+    offsetY: { type: Number, default: 0 },
+    zIndex: { type: Number, default: 1 },
+    position: { type: String, enum: ['left', 'right', 'top', 'bottom'], default: 'left' },
+    isFixed: { type: Boolean, default: false },
     columns: { type: Number, enum: [1, 2, 3] },
     characterPosition: { type: String, enum: ['left', 'right'] },
     imageMaxWidth: Number,

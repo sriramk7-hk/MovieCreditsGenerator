@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { subscribeWithSelector } from 'zustand/middleware';
 import type { CreditSchema } from '@shared/types/credit.types';
+import { generateObjectId } from '@shared/utils/positionUtils';
 
 export type SelectedItem = { id: string; type: 'entry' | 'role' | 'dept' } | null;
 
@@ -138,8 +139,7 @@ export const useCreditsStore = create<CreditsState>()(
           for (const dept of state.schema.departments) {
             const role = dept.roles.find((r) => (r._id || r.id) === roleId);
             if (role) {
-              const newId = `entry_${Date.now()}`;
-              role.entries.push({ id: newId, name });
+              role.entries.push({ _id: generateObjectId(), name });
               state.schema.totalEntries += 1;
               state.isDirty = true;
               return;
@@ -169,7 +169,7 @@ export const useCreditsStore = create<CreditsState>()(
           const dept = state.schema.departments.find(d => (d._id || d.id) === deptId);
           if (dept) {
             dept.roles.push({
-              id: `role_${Date.now()}`,
+              _id: generateObjectId(),
               title,
               order: dept.roles.length,
               entries: []
@@ -197,7 +197,7 @@ export const useCreditsStore = create<CreditsState>()(
         set((state) => {
           if (!state.schema) return;
           state.schema.departments.push({
-            id: `dept_${Date.now()}`,
+            _id: generateObjectId(),
             name,
             order: state.schema.departments.length,
             roles: []
@@ -236,9 +236,8 @@ export const useCreditsStore = create<CreditsState>()(
           for (const dept of state.schema.departments) {
             const role = dept.roles.find((r) => (r._id || r.id) === roleId);
             if (role) {
-              const newId = `entry_${Date.now()}`;
               role.title = '';
-              role.entries.push({ id: newId, type: 'image', name: 'Production Logo', imageUrl });
+              role.entries.push({ _id: generateObjectId(), type: 'image', name: 'Production Logo', imageUrl });
               state.schema.totalEntries += 1;
               state.isDirty = true;
               return;

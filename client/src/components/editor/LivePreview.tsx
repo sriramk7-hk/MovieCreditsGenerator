@@ -25,7 +25,7 @@ export function LivePreview({
   const template = customTemplate;
   const layout = customLayout;
 
-  const { project, activeVideoId } = useProjectStore();
+  const { project, activeVideoId, setElementOverride } = useProjectStore();
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
 
   // Build override map from the active video deliverable
@@ -157,12 +157,16 @@ export function LivePreview({
             pointerEvents: 'none' // Don't block controls
         }}>
             {layoutType === 'scroll' ? (
-                <ScrollPreview 
+                <ScrollPreview
                     schema={schema}
                     template={template}
                     currentY={currentY}
                     columns={columns}
                     overrideMap={overrideMap}
+                    scale={scale}
+                    onImageDrag={(entryId, offsetX, offsetY) =>
+                      setElementOverride('entry', entryId, { offsetX, offsetY })
+                    }
                 />
             ) : layoutType === 'kinetic' ? (
                 <KineticPreview 

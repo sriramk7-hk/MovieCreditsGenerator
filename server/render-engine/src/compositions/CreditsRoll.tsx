@@ -6,6 +6,7 @@ import { TemplateObject } from '@shared/types/template.types';
 import { FontLoader, getFontFamily } from '../components/FontLoader';
 import { ElementOverride } from '@shared/types/project.types';
 import { buildOverrideMap, getOverride, resolveStyle, fontWeightToNumber } from '@shared/utils/resolveOverride';
+import { offsetTransform, fixedAnchorStyle } from '@shared/utils/positionUtils';
 
 export interface CreditsRollProps {
   creditId: string;
@@ -40,8 +41,6 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
     [departmentOverrides, roleOverrides, entryOverrides]
   );
 
-  console.log(overrideMap.role)
-
   const usedFonts = React.useMemo(() => {
     const set = new Set<string>();
     set.add(fonts.departmentHeader.family);
@@ -59,6 +58,76 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
   const translateY = height - (frame * scrollSpeed) / fps;
   const defaultColumns = columns || layout.columns || 1;
 
+  // Collect isFixed elements for the overlay pass
+  const fixedElements: React.ReactNode[] = [];
+
+  departments.forEach((dept) => {
+    const deptOverride = getOverride(overrideMap, 'department', dept._id || dept.id);
+    if (deptOverride?.isFixed) {
+      fixedElements.push(
+        <div key={`fixed-dept-${dept._id || dept.id}`} style={fixedAnchorStyle(deptOverride)}>
+          <div style={{
+            color: resolveStyle(deptOverride, 'color', colors.departmentHeader),
+            fontFamily: getFontFamily(resolveStyle(deptOverride, 'fontFamily', fonts.departmentHeader.family)),
+            fontSize: resolveStyle(deptOverride, 'fontSize', fonts.departmentHeader.size),
+          }}>
+            {dept.name}
+          </div>
+        </div>
+      );
+    }
+
+    dept.roles.forEach((role) => {
+      const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
+      if (roleOverride?.isFixed) {
+        fixedElements.push(
+          <div key={`fixed-role-${role._id || role.id}`} style={fixedAnchorStyle(roleOverride)}>
+            <div style={{
+              color: resolveStyle(roleOverride, 'color', colors.roleTitle),
+              fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
+              fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
+            }}>
+              {role.title}
+            </div>
+          </div>
+        );
+      }
+
+      role.entries.forEach((entry) => {
+        const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
+        if (!entryOverride?.isFixed) return;
+        const roleCols = roleOverride?.columns || defaultColumns;
+        const roleCharPos = roleOverride?.characterPosition || layout.characterPosition;
+
+        fixedElements.push(
+          <div key={`fixed-entry-${entry._id || entry.id}`} style={fixedAnchorStyle(entryOverride)}>
+            <CreditEntryComp
+              entry={entry}
+              color={resolveStyle(entryOverride, 'color', colors.entryName)}
+              lineHeight={spacing.lineHeight}
+              entryGap={spacing.entryGap}
+              fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+              fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
+              defaultFontSize={fonts.entryName.size}
+              defaultFontStyle={fonts.entryName.style}
+              defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
+              overrideStyle={entryOverride}
+              characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
+              characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
+              characterFontSize={fonts.characterName?.size}
+              characterFontStyle={fonts.characterName?.style}
+              characterFontWeight={fonts.characterName?.weight}
+              characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
+              characterPosition={roleCharPos}
+              imageStyle={imageStyle}
+              wrapperStyle={{ width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%' }}
+            />
+          </div>
+        );
+      });
+    });
+  });
+
   return (
     <div
       style={{
@@ -70,6 +139,8 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
       }}
     >
       <FontLoader fonts={usedFonts} />
+
+      {/* Scrolling layer */}
       <div
         style={{
           position: 'absolute',
@@ -80,13 +151,16 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
       >
         <div style={{ height: spacing.topPadding }} />
         {departments.map((dept) => {
+          const deptOverride = getOverride(overrideMap, 'department', dept._id || dept.id);
+          if (deptOverride?.isFixed) return null;
+
           return (
-            <div key={dept._id || dept.id}>
+            <div key={dept._id || dept.id} style={offsetTransform(deptOverride)}>
               <div style={{ height: spacing.departmentGap }} />
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
                 {dept.roles.map((role) => {
                   const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
-                  console.log(role._id, roleOverride)
+                  if (roleOverride?.isFixed) return null;
                   const isInline = role.layoutType === 'inline';
                   const roleCols = roleOverride?.columns || defaultColumns;
                   const roleCharPos = roleOverride?.characterPosition || layout.characterPosition;
@@ -95,7 +169,8 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                     <div key={role._id || role.id} style={{
                       marginBottom: spacing.roleGap,
                       flex: isInline ? '1 1 0' : '1 1 100%',
-                      padding: isInline ? '0 20px' : 0
+                      padding: isInline ? '0 20px' : 0,
+                      ...offsetTransform(roleOverride),
                     }}>
                       {role.title && (
                         <div
@@ -105,7 +180,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                             fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
                             fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'normal'),
                             textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
-                            fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)),
+                            fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)) ?? undefined,
                             height: spacing.lineHeight,
                             lineHeight: `${spacing.lineHeight}px`,
                             marginBottom: spacing.entryGap,
@@ -120,10 +195,11 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                         flexWrap: 'wrap',
                         justifyContent: 'center',
                         maxWidth: roleCols > 1 ? '85%' : '100%',
-                        margin: '0 auto'
+                        margin: '0 auto',
                       }}>
                         {role.entries.map((entry, idx) => {
                           const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
+                          if (entryOverride?.isFixed) return null;
                           const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
 
                           if (entry.type === 'image' && entry.imageUrl) {
@@ -135,7 +211,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                   lineHeight={spacing.lineHeight}
                                   entryGap={spacing.entryGap}
                                   fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-                                  fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight))}
+                                  fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
                                   defaultFontSize={fonts.entryName.size}
                                   defaultFontStyle={fonts.entryName.style}
                                   defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
@@ -146,7 +222,12 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                   characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
                                   characterPosition={roleCharPos}
                                   imageStyle={imageStyle}
-                                  wrapperStyle={{ width: '100%', margin: '20px 0', marginBottom: 0 }}
+                                  wrapperStyle={{
+                                    width: '100%',
+                                    margin: '20px 0',
+                                    marginBottom: 0,
+                                    ...offsetTransform(entryOverride),
+                                  }}
                                 />
                                 {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
                               </React.Fragment>
@@ -161,7 +242,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                 lineHeight={spacing.lineHeight}
                                 entryGap={spacing.entryGap}
                                 fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-                                fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight))}
+                                fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
                                 defaultFontSize={fonts.entryName.size}
                                 defaultFontStyle={fonts.entryName.style}
                                 defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
@@ -177,7 +258,8 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                 wrapperStyle={{
                                   width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
                                   marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
-                                  marginBottom: 0
+                                  marginBottom: 0,
+                                  ...offsetTransform(entryOverride),
                                 }}
                               />
                               {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
@@ -194,6 +276,13 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
         })}
         <div style={{ height: spacing.bottomPadding }} />
       </div>
+
+      {/* Fixed overlay — elements with isFixed: true, anchored to viewport edges */}
+      {fixedElements.length > 0 && (
+        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+          {fixedElements}
+        </div>
+      )}
     </div>
   );
 };
