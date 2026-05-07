@@ -31,22 +31,6 @@ const StyleOverrideSchema = new Schema(
   { _id: false }
 );
 
-// Instruction-driven animated graphic asset attached to a credit element
-const AnimationAssetSchema = new Schema(
-  {
-    assetUrl: { type: String, required: true },
-    animationType: { type: String, enum: ['rotate', 'pulse', 'fade-in'], default: 'rotate' },
-    speed: { type: Number, default: 0 },
-    iteration: { type: String, default: 'infinite' },
-    position: { type: String, enum: ['left', 'right', 'top', 'bottom'], default: 'left' },
-    x: { type: Number, default: 0 },
-    y: { type: Number, default: 0 },
-    width: Number,
-    height: Number,
-  },
-  { _id: false }
-);
-
 // Standalone element (image or animated asset) placed freely in the scroll flow
 const FreeElementSchema = new Schema(
   {
@@ -58,7 +42,7 @@ const FreeElementSchema = new Schema(
     width: Number,
     height: Number,
     fixed: { type: Boolean, default: false },
-    animationType: { type: String, enum: ['rotate', 'pulse', 'fade-in'], default: 'rotate' },
+    animationType: { type: String, enum: ['none', 'rotate', 'pulse', 'fade-in'], default: 'none' },
     speed: { type: Number, default: 45 },
     iteration: { type: String, default: 'infinite' },
   },
@@ -70,7 +54,6 @@ const ElementOverrideSchema = new Schema(
   {
     targetId: { type: Schema.Types.ObjectId, required: true },
     overrides: StyleOverrideSchema,
-    animationAsset: AnimationAssetSchema,
   },
   { _id: false }
 );

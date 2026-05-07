@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { subscribeWithSelector } from 'zustand/middleware';
-import type { AnimationAsset, FreeElement, ProjectSchema, VideoDeliverable, ElementOverride } from '@shared/types/project.types';
+import type { FreeElement, ProjectSchema, VideoDeliverable, ElementOverride } from '@shared/types/project.types';
 import type { TemplateObject } from '@shared/types/template.types';
 import { api } from '@/lib/api';
 
@@ -16,14 +16,12 @@ interface ProjectState {
   setActiveVideoId: (id: string) => void;
   setLoading: (loading: boolean) => void;
   markClean: () => void;
-  
+
   // Video Modifications
   updateTemplateModifications: (mods: Partial<TemplateObject>) => void;
   setBaseTemplate: (templateId: string) => void;
   setElementOverride: (type: 'department' | 'role' | 'entry', targetId: string, overrides: Partial<ElementOverride['overrides']>) => void;
   clearElementOverride: (type: 'department' | 'role' | 'entry', targetId: string) => void;
-  setAnimationAsset: (type: 'department' | 'role' | 'entry', targetId: string, patch: Partial<AnimationAsset>) => void;
-  clearAnimationAsset: (type: 'department' | 'role' | 'entry', targetId: string) => void;
   addFreeElement: (el: FreeElement) => void;
   updateFreeElement: (id: string, patch: Partial<FreeElement>) => void;
   removeFreeElement: (id: string) => void;
@@ -118,45 +116,6 @@ export const useProjectStore = create<ProjectState>()(
           if (overridesArray) {
             (video as any)[arrayName] = overridesArray.filter(o => o.targetId !== targetId);
             state.isDirty = true;
-          }
-        }),
-
-      setAnimationAsset: (type, targetId, patch) =>
-        set((state) => {
-          if (!state.project || !state.activeVideoId) return;
-          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
-          if (!video) return;
-
-          const arrayName = `${type}Overrides` as keyof VideoDeliverable;
-          let overridesArray = video[arrayName] as ElementOverride[];
-          if (!overridesArray) {
-            overridesArray = [];
-            (video as any)[arrayName] = overridesArray;
-          }
-
-          const existing = overridesArray.find(o => o.targetId === targetId);
-          if (existing) {
-            existing.animationAsset = { ...(existing.animationAsset ?? { assetUrl: '', animationType: 'rotate', speed: 45, iteration: 'infinite', position: 'left', x: 0, y: 0 }), ...patch };
-          } else {
-            overridesArray.push({ targetId, overrides: {}, animationAsset: { assetUrl: '', animationType: 'rotate', speed: 45, iteration: 'infinite', position: 'left', x: 0, y: 0, ...patch } });
-          }
-          state.isDirty = true;
-        }),
-
-      clearAnimationAsset: (type, targetId) =>
-        set((state) => {
-          if (!state.project || !state.activeVideoId) return;
-          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
-          if (!video) return;
-
-          const arrayName = `${type}Overrides` as keyof VideoDeliverable;
-          const overridesArray = video[arrayName] as ElementOverride[];
-          if (overridesArray) {
-            const entry = overridesArray.find(o => o.targetId === targetId);
-            if (entry) {
-              delete (entry as any).animationAsset;
-              state.isDirty = true;
-            }
           }
         }),
 

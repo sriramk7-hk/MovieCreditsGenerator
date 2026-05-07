@@ -11,7 +11,7 @@ import { CardPreview } from './CardPreview';
 import { ScrollPreview } from './ScrollPreview';
 import { KineticPreview } from './KineticPreview';
 import { SplitScreenPreview } from './SplitScreenPreview';
-import { buildOverrideMap, OverrideMap, buildAnimationMap, AnimationAssetMap } from '@shared/utils/resolveOverride';
+import { buildOverrideMap, OverrideMap } from '@shared/utils/resolveOverride';
 
 
 export function LivePreview({
@@ -31,14 +31,6 @@ export function LivePreview({
   // Build override map from the active video deliverable
   const overrideMap: OverrideMap = useMemo(() => {
     return buildOverrideMap(
-      activeVideo?.departmentOverrides,
-      activeVideo?.roleOverrides,
-      activeVideo?.entryOverrides,
-    );
-  }, [activeVideo?.departmentOverrides, activeVideo?.roleOverrides, activeVideo?.entryOverrides]);
-
-  const animationMap: AnimationAssetMap = useMemo(() => {
-    return buildAnimationMap(
       activeVideo?.departmentOverrides,
       activeVideo?.roleOverrides,
       activeVideo?.entryOverrides,
@@ -171,7 +163,6 @@ export function LivePreview({
                     currentY={currentY}
                     columns={columns}
                     overrideMap={overrideMap}
-                    animationMap={animationMap}
                     scale={scale}
                     canvasRef={containerRef}
                     onImageDrag={(entryId, offsetX, offsetY) =>

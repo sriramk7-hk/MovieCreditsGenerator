@@ -5,7 +5,7 @@ import { CreditSchema } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
 import { ScrollPreview } from './ScrollPreview';
 import { HorizontalTickerPreview } from './HorizontalTickerPreview';
-import { OverrideMap, buildAnimationMap } from '@shared/utils/resolveOverride';
+import { OverrideMap } from '@shared/utils/resolveOverride';
 
 interface SplitScreenPreviewProps {
   schema: CreditSchema;
@@ -26,7 +26,6 @@ export function SplitScreenPreview({
 }: SplitScreenPreviewProps) {
 
   const dummyCanvasRef = useRef<HTMLDivElement>(null);
-  const emptyAnimationMap = buildAnimationMap([], [], []);
 
   const position = template.layout.splitPosition || 'right';
   const ratio = template.layout.splitRatio || 0.5;
@@ -45,8 +44,8 @@ export function SplitScreenPreview({
   return (
     <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection }}>
       {/* Visual Content */}
-      <div style={{ 
-        flex: visualFlex, 
+      <div style={{
+        flex: visualFlex,
         width: isHorizontal ? '100%' : 'auto',
         height: isHorizontal ? 'auto' : '100%',
         background: 'linear-gradient(135deg, #111 0%, #000 100%)',
@@ -65,15 +64,15 @@ export function SplitScreenPreview({
       </div>
 
       {/* Credits Content */}
-      <div style={{ 
-          flex: creditsFlex, 
-          position: 'relative', 
+      <div style={{
+          flex: creditsFlex,
+          position: 'relative',
           overflow: 'hidden',
           width: isHorizontal ? '100%' : 'auto',
           height: isHorizontal ? 'auto' : '100%',
       }}>
         {isHorizontal ? (
-            <HorizontalTickerPreview 
+            <HorizontalTickerPreview
                 schema={schema}
                 template={template}
                 elapsed={elapsed}
@@ -86,16 +85,15 @@ export function SplitScreenPreview({
                 currentY={currentY}
                 columns={columns}
                 overrideMap={overrideMap}
-                animationMap={emptyAnimationMap}
                 scale={1}
                 canvasRef={dummyCanvasRef}
             />
         )}
-        
+
         {/* Subtle vignette for the credits side */}
-        <div style={{ 
-            position: 'absolute', inset: 0, 
-            background: isHorizontal 
+        <div style={{
+            position: 'absolute', inset: 0,
+            background: isHorizontal
                 ? 'linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.3) 100%)'
                 : 'linear-gradient(to right, rgba(0,0,0,0.3) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.3) 100%)',
             pointerEvents: 'none'

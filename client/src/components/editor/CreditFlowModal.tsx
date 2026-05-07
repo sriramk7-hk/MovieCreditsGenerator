@@ -1,123 +1,20 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useCreditsStore } from '../../store/creditsStore';
 import { useProjectStore } from '../../store/projectStore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import type { Department, Role, CreditEntry } from '@shared/types/credit.types';
-import type { AnimationAsset, ElementOverride, VideoDeliverable } from '@shared/types/project.types';
-import { Sparkles, X as XIcon } from 'lucide-react';
-
-type AnimPendingEntry = { url: string; animationType: AnimationAsset['animationType'] };
-
-const ANIM_TYPES: AnimationAsset['animationType'][] = ['rotate', 'pulse', 'fade-in'];
 
 export function CreditFlowModal({ onClose }: { onClose: () => void }) {
   const { schema, moveItem, addDepartment, addRole, addEntry } = useCreditsStore();
-  const { project, activeVideoId, setAnimationAsset, clearAnimationAsset } = useProjectStore();
+  useProjectStore();
   const [mounted, setMounted] = useState(false);
   // Maps roleId -> pending image URL being typed before confirming
   const [pendingImageUrl, setPendingImageUrl] = useState<Record<string, string>>({});
-  // Maps "<level>-<id>" -> pending animation being configured before adding
-  const [animPending, setAnimPending] = useState<Record<string, AnimPendingEntry>>({});
-
-  const activeVideo = useMemo(
-    () => project?.videos.find(v => (v._id || v.id) === activeVideoId),
-    [project, activeVideoId],
-  );
-
-  function getAsset(level: 'department' | 'role' | 'entry', id: string): AnimationAsset | undefined {
-    const arr = activeVideo?.[`${level}Overrides` as keyof VideoDeliverable] as ElementOverride[] | undefined;
-    return arr?.find(o => o.targetId === id)?.animationAsset;
-  }
-
-  function openAnimPending(level: string, id: string) {
-    setAnimPending(p => ({ ...p, [`${level}-${id}`]: { url: '', animationType: 'rotate' } }));
-  }
-
-  function confirmAnim(level: 'department' | 'role' | 'entry', id: string) {
-    const key = `${level}-${id}`;
-    const p = animPending[key];
-    if (p?.url.trim()) {
-      setAnimationAsset(level, id, {
-        assetUrl: p.url.trim(),
-        animationType: p.animationType,
-        speed: p.animationType === 'rotate' ? 45 : p.animationType === 'pulse' ? 1 : 0.5,
-        iteration: 'infinite',
-        position: 'left',
-        x: 0,
-        y: 0,
-      });
-    }
-    setAnimPending(p2 => { const n = { ...p2 }; delete n[key]; return n; });
-  }
-
-  function cancelAnim(level: string, id: string) {
-    setAnimPending(p => { const n = { ...p }; delete n[`${level}-${id}`]; return n; });
-  }
 
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  // Inline animation chip — shown on each dept/role/entry header
-  function AnimChip({ level, id }: { level: 'department' | 'role' | 'entry'; id: string }) {
-    const key = `${level}-${id}`;
-    const asset = getAsset(level, id);
-    const pending = animPending[key];
-
-    if (pending !== undefined) {
-      return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }} onClick={e => e.stopPropagation()}>
-          <input
-            autoFocus
-            value={pending.url}
-            onChange={e => setAnimPending(p => ({ ...p, [key]: { ...p[key], url: e.target.value } }))}
-            onKeyDown={e => { if (e.key === 'Enter') confirmAnim(level, id); if (e.key === 'Escape') cancelAnim(level, id); }}
-            placeholder="Asset URL"
-            style={{ fontSize: 11, padding: '3px 7px', borderRadius: 'var(--r-xs)', border: '1px solid var(--border-gold)', background: 'var(--bg-canvas)', color: 'var(--text-primary)', outline: 'none', width: 150 }}
-          />
-          <select
-            value={pending.animationType}
-            onChange={e => setAnimPending(p => ({ ...p, [key]: { ...p[key], animationType: e.target.value as AnimationAsset['animationType'] } }))}
-            style={{ fontSize: 11, padding: '3px 5px', borderRadius: 'var(--r-xs)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', outline: 'none' }}
-          >
-            {ANIM_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <button onClick={() => confirmAnim(level, id)} style={{ padding: '3px 8px', background: 'var(--gold-40)', border: 'none', borderRadius: 'var(--r-xs)', color: '#000', fontSize: 11, cursor: 'pointer', fontWeight: 600 }}>✓</button>
-          <button onClick={() => cancelAnim(level, id)} style={{ padding: '3px 6px', background: 'transparent', border: 'none', color: 'var(--error)', fontSize: 12, cursor: 'pointer' }}>✕</button>
-        </div>
-      );
-    }
-
-    if (asset) {
-      return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }} onClick={e => e.stopPropagation()}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 'var(--r-xs)', background: 'var(--gold-30)', border: '1px solid var(--gold-40)', fontSize: 10,  fontWeight: 600 }}>
-            <Sparkles size={10} />
-            {asset.animationType}
-          </span>
-          <button
-            onClick={() => clearAnimationAsset(level, id)}
-            style={{ padding: '2px 5px', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-            title="Remove animation"
-          >
-            <XIcon size={11} />
-          </button>
-        </div>
-      );
-    }
-
-    return (
-      <button
-        onClick={() => openAnimPending(level, id)}
-        style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px', background: 'transparent', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--r-xs)', color: 'var(--text-muted)', fontSize: 11, cursor: 'pointer' }}
-      >
-        <Sparkles size={10} />
-        Anim
-      </button>
-    );
-  }
 
   if (!schema || !mounted) return null;
 
@@ -135,7 +32,7 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', background: 'var(--bg-canvas)', borderRadius: 'var(--r-lg)', border: '1px solid var(--border-subtle)', padding: 32, display: 'flex', flexDirection: 'column', gap: 40 }}>
-        {schema.departments.map((dept, dIdx) => (
+        {schema.departments.map((dept) => (
           <div
             key={dept._id || dept.id}
             draggable
@@ -164,11 +61,10 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
                 placeholder="Department Name (e.g. CAST)"
                 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gold-30)', textTransform: 'uppercase', letterSpacing: '0.1em', background: 'transparent', border: 'none', outline: 'none', width: '100%' }}
               />
-              <AnimChip level="department" id={dept._id || dept.id} />
             </div>
 
             <div className="scroll-area" style={{ display: 'flex', flexWrap: 'wrap', gap: 24, marginTop: 12, maxHeight: dept.roles.length > 3 ? 400 : 'none', overflowY: 'auto', paddingRight: dept.roles.length > 3 ? 12 : 0 }}>
-              {dept.roles.map((role, rIdx) => (
+              {dept.roles.map((role) => (
                 <div
                   key={role._id || role.id}
                   draggable
@@ -221,7 +117,6 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
                               </button>
                             </div>
                           )}
-                          <AnimChip level="role" id={roleId} />
                           <div>
                             {isPendingImg ? (
                               <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -277,7 +172,7 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
 
                   <div className="scroll-area" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: role.entries.length > 5 ? 200 : 'none', overflowY: 'auto', paddingRight: role.entries.length > 5 ? 8 : 0 }}>
 
-                    {role.entries.map((entry, eIdx) => (
+                    {role.entries.map((entry) => (
                       <div
                         key={entry._id || entry.id}
                         draggable
@@ -339,9 +234,6 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
                               />
                             </>
                           )}
-                        </div>
-                        <div onClick={e => e.stopPropagation()}>
-                          <AnimChip level="entry" id={entry._id || entry.id} />
                         </div>
                       </div>
                     ))}

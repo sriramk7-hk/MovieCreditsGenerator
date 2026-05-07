@@ -1,17 +1,5 @@
 import { TemplateObject } from './template.types';
 
-export interface AnimationAsset {
-  assetUrl: string;
-  animationType: 'rotate' | 'pulse' | 'fade-in';
-  speed: number;
-  iteration: string;  // 'infinite' or a numeric count as string e.g. '3'
-  position: 'left' | 'right' | 'top' | 'bottom';
-  x: number;          // translate-offset X from inline position (0 = no offset)
-  y: number;          // translate-offset Y from inline position (0 = no offset)
-  width?: number;
-  height?: number;
-}
-
 // Standalone element placed freely, not tied to any credit entry.
 // fixed=false (default): positioned within scroll content, travels with credits.
 // fixed=true: pinned to the canvas frame, stays still while credits scroll behind it.
@@ -24,7 +12,7 @@ export interface FreeElement {
   width?: number;
   height?: number;
   fixed?: boolean;      // true = pinned to canvas; false/undefined = scrolls with credits
-  animationType?: 'rotate' | 'pulse' | 'fade-in';
+  animationType?: 'none' | 'rotate' | 'pulse' | 'fade-in';
   speed?: number;
   iteration?: string;
 }
@@ -56,7 +44,6 @@ export interface StyleOverride {
 export interface ElementOverride {
   targetId: string; // The ObjectId of the Department, Role, or Entry
   overrides: StyleOverride;
-  animationAsset?: AnimationAsset;
 }
 
 export interface VideoDeliverable {

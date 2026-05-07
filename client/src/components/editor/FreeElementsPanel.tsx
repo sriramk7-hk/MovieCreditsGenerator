@@ -42,6 +42,7 @@ const PLACEMENT_OPTS = [
 ] as const;
 
 const ANIM_TYPE_OPTS = [
+  { value: 'none',    label: 'None'    },
   { value: 'rotate',  label: 'Rotate'  },
   { value: 'pulse',   label: 'Pulse'   },
   { value: 'fade-in', label: 'Fade In' },
@@ -147,29 +148,31 @@ function FreeElementRow({ el, onRemove, onUpdate }: {
               <FieldLabel>Animation</FieldLabel>
               <ToggleGroup
                 options={ANIM_TYPE_OPTS as { value: NonNullable<FreeElement['animationType']>; label: string }[]}
-                value={el.animationType ?? 'rotate'}
+                value={el.animationType ?? 'none'}
                 onChange={v => onUpdate({ animationType: v })}
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <FieldLabel>Speed</FieldLabel>
-                  <input type="number" value={el.speed ?? 45} min={0} step={5}
-                    onChange={e => onUpdate({ speed: parseFloat(e.target.value) || 0 })}
-                    style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
-                  />
+              {(el.animationType ?? 'none') !== 'none' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <FieldLabel>Speed</FieldLabel>
+                    <input type="number" value={el.speed ?? 45} min={0} step={5}
+                      onChange={e => onUpdate({ speed: parseFloat(e.target.value) || 0 })}
+                      style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <FieldLabel>Iter.</FieldLabel>
+                    <select value={el.iteration ?? 'infinite'} onChange={e => onUpdate({ iteration: e.target.value })}
+                      style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}>
+                      <option value="infinite">∞</option>
+                      <option value="1">1×</option>
+                      <option value="2">2×</option>
+                      <option value="3">3×</option>
+                      <option value="5">5×</option>
+                    </select>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <FieldLabel>Iter.</FieldLabel>
-                  <select value={el.iteration ?? 'infinite'} onChange={e => onUpdate({ iteration: e.target.value })}
-                    style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}>
-                    <option value="infinite">∞</option>
-                    <option value="1">1×</option>
-                    <option value="2">2×</option>
-                    <option value="3">3×</option>
-                    <option value="5">5×</option>
-                  </select>
-                </div>
-              </div>
+              )}
             </div>
           )}
 
@@ -231,7 +234,7 @@ export function FreeElementsPanel() {
       url,
       x: 760,
       y: 100,
-      ...(newType === 'animation' ? { animationType: 'rotate', speed: 45, iteration: 'infinite' } : {}),
+      ...(newType === 'animation' ? { animationType: 'none' as const, speed: 45, iteration: 'infinite' } : {}),
     };
     addFreeElement(el);
     setNewUrl('');
