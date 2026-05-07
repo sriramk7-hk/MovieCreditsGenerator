@@ -25,7 +25,7 @@ export function LivePreview({
   const template = customTemplate;
   const layout = customLayout;
 
-  const { project, activeVideoId, setElementOverride, updateFreeElement } = useProjectStore();
+  const { project, activeVideoId, setElementOverride, updateFreeElement, addFreeElement, setSelectedFreeElement, selectedFreeElementId } = useProjectStore();
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
 
   // Build override map from the active video deliverable
@@ -115,6 +115,18 @@ export function LivePreview({
       {/* Video Canvas Emulator */}
       <div
         ref={containerRef}
+        onClick={(e) => { if (e.target === e.currentTarget) setSelectedFreeElement(null); }}
+        onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const raw = e.dataTransfer.getData('application/x-media');
+          if (!raw) return;
+          const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
+          const rect = containerRef.current!.getBoundingClientRect();
+          const x = Math.round((e.clientX - rect.left) / scale);
+          const y = Math.round((e.clientY - rect.top) / scale);
+          addFreeElement({ id: Math.random().toString(36).slice(2, 10), url, type, x, y });
+        }}
         style={{
           width: '100%',
           aspectRatio: '16/9',
@@ -170,6 +182,9 @@ export function LivePreview({
                     }
                     freeElements={activeVideo?.freeElements}
                     onFreeElementDrag={(id, x, y) => updateFreeElement(id, { x, y })}
+                    selectedFreeElementId={selectedFreeElementId}
+                    onFreeElementSelect={(id) => setSelectedFreeElement(id)}
+                    onFreeElementResize={(id, width, height, x, y) => updateFreeElement(id, { width, height, x, y })}
                 />
             ) : layoutType === 'kinetic' ? (
                 <KineticPreview 

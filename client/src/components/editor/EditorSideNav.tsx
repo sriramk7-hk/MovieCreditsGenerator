@@ -2,14 +2,16 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { List, Palette, ChevronLeft, ChevronRight } from 'lucide-react';
+import { List, Palette, ChevronLeft, ChevronRight, Upload, LayoutGrid } from 'lucide-react';
 import { VirtualizedCreditList } from './VirtualizedCreditList';
 import { TemplateFinder } from './TemplateFinder';
 import { CreditFlowModal } from './CreditFlowModal';
+import { UploadsPanel } from './UploadsPanel';
+import { ElementsPanel } from './ElementsPanel';
 import { useCreditsStore } from '../../store/creditsStore';
 import { Button } from '@/components/ui/button';
 
-type Tab = 'credits' | 'templates';
+type Tab = 'credits' | 'templates' | 'uploads' | 'elements';
 
 export function EditorSideNav() {
   const [activeTab, setActiveTab] = useState<Tab | null>('credits');
@@ -18,9 +20,10 @@ export function EditorSideNav() {
   const { schema } = useCreditsStore();
 
   const tabs = [
-    { id: 'credits' as const, icon: List, label: 'Credits List' },
-    { id: 'templates' as const, icon: Palette, label: 'Templates' }
-
+    { id: 'credits' as const,   icon: List,        label: 'Credits List' },
+    { id: 'templates' as const, icon: Palette,     label: 'Templates'    },
+    { id: 'uploads' as const,   icon: Upload,      label: 'Uploads'      },
+    { id: 'elements' as const,  icon: LayoutGrid,  label: 'Elements'     },
   ];
 
   const currentTab = hoverTab || activeTab;
@@ -110,6 +113,8 @@ export function EditorSideNav() {
                 {currentTab === 'templates' && (
                   <TemplateFinder />
                 )}
+                {currentTab === 'uploads' && <UploadsPanel />}
+                {currentTab === 'elements' && <ElementsPanel />}
               </div>
             </div>
           </motion.div>

@@ -1,0 +1,208 @@
+'use client';
+
+import React from 'react';
+import { useProjectStore } from '../../store/projectStore';
+import type { FreeElement } from '@shared/types/project.types';
+import { Button } from '@/components/ui/button';
+
+const ANIM_TYPE_OPTS = [
+  { value: 'none',    label: 'None'    },
+  { value: 'rotate',  label: 'Rotate'  },
+  { value: 'pulse',   label: 'Pulse'   },
+  { value: 'fade-in', label: 'Fade In' },
+] as const;
+
+function FieldLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+      {children}
+    </span>
+  );
+}
+
+function ToggleGroup<T extends string>({
+  options, value, onChange,
+}: {
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div style={{ display: 'flex', gap: 4 }}>
+      {options.map(opt => (
+        <button
+          key={opt.value}
+          onClick={() => onChange(opt.value)}
+          style={{
+            flex: 1, padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
+            border: `1px solid ${value === opt.value ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
+            background: value === opt.value ? 'var(--gold-glow)' : 'transparent',
+            color: value === opt.value ? 'var(--gold-20)' : 'var(--text-muted)',
+            cursor: 'pointer', fontWeight: value === opt.value ? 600 : 400,
+          }}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function FreeElementInspector() {
+  const { project, activeVideoId, selectedFreeElementId, setSelectedFreeElement, updateFreeElement, removeFreeElement } = useProjectStore();
+
+  if (!selectedFreeElementId) return null;
+
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+  const el = activeVideo?.freeElements?.find(e => e.id === selectedFreeElementId);
+
+  if (!el) return null;
+
+  function patch(p: Partial<FreeElement>) {
+    updateFreeElement(selectedFreeElementId!, p);
+  }
+
+  function handleRemove() {
+    removeFreeElement(selectedFreeElementId!);
+    setSelectedFreeElement(null);
+  }
+
+  const hasAnimation = el.type === 'animation' && (el.animationType ?? 'none') !== 'none';
+  const sectionStyle: React.CSSProperties = {
+    padding: '14px 16px',
+    borderBottom: '1px solid var(--border-subtle)',
+    display: 'flex', flexDirection: 'column', gap: 10,
+  };
+
+  return (
+    <div style={{ borderTop: '2px solid var(--gold-40)' }}>
+      {/* Header */}
+      <div style={{ ...sectionStyle, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 14, color: 'var(--gold-30)' }}>
+            {el.type === 'animation' ? '✦' : '⬜'}
+          </span>
+          <p className="section-label" style={{ margin: 0 }}>
+            {el.type === 'image' ? 'Image' : 'Animation'} Element
+          </p>
+        </div>
+        <Button size="xs" variant="ghost" className="text-[10px]" onClick={handleRemove}>
+          Remove
+        </Button>
+      </div>
+
+      <div style={sectionStyle}>
+        {/* URL */}
+        {/* <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <FieldLabel>URL</FieldLabel>
+          <input
+            type="text"
+            value={el.url}
+            onChange={e => patch({ url: e.target.value })}
+            placeholder="https://…"
+            style={{
+              width: '100%', padding: '5px 8px', borderRadius: 'var(--r-sm)',
+              border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)',
+              color: 'var(--text-primary)', fontSize: 12,
+            }}
+          />
+        </div> */}
+
+        {/* Animation controls */}
+        {el.type === 'animation' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <FieldLabel>Animation</FieldLabel>
+            <ToggleGroup
+              options={ANIM_TYPE_OPTS}
+              value={el.animationType ?? 'none'}
+              onChange={v => patch({ animationType: v })}
+            />
+            {hasAnimation && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', width: "100%"}}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: "49%" }}>
+                  <FieldLabel>Speed</FieldLabel>
+                  <input type="number" value={el.speed ?? 45} min={0} step={5}
+                    onChange={e => patch({ speed: parseFloat(e.target.value) || 0 })}
+                    style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+                  />
+                </div>
+                {/* <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: "49%" }}>
+                  <FieldLabel>Iter.</FieldLabel>
+                  <select value={el.iteration ?? 'infinite'} onChange={e => patch({ iteration: e.target.value })}
+                    style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}>
+                    <option value="infinite">∞</option>
+                    <option value="1">1×</option>
+                    <option value="2">2×</option>
+                    <option value="3">3×</option>
+                    <option value="5">5×</option>
+                  </select>
+                </div> */}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Size */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', width: "100%"}}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: "49%" }}>
+            <FieldLabel>Width</FieldLabel>
+            <input type="number" value={el.width ?? ''} min={1} placeholder="auto"
+              onChange={e => patch({ width: e.target.value ? parseInt(e.target.value) : undefined })}
+              style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+            />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: "49%" }}>
+            <FieldLabel>Height</FieldLabel>
+            <input type="number" value={el.height ?? ''} min={1} placeholder="auto"
+              onChange={e => patch({ height: e.target.value ? parseInt(e.target.value) : undefined })}
+              style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+            />
+          </div>
+        </div>
+
+        {/* Position */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', width: "100%"}}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: "49%" }}>
+            <FieldLabel>X (px)</FieldLabel>
+            <input type="number" value={el.x} step={10}
+              onChange={e => patch({ x: parseFloat(e.target.value) || 0 })}
+              style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+            />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: "49%" }}>
+            <FieldLabel>Y (px)</FieldLabel>
+            <input type="number" value={el.y} step={10}
+              onChange={e => patch({ y: parseFloat(e.target.value) || 0 })}
+              style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Fixed placement — always at the bottom */}
+      <div style={{ ...sectionStyle, borderBottom: 'none' }}>
+        <FieldLabel>Placement</FieldLabel>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {([{ value: false, label: 'Relative' }, { value: true, label: 'Fixed' }] as const).map(opt => (
+            <button
+              key={String(opt.value)}
+              onClick={() => patch({ fixed: opt.value })}
+              style={{
+                flex: 1, padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
+                border: `1px solid ${(el.fixed ?? false) === opt.value ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
+                background: (el.fixed ?? false) === opt.value ? 'var(--gold-glow)' : 'transparent',
+                color: (el.fixed ?? false) === opt.value ? 'var(--gold-20)' : 'var(--text-muted)',
+                cursor: 'pointer', fontWeight: (el.fixed ?? false) === opt.value ? 600 : 400,
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <span style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+          {el.fixed ? 'Pinned to canvas — stays still while credits scroll.' : 'Scrolls with the credits at this position.'}
+        </span>
+      </div>
+    </div>
+  );
+}

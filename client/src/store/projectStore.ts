@@ -10,12 +10,14 @@ interface ProjectState {
   activeVideoId: string | null;
   isLoading: boolean;
   isDirty: boolean;
+  selectedFreeElementId: string | null;
 
   // Actions
   setProject: (project: ProjectSchema) => void;
   setActiveVideoId: (id: string) => void;
   setLoading: (loading: boolean) => void;
   markClean: () => void;
+  setSelectedFreeElement: (id: string | null) => void;
 
   // Video Modifications
   updateTemplateModifications: (mods: Partial<TemplateObject>) => void;
@@ -34,6 +36,7 @@ export const useProjectStore = create<ProjectState>()(
       activeVideoId: null,
       isLoading: false,
       isDirty: false,
+      selectedFreeElementId: null,
 
       setProject: (project) =>
         set((state) => {
@@ -57,6 +60,11 @@ export const useProjectStore = create<ProjectState>()(
       markClean: () =>
         set((state) => {
           state.isDirty = false;
+        }),
+
+      setSelectedFreeElement: (id) =>
+        set((state) => {
+          state.selectedFreeElementId = id;
         }),
 
       updateTemplateModifications: (mods) =>

@@ -5,6 +5,7 @@ import ingestionRoutes from "./ingestion.routes"
 import renderRoutes from "./render.routes"
 import templateRoutes from "./template.routes"
 import projectRoutes from "./project.routes"
+import mediaRoutes from "./media.routes"
 
 const WITH_TOKEN = (): Router => {
     const router = Router()
@@ -14,6 +15,7 @@ const WITH_TOKEN = (): Router => {
     renderRoutes.WITH_TOKEN("/render", router)
     templateRoutes.WITH_TOKEN("/templates", router)
     projectRoutes.WITH_TOKEN("/projects", router)
+    mediaRoutes.WITH_TOKEN("/media", router)
     return router
 }
 

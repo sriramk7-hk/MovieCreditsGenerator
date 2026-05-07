@@ -61,8 +61,8 @@ function ToggleGroup<T extends string>({ options, value, onChange }: {
           onClick={() => onChange(opt.value)}
           style={{
             flex: 1, padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
-            border: `1px solid ${value === opt.value ? 'var(--gold-40)' : 'var(--border-subtle)'}`,
-            background: value === opt.value ? 'var(--gold-10)' : 'var(--bg-elevated)',
+            border: `1px solid ${value === opt.value ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
+            background: value === opt.value ? 'var(--gold-glow)' : 'transparent',
             color: value === opt.value ? 'var(--gold-20)' : 'var(--text-muted)',
             cursor: 'pointer', fontWeight: value === opt.value ? 600 : 400,
           }}
@@ -115,31 +115,6 @@ function FreeElementRow({ el, onRemove, onUpdate }: {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <FieldLabel>Type</FieldLabel>
             <ToggleGroup options={TYPE_OPTS} value={el.type} onChange={v => onUpdate({ type: v })} />
-          </div>
-
-          {/* Placement */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <FieldLabel>Placement</FieldLabel>
-            <div style={{ display: 'flex', gap: 4 }}>
-              {PLACEMENT_OPTS.map(opt => (
-                <button
-                  key={String(opt.value)}
-                  onClick={() => onUpdate({ fixed: opt.value })}
-                  style={{
-                    flex: 1, padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
-                    border: `1px solid ${(el.fixed ?? false) === opt.value ? 'var(--gold-40)' : 'var(--border-subtle)'}`,
-                    background: (el.fixed ?? false) === opt.value ? 'var(--gold-10)' : 'var(--bg-elevated)',
-                    color: (el.fixed ?? false) === opt.value ? 'var(--gold-20)' : 'var(--text-muted)',
-                    cursor: 'pointer', fontWeight: (el.fixed ?? false) === opt.value ? 600 : 400,
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <span style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-              {el.fixed ? 'Pinned to canvas — stays still while credits scroll.' : 'Scrolls with the credits at this position.'}
-            </span>
           </div>
 
           {/* Animation subfields */}
@@ -210,6 +185,31 @@ function FreeElementRow({ el, onRemove, onUpdate }: {
                 style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
               />
             </div>
+          </div>
+
+          {/* Placement — always at the bottom */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <FieldLabel>Placement</FieldLabel>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {PLACEMENT_OPTS.map(opt => (
+                <button
+                  key={String(opt.value)}
+                  onClick={() => onUpdate({ fixed: opt.value })}
+                  style={{
+                    flex: 1, padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
+                    border: `1px solid ${(el.fixed ?? false) === opt.value ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
+                    background: (el.fixed ?? false) === opt.value ? 'var(--gold-glow)' : 'transparent',
+                    color: (el.fixed ?? false) === opt.value ? 'var(--gold-20)' : 'var(--text-muted)',
+                    cursor: 'pointer', fontWeight: (el.fixed ?? false) === opt.value ? 600 : 400,
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+              {el.fixed ? 'Pinned to canvas — stays still while credits scroll.' : 'Scrolls with the credits at this position.'}
+            </span>
           </div>
         </div>
       )}

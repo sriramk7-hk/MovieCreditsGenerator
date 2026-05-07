@@ -13,6 +13,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1044.0",
     "@google/generative-ai": "^0.21.0",
     "@remotion/bundler": "^4.0.217",
     "@remotion/renderer": "^4.0.217",

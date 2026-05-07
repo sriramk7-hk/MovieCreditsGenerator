@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { VirtualizedCreditList } from '../../../../components/editor/VirtualizedCreditList';
 import { StylePanel } from '../../../../components/editor/StylePanel';
 import { FreeElementsPanel } from '../../../../components/editor/FreeElementsPanel';
+import { FreeElementInspector } from '../../../../components/editor/FreeElementInspector';
 import { LivePreview } from '../../../../components/editor/LivePreview';
 import { DirectorAssistant } from '../../../../components/chat/DirectorAssistant';
 import { EditorSideNav } from '../../../../components/editor/EditorSideNav';
@@ -266,7 +266,8 @@ export default function ScopedEditorPage() {
           </div>
           <div style={{ flex: 1, overflowY: 'auto', paddingTop: 16 }}>
             <StylePanel />
-            <FreeElementsPanel />
+            <FreeElementInspector />
+            {/* <FreeElementsPanel /> */}
           </div>
         </div>
       </div>
