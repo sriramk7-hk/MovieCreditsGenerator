@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { StylePanel } from '../../../../components/editor/StylePanel';
@@ -30,8 +30,14 @@ export default function ScopedEditorPage() {
   const projectId = params?.projectId as string;
   const videoId = params?.videoId as string;
 
-  const { schema, setSchema, isDirty: isCreditsDirty, markClean: markCreditsClean } = useCreditsStore();
-  const { project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean } = useProjectStore();
+  const { schema, setSchema, isDirty: isCreditsDirty, markClean: markCreditsClean, selectedItem } = useCreditsStore();
+  const { project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean, selectedFreeElementId } = useProjectStore();
+
+  const rightPanelScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    rightPanelScrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [selectedFreeElementId, selectedItem]);
   const { template, setTemplate, setAvailableTemplates } = useTemplateStore();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isMounted, setIsMounted] = useState(false);
@@ -264,10 +270,11 @@ export default function ScopedEditorPage() {
           <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
             <p className="section-label">Style Controls</p>
           </div>
-          <div style={{ flex: 1, overflowY: 'auto', paddingTop: 16 }}>
-            <StylePanel />
-            <FreeElementInspector />
-            {/* <FreeElementsPanel /> */}
+          <div ref={rightPanelScrollRef} style={{ flex: 1, overflowY: 'auto', paddingTop: 16 }}>
+            {selectedFreeElementId
+              ? <><FreeElementInspector /><StylePanel /></>
+              : <StylePanel />
+            }
           </div>
         </div>
       </div>

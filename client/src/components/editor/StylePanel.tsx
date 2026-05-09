@@ -214,7 +214,7 @@ export function StylePanel() {
   );
 
   return (
-    <div style={{ padding: '0 16px', overflowY: 'auto', height: '100%' }} className="scroll-area">
+    <div style={{ padding: '0 16px' }}>
 
       {/* Selected Item Override Section */}
       {activeSelection && (
