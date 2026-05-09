@@ -303,7 +303,7 @@ export function ScrollPreview({
                         lineHeight: `${template.spacing.lineHeight}px`,
                         letterSpacing: roleOverride?.letterSpacing ? `${roleOverride.letterSpacing}px` : 'normal',
                         textTransform: (resolveStyle(roleOverride, 'textTransform', 'none') as React.CSSProperties['textTransform']),
-                        marginBottom: template.spacing.entryGap,
+                        marginBottom: template.spacing.titleEntryGap ?? template.spacing.entryGap,
                       }}>
                         {role.title}
                       </div>

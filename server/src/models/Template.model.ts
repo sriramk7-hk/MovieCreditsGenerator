@@ -37,6 +37,7 @@ const TemplateModelSchema = new Schema(
       departmentGap: { type: Number, required: true },
       roleGap: { type: Number, required: true },
       entryGap: { type: Number, required: true },
+      titleEntryGap: { type: Number, default: 16 },
       topPadding: { type: Number, required: true },
       bottomPadding: { type: Number, required: true },
     },

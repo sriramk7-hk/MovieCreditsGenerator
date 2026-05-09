@@ -181,6 +181,7 @@ export function StylePanel() {
     departmentGap: mods.spacing?.departmentGap ?? template?.spacing.departmentGap ?? 80,
     roleGap: mods.spacing?.roleGap ?? template?.spacing.roleGap ?? 40,
     entryGap: mods.spacing?.entryGap ?? template?.spacing.entryGap ?? 12,
+    titleEntryGap: mods.spacing?.titleEntryGap ?? template?.spacing.titleEntryGap ?? 16,
     topPadding: mods.spacing?.topPadding ?? template?.spacing.topPadding ?? 1080,
     bottomPadding: mods.spacing?.bottomPadding ?? template?.spacing.bottomPadding ?? 1080,
   };

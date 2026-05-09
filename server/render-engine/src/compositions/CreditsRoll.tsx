@@ -212,7 +212,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                           fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)) ?? undefined,
                           height: spacing.lineHeight,
                           lineHeight: `${spacing.lineHeight}px`,
-                          marginBottom: spacing.entryGap,
+                          marginBottom: spacing.titleEntryGap ?? spacing.entryGap,
                         }}>
                           {role.title}
                         </div>

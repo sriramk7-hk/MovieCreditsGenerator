@@ -52,6 +52,14 @@ export function SpacingSettings({ currentSpacing, updateSpacing }: SpacingSettin
         onChange={(v: number) => updateSpacing({ ...currentSpacing, roleGap: v })}
       />
       <SliderRow
+        label="Title → Entries Gap"
+        value={currentSpacing.titleEntryGap ?? 16}
+        min={0}
+        max={80}
+        unit="px"
+        onChange={(v: number) => updateSpacing({ ...currentSpacing, titleEntryGap: v })}
+      />
+      <SliderRow
         label="Entry Gap"
         value={currentSpacing.entryGap}
         min={0}

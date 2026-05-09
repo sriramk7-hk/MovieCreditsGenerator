@@ -26,6 +26,7 @@ export interface SpacingConfig {
   departmentGap: number;    // px before department header
   roleGap: number;          // px before role title
   entryGap: number;         // px between entries in same role
+  titleEntryGap: number;    // px between role title and its entries block
   topPadding: number;       // px at start of credits (blank lead-in)
   bottomPadding: number;    // px at end of credits (blank trail-out)
 }
@@ -114,6 +115,7 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     departmentGap: 80,
     roleGap: 40,
     entryGap: 12,
+    titleEntryGap: 16,
     topPadding: 1080,
     bottomPadding: 1080,
   },
