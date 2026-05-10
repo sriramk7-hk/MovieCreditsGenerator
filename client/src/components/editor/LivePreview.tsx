@@ -22,6 +22,11 @@ export function LivePreview({
   customLayout?: LayoutResult | null;
 }) {
   const schema = useCreditsStore((s) => s.schema);
+  const selectedItem = useCreditsStore((s) => s.selectedItem);
+  const setSelectedItem = useCreditsStore((s) => s.setSelectedItem);
+  const reorderRole = useCreditsStore((s) => s.reorderRole);
+  const setRoleLayout = useCreditsStore((s) => s.setRoleLayout);
+  const toggleRoleLayout = useCreditsStore((s) => s.toggleRoleLayout);
   const template = customTemplate;
   const layout = customLayout;
 
@@ -115,7 +120,7 @@ export function LivePreview({
       {/* Video Canvas Emulator */}
       <div
         ref={containerRef}
-        onClick={(e) => { if (e.target === e.currentTarget) setSelectedFreeElement(null); }}
+        onClick={(e) => { if (e.target === e.currentTarget) { setSelectedFreeElement(null); setSelectedItem(null); } }}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
         onDrop={(e) => {
           e.preventDefault();
@@ -183,8 +188,13 @@ export function LivePreview({
                     freeElements={activeVideo?.freeElements}
                     onFreeElementDrag={(id, x, y) => updateFreeElement(id, { x, y })}
                     selectedFreeElementId={selectedFreeElementId}
-                    onFreeElementSelect={(id) => setSelectedFreeElement(id)}
+                    onFreeElementSelect={(id) => { setSelectedFreeElement(id); if (id) setSelectedItem(null); }}
                     onFreeElementResize={(id, width, height, x, y) => updateFreeElement(id, { width, height, x, y })}
+                    selectedItem={selectedItem}
+                    onItemSelect={(item) => { setSelectedItem(item); setSelectedFreeElement(null); }}
+                    onRoleReorder={(draggedId, targetId, position) => reorderRole(draggedId, targetId, position)}
+                    onRoleMakeInline={(roleId) => setRoleLayout(roleId, 'inline')}
+                    onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
                 />
             ) : layoutType === 'kinetic' ? (
                 <KineticPreview 

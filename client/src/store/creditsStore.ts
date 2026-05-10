@@ -32,6 +32,8 @@ interface CreditsState {
   deleteDepartment: (deptId: string) => void;
 
   toggleRoleLayout: (roleId: string) => void;
+  setRoleLayout: (roleId: string, layoutType: 'inline' | 'block') => void;
+  reorderRole: (draggedId: string, targetId: string, position: 'before' | 'after') => void;
   addImageEntry: (roleId: string, imageUrl: string) => void;
 
   moveItem: (draggedId: string, targetId: string, type: 'entry' | 'role' | 'dept') => void;
@@ -229,6 +231,35 @@ export const useCreditsStore = create<CreditsState>()(
             const role = dept.roles.find((r) => (r._id || r.id) === roleId);
             if (role) {
               role.layoutType = role.layoutType === 'inline' ? 'block' : 'inline';
+              state.isDirty = true;
+              return;
+            }
+          }
+        }),
+
+      setRoleLayout: (roleId, layoutType) =>
+        set((state) => {
+          if (!state.schema) return;
+          for (const dept of state.schema.departments) {
+            const role = dept.roles.find((r) => (r._id || r.id) === roleId);
+            if (role) {
+              role.layoutType = layoutType;
+              state.isDirty = true;
+              return;
+            }
+          }
+        }),
+
+      reorderRole: (draggedId, targetId, position) =>
+        set((state) => {
+          if (!state.schema || draggedId === targetId) return;
+          for (const dept of state.schema.departments) {
+            const dragIdx = dept.roles.findIndex(r => (r._id || r.id) === draggedId);
+            const targetIdx = dept.roles.findIndex(r => (r._id || r.id) === targetId);
+            if (dragIdx !== -1 && targetIdx !== -1) {
+              const [dragged] = dept.roles.splice(dragIdx, 1);
+              const insertIdx = dept.roles.findIndex(r => (r._id || r.id) === targetId);
+              dept.roles.splice(position === 'before' ? insertIdx : insertIdx + 1, 0, dragged);
               state.isDirty = true;
               return;
             }
