@@ -24,6 +24,10 @@ export interface StyleOverride {
   fontFamily?: string;
   fontStyle?: 'normal' | 'italic';
   textDecoration?: 'none' | 'underline' | 'line-through';
+  textDecorationStyle?: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double';
+  textDecorationColor?: string;
+  textDecorationThickness?: number;
+  underlineOffset?: number;
   letterSpacing?: number;
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
   isHighlighted?: boolean;

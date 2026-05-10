@@ -60,6 +60,62 @@ function FontStyleButtons({ fontStyle = 'normal', textDecoration = 'none', onCha
   );
 }
 
+interface UnderlineSubOptionsProps {
+  decorationStyle?: string;
+  decorationColor?: string;
+  decorationThickness?: number;
+  decorationOffset?: number;
+  onChange: (patch: { decorationStyle?: string; decorationColor?: string; decorationThickness?: number; decorationOffset?: number }) => void;
+}
+function UnderlineSubOptions({ decorationStyle, decorationColor, decorationThickness, decorationOffset, onChange }: UnderlineSubOptionsProps) {
+  const activeStyle = decorationStyle ?? 'solid';
+  const btn = (active: boolean): React.CSSProperties => ({
+    padding: '2px 7px', fontSize: 11, border: '1px solid',
+    borderColor: active ? 'var(--gold-30)' : 'var(--border-default)',
+    background: active ? 'var(--gold-glow)' : 'transparent',
+    color: active ? 'var(--gold-20)' : 'var(--text-muted)',
+    borderRadius: 'var(--r-xs)', cursor: 'pointer',
+  });
+  return (
+    <div style={{ marginTop: 10, padding: 10, background: 'var(--bg-canvas)', borderRadius: 'var(--r-xs)', border: '1px solid var(--border-subtle)' }}>
+      <div style={{ marginBottom: 10 }}>
+        <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 6 }}>Line Style</p>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          {(['solid', 'dashed', 'dotted', 'wavy', 'double'] as const).map(s => (
+            <button key={s} style={btn(activeStyle === s)} onClick={() => onChange({ decorationStyle: s })}>{s}</button>
+          ))}
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Line Color</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'monospace' }}>{decorationColor ?? '#ffffff'}</span>
+          <input type="color" value={decorationColor ?? '#ffffff'} onChange={(e) => onChange({ decorationColor: e.target.value })}
+            style={{ width: 28, height: 28, borderRadius: 'var(--r-xs)', border: '1px solid var(--border-default)', background: 'transparent', cursor: 'pointer', padding: 2 }} />
+        </div>
+      </div>
+      <div style={{ marginBottom: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Thickness</span>
+          <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{decorationThickness ?? 1}px</span>
+        </div>
+        <input type="range" min={1} max={20} value={decorationThickness ?? 1}
+          onChange={(e) => onChange({ decorationThickness: parseInt(e.target.value) })}
+          style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }} />
+      </div>
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Offset</span>
+          <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{decorationOffset ?? 2}px</span>
+        </div>
+        <input type="range" min={0} max={30} value={decorationOffset ?? 2}
+          onChange={(e) => onChange({ decorationOffset: parseInt(e.target.value) })}
+          style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }} />
+      </div>
+    </div>
+  );
+}
+
 interface ColorFieldProps { label: string; value: string; onChange: (v: string) => void }
 function ColorField({ label, value, onChange }: ColorFieldProps) {
   return (
@@ -259,6 +315,27 @@ export function StylePanel() {
                 textDecoration={currentOverride?.textDecoration ?? 'none'}
                 onChange={(fs, td) => handleOverrideChange({ fontStyle: fs, textDecoration: td })}
               />
+              {currentOverride?.textDecoration === 'underline' && (
+                <div style={{ marginTop: 10, padding: 10, background: 'var(--bg-canvas)', borderRadius: 'var(--r-xs)', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 6 }}>Line Style</p>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      {(['solid', 'dashed', 'dotted', 'wavy', 'double'] as const).map(s => (
+                        <button key={s} onClick={() => handleOverrideChange({ textDecorationStyle: s })} style={{
+                          padding: '2px 7px', fontSize: 11, border: '1px solid',
+                          borderColor: (currentOverride?.textDecorationStyle ?? 'solid') === s ? 'var(--gold-30)' : 'var(--border-default)',
+                          background: (currentOverride?.textDecorationStyle ?? 'solid') === s ? 'var(--gold-glow)' : 'transparent',
+                          color: (currentOverride?.textDecorationStyle ?? 'solid') === s ? 'var(--gold-20)' : 'var(--text-muted)',
+                          borderRadius: 'var(--r-xs)', cursor: 'pointer',
+                        }}>{s}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <ColorField label="Line Color" value={currentOverride?.textDecorationColor ?? currentOverride?.color ?? '#ffffff'} onChange={(v) => handleOverrideChange({ textDecorationColor: v })} />
+                  <NumberField label="Thickness" value={currentOverride?.textDecorationThickness ?? 1} min={1} max={20} onChange={(v) => handleOverrideChange({ textDecorationThickness: v })} />
+                  <NumberField label="Offset" value={currentOverride?.underlineOffset ?? 2} min={0} max={30} noMargin onChange={(v) => handleOverrideChange({ underlineOffset: v })} />
+                </div>
+              )}
             </div>
 
             {(activeSelection.type === 'department' || activeSelection.type === 'role' || activeSelection.type === 'entry') && (
@@ -470,6 +547,15 @@ export function StylePanel() {
               textDecoration={currentFonts.roleTitle.decoration ?? 'none'}
               onChange={(fs, td) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, style: fs, decoration: td } } as any })}
             />
+            {currentFonts.roleTitle.decoration === 'underline' && (
+              <UnderlineSubOptions
+                decorationStyle={currentFonts.roleTitle.decorationStyle}
+                decorationColor={currentFonts.roleTitle.decorationColor}
+                decorationThickness={currentFonts.roleTitle.decorationThickness}
+                decorationOffset={currentFonts.roleTitle.decorationOffset}
+                onChange={(patch) => updateTemplateModifications({ fonts: { ...currentFonts, roleTitle: { ...currentFonts.roleTitle, ...patch } } as any })}
+              />
+            )}
           </div>
         </div>
         <div className="style-divider" />
@@ -508,6 +594,15 @@ export function StylePanel() {
               textDecoration={currentFonts.entryName.decoration ?? 'none'}
               onChange={(fs, td) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, style: fs, decoration: td } } as any })}
             />
+            {currentFonts.entryName.decoration === 'underline' && (
+              <UnderlineSubOptions
+                decorationStyle={currentFonts.entryName.decorationStyle}
+                decorationColor={currentFonts.entryName.decorationColor}
+                decorationThickness={currentFonts.entryName.decorationThickness}
+                decorationOffset={currentFonts.entryName.decorationOffset}
+                onChange={(patch) => updateTemplateModifications({ fonts: { ...currentFonts, entryName: { ...currentFonts.entryName, ...patch } } as any })}
+              />
+            )}
           </div>
         </div>
         <div className="style-divider" />
@@ -546,6 +641,15 @@ export function StylePanel() {
               textDecoration={(currentFonts.characterName?.decoration ?? currentFonts.entryName.decoration) ?? 'none'}
               onChange={(fs, td) => updateTemplateModifications({ fonts: { ...currentFonts, characterName: { ...(currentFonts.characterName || currentFonts.entryName), style: fs, decoration: td } } as any })}
             />
+            {((currentFonts.characterName?.decoration ?? currentFonts.entryName.decoration) === 'underline') && (
+              <UnderlineSubOptions
+                decorationStyle={currentFonts.characterName?.decorationStyle}
+                decorationColor={currentFonts.characterName?.decorationColor}
+                decorationThickness={currentFonts.characterName?.decorationThickness}
+                decorationOffset={currentFonts.characterName?.decorationOffset}
+                onChange={(patch) => updateTemplateModifications({ fonts: { ...currentFonts, characterName: { ...(currentFonts.characterName || currentFonts.entryName), ...patch } } as any })}
+              />
+            )}
           </div>
         </div>
       </div>

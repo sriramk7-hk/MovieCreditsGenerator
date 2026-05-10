@@ -8,6 +8,10 @@ export interface FontConfig {
   weight: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
   style: 'normal' | 'italic';
   decoration?: 'none' | 'underline' | 'line-through';
+  decorationStyle?: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double';
+  decorationColor?: string;
+  decorationThickness?: number;
+  decorationOffset?: number;
   googleFontsUrl?: string;
   isValidated?: boolean;
 }

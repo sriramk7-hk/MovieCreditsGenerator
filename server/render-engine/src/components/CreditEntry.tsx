@@ -14,6 +14,10 @@ interface Props {
   defaultFontSize: number;
   defaultFontStyle?: 'normal' | 'italic';
   defaultTextDecoration?: 'none' | 'underline' | 'line-through';
+  defaultDecorationStyle?: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double';
+  defaultDecorationColor?: string;
+  defaultDecorationThickness?: number;
+  defaultDecorationOffset?: number;
   overrideStyle?: StyleOverride;
   wrapperStyle?: React.CSSProperties;
   characterColor?: string;
@@ -30,6 +34,7 @@ interface Props {
 export const CreditEntry: React.FC<Props> = ({
   entry, color, lineHeight, entryGap, fontFamily, defaultFontSize,
   defaultFontStyle = 'normal', defaultTextDecoration = 'none',
+  defaultDecorationStyle, defaultDecorationColor, defaultDecorationThickness, defaultDecorationOffset,
   overrideStyle, wrapperStyle, characterColor, characterFontFamily, fontWeight,
   characterFontSize, characterFontStyle, characterFontWeight, characterTextDecoration = 'none',
   characterPosition = 'right', imageStyle,
@@ -45,6 +50,10 @@ export const CreditEntry: React.FC<Props> = ({
         fontFamily: getFontFamily(override.fontFamily ?? fontFamily),
         fontStyle: override.fontStyle ?? defaultFontStyle,
         textDecoration: override.textDecoration ?? defaultTextDecoration,
+        textDecorationStyle: (override.textDecorationStyle ?? defaultDecorationStyle) as React.CSSProperties['textDecorationStyle'],
+        textDecorationColor: override.textDecorationColor ?? defaultDecorationColor,
+        textDecorationThickness: override.textDecorationThickness ?? defaultDecorationThickness,
+        textUnderlineOffset: override.underlineOffset ?? defaultDecorationOffset,
         letterSpacing: override.letterSpacing ?? 1,
         textTransform: override.textTransform ?? 'none',
         lineHeight: `${lineHeight}px`,

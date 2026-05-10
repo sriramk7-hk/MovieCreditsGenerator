@@ -103,6 +103,13 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
             color: resolveStyle(deptOverride, 'color', colors.departmentHeader),
             fontFamily: getFontFamily(resolveStyle(deptOverride, 'fontFamily', fonts.departmentHeader.family)),
             fontSize: resolveStyle(deptOverride, 'fontSize', fonts.departmentHeader.size),
+            fontWeight: fontWeightToNumber(resolveStyle(deptOverride, 'fontWeight', fonts.departmentHeader.weight)) ?? undefined,
+            fontStyle: resolveStyle(deptOverride, 'fontStyle', fonts.departmentHeader.style ?? 'normal'),
+            textDecoration: resolveStyle(deptOverride, 'textDecoration', fonts.departmentHeader.decoration ?? 'none'),
+            textDecorationStyle: (deptOverride?.textDecorationStyle ?? fonts.departmentHeader.decorationStyle) as React.CSSProperties['textDecorationStyle'],
+            textDecorationColor: deptOverride?.textDecorationColor ?? fonts.departmentHeader.decorationColor,
+            textDecorationThickness: deptOverride?.textDecorationThickness ?? fonts.departmentHeader.decorationThickness,
+            textUnderlineOffset: deptOverride?.underlineOffset ?? fonts.departmentHeader.decorationOffset,
           }}>
             {dept.name}
           </div>
@@ -120,6 +127,13 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
               color: resolveStyle(roleOverride, 'color', colors.roleTitle),
               fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
               fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
+              fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)) ?? undefined,
+              fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'normal'),
+              textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
+              textDecorationStyle: (roleOverride?.textDecorationStyle ?? fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
+              textDecorationColor: roleOverride?.textDecorationColor ?? fonts.roleTitle.decorationColor,
+              textDecorationThickness: roleOverride?.textDecorationThickness ?? fonts.roleTitle.decorationThickness,
+              textUnderlineOffset: roleOverride?.underlineOffset ?? fonts.roleTitle.decorationOffset,
             }}>
               {role.title}
             </div>
@@ -146,6 +160,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
               defaultFontSize={fonts.entryName.size}
               defaultFontStyle={fonts.entryName.style}
               defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
+              defaultDecorationStyle={fonts.entryName.decorationStyle}
+              defaultDecorationColor={fonts.entryName.decorationColor}
+              defaultDecorationThickness={fonts.entryName.decorationThickness}
+              defaultDecorationOffset={fonts.entryName.decorationOffset}
               overrideStyle={entryOverride}
               characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
               characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
@@ -209,6 +227,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                           fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
                           fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'normal'),
                           textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
+                          textDecorationStyle: (roleOverride?.textDecorationStyle ?? fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
+                          textDecorationColor: roleOverride?.textDecorationColor ?? fonts.roleTitle.decorationColor,
+                          textDecorationThickness: roleOverride?.textDecorationThickness ?? fonts.roleTitle.decorationThickness,
+                          textUnderlineOffset: roleOverride?.underlineOffset ?? fonts.roleTitle.decorationOffset,
                           fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)) ?? undefined,
                           height: spacing.lineHeight,
                           lineHeight: `${spacing.lineHeight}px`,
@@ -243,6 +265,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                   defaultFontSize={fonts.entryName.size}
                                   defaultFontStyle={fonts.entryName.style}
                                   defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
+                                  defaultDecorationStyle={fonts.entryName.decorationStyle}
+                                  defaultDecorationColor={fonts.entryName.decorationColor}
+                                  defaultDecorationThickness={fonts.entryName.decorationThickness}
+                                  defaultDecorationOffset={fonts.entryName.decorationOffset}
                                   overrideStyle={entryOverride}
                                   characterFontSize={fonts.characterName?.size}
                                   characterFontStyle={fonts.characterName?.style}
@@ -274,6 +300,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                                 defaultFontSize={fonts.entryName.size}
                                 defaultFontStyle={fonts.entryName.style}
                                 defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
+                                defaultDecorationStyle={fonts.entryName.decorationStyle}
+                                defaultDecorationColor={fonts.entryName.decorationColor}
+                                defaultDecorationThickness={fonts.entryName.decorationThickness}
+                                defaultDecorationOffset={fonts.entryName.decorationOffset}
                                 overrideStyle={entryOverride}
                                 characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
                                 characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
