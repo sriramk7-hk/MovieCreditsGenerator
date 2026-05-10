@@ -37,7 +37,8 @@ export default function ProjectsDashboard() {
     fetchProjects();
   }, [fetchProjects]);
 
-  const handleJobStarted = useCallback((creditId: string, jobId: string) => {
+  const handleJobStarted = useCallback((creditId: string, jobId: string, projectId: string, videoId: string) => {
+    void creditId;
     setParseJobId(jobId);
     setParseStatus('parsing');
     setProgress(5);
@@ -51,31 +52,17 @@ export default function ProjectsDashboard() {
       if (data.message) setProgressMessage(data.message);
     });
 
-    const offCompleted = onJobCompleted(async () => {
+    const offCompleted = onJobCompleted(() => {
       setProgress(100);
       setProgressMessage('Parsing complete! Setting up workspace...');
       offProgress();
       offCompleted();
       offFailed();
 
-      try {
-        // Create project automatically for the parsed list
-        const res = await api.projects.create({
-          projectName: 'New Project', // Can be refined later
-          creditId
-        });
-
-        const project = (res as any).data;
-        const video = project?.videos?.[0];
-
-        setTimeout(() => {
-          disconnectSocket();
-          router.push(`/editor/${project._id}/${video._id}`);
-        }, 800);
-      } catch (err) {
-        console.error('Failed to create project', err);
-        setParseStatus('idle');
-      }
+      setTimeout(() => {
+        disconnectSocket();
+        router.push(`/editor/${projectId}/${videoId}`);
+      }, 800);
     });
 
     const offFailed = onJobFailed((data) => {
@@ -88,18 +75,8 @@ export default function ProjectsDashboard() {
     });
   }, [router]);
 
-  const handleMockLoaded = useCallback(async (creditId: string) => {
-    try {
-      const res = await api.projects.create({
-        projectName: 'Mock Project',
-        creditId
-      });
-      const project = (res as any).data;
-      const video = project.videos[0];
-      router.push(`/editor/${project._id}/${video._id}`);
-    } catch (err) {
-      console.error('Failed to create mock project', err);
-    }
+  const handleMockLoaded = useCallback((projectId: string, videoId: string) => {
+    router.push(`/editor/${projectId}/${videoId}`);
   }, [router]);
 
   return (

@@ -33,21 +33,21 @@ export const api = {
       const formData = new FormData();
       formData.append('file', file);
 
-      return new Promise<{ creditId: string; jobId: string }>((resolve, reject) => {
+      return new Promise<{ creditId: string; projectId: string; videoId: string; jobId: string }>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', `${BASE_URL}/ingest/upload`);
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
         };
         xhr.onload = () => {
-          const json = JSON.parse(xhr.responseText) as ApiResponse<{ creditId: string; jobId: string }>;
+          const json = JSON.parse(xhr.responseText) as ApiResponse<{ creditId: string; projectId: string; videoId: string; jobId: string }>;
           json.success ? resolve(json.data) : reject(new Error(json.error?.message));
         };
         xhr.onerror = () => reject(new Error('Upload failed'));
         xhr.send(formData);
       });
     },
-    loadMock: () => request<{ creditId: string; projectName: string }>('/ingest/mock', { method: 'POST' }),
+    loadMock: () => request<{ creditId: string; projectId: string; videoId: string; projectName: string }>('/ingest/mock', { method: 'POST' }),
     chat: (prompt: string, creditId?: string) =>
       request<{ template: Record<string, unknown>; templateId: string; message: string }>('/ingest/chat', {
         method: 'POST',

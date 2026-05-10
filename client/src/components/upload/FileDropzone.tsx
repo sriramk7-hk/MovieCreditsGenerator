@@ -8,8 +8,8 @@ import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 interface FileDropzoneProps {
-  onJobStarted: (creditId: string, jobId: string) => void;
-  onMockLoaded: (creditId: string) => void;
+  onJobStarted: (creditId: string, jobId: string, projectId: string, videoId: string) => void;
+  onMockLoaded: (projectId: string, videoId: string) => void;
 }
 
 export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) {
@@ -24,7 +24,7 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
     setUploadProgress(0);
     try {
       const result = await api.ingest.uploadFile(file, setUploadProgress);
-      onJobStarted(result.creditId, result.jobId);
+      onJobStarted(result.creditId, result.jobId, result.projectId, result.videoId);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed');
       setUploadProgress(null);
@@ -48,7 +48,7 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
     setError(null);
     try {
       const result = await api.ingest.loadMock();
-      onMockLoaded(result.creditId);
+      onMockLoaded(result.projectId, result.videoId);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load mock data');
     } finally {
