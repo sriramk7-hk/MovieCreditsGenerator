@@ -48,10 +48,10 @@ export const api = {
       });
     },
     loadMock: () => request<{ creditId: string; projectId: string; videoId: string; projectName: string }>('/ingest/mock', { method: 'POST' }),
-    chat: (prompt: string, creditId?: string) =>
-      request<{ template: Record<string, unknown>; templateId: string; message: string }>('/ingest/chat', {
+    chat: (prompt: string, projectId?: string, videoId?: string) =>
+      request<{ template: Record<string, unknown>; project: Record<string, unknown>; templateId: string; message: string }>('/ingest/chat', {
         method: 'POST',
-        body: JSON.stringify({ prompt, creditId }),
+        body: JSON.stringify({ prompt, projectId, videoId }),
       }),
     consistencyCheck: (creditId: string) =>
       request<{ warnings: unknown[]; count: number }>(`/ingest/consistency-check/${creditId}`, { method: 'POST' }),
@@ -70,8 +70,9 @@ export const api = {
   projects: {
     list: () => request<{ projects: unknown[] }>('/projects'),
     get: (id: string) => request<{ data: unknown }>(`/projects/${id}`),
+    getBuiltIn: () => request<{ projects: unknown[] }>('/projects/built-in'),
     create: (body: { projectName: string; creditId: string }) => request<{ data: unknown }>('/projects', { method: 'POST', body: JSON.stringify(body) }),
-    addVideo: (projectId: string, body: { videoName: string; baseTemplateId: string }) => request<{ data: unknown }>(`/projects/${projectId}/videos`, { method: 'POST', body: JSON.stringify(body) }),
+    addVideo: (projectId: string, body: { videoName: string; baseTemplateId: string }) => request<{ project: unknown }>(`/projects/${projectId}/videos`, { method: 'POST', body: JSON.stringify(body) }),
     updateVideo: (projectId: string, videoId: string, body: Record<string, unknown>) => request<{ data: unknown }>(`/projects/${projectId}/videos/${videoId}`, { method: 'PUT', body: JSON.stringify(body) }),
   },
 

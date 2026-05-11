@@ -1,9 +1,11 @@
 import mongoose from 'mongoose';
 import { TemplateModel } from "../models/Template.model";
+import { ProjectModel } from "../models/Project.model";
 import { CreditModel } from "../models/Credit.model";
 import { DEFAULT_TEMPLATE } from "../types/template.types";
 import { attachQueueEvents } from "./queue";
 import { JobType } from "../types/job.types";
+import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs';
 import path from 'path';
 
@@ -91,60 +93,94 @@ async function seedBuiltInTemplates(): Promise<void> {
             ...DEFAULT_TEMPLATE,
             name: 'Epic Opening',
             genre: 'classic',
-            layout: { ...DEFAULT_TEMPLATE.layout, layoutType: 'title-cards', secondsPerCard: 4, animationType: 'zoom' },
+            layout: { ...DEFAULT_TEMPLATE.layout },
             colors: { ...DEFAULT_TEMPLATE.colors, departmentHeader: '#FFD700', roleTitle: '#C0C0C0' },
             fonts: {
-                departmentHeader: { family: 'Cinzel', weight: 700, style: 'normal' },
-                roleTitle: { family: 'EB Garamond', weight: 400, style: 'italic' },
-                entryName: { family: 'Cinzel', weight: 400, style: 'normal' },
+                departmentHeader: { ...DEFAULT_TEMPLATE.fonts.departmentHeader, family: 'Cinzel', size: 60, weight: 700 },
+                roleTitle: { ...DEFAULT_TEMPLATE.fonts.roleTitle, family: 'EB Garamond', size: 44, style: 'italic' as const },
+                entryName: { ...DEFAULT_TEMPLATE.fonts.entryName, family: 'Cinzel', size: 40 },
+                characterName: { ...DEFAULT_TEMPLATE.fonts.characterName, family: 'EB Garamond', size: 36, style: 'italic' as const },
             }
         },
         {
             ...DEFAULT_TEMPLATE,
             name: 'VFX Master',
             genre: 'action',
-            layout: { ...DEFAULT_TEMPLATE.layout, layoutType: 'scroll', columns: 3, scrollSpeed: 80 },
-            spacing: { ...DEFAULT_TEMPLATE.spacing, lineHeight: 40, departmentGap: 100, roleGap: 20 },
+            layout: { ...DEFAULT_TEMPLATE.layout, columns: 3, scrollSpeed: 80 },
+            spacing: { ...DEFAULT_TEMPLATE.spacing, lineHeight: 52, departmentGap: 110, roleGap: 55, entryGap: 16 },
             fonts: {
-                departmentHeader: { family: 'Inter', weight: 800, style: 'normal' },
-                roleTitle: { family: 'Inter', weight: 600, style: 'normal' },
-                entryName: { family: 'Inter', weight: 400, style: 'normal' },
+                departmentHeader: { ...DEFAULT_TEMPLATE.fonts.departmentHeader, family: 'Inter', size: 52, weight: 800 },
+                roleTitle: { ...DEFAULT_TEMPLATE.fonts.roleTitle, family: 'Inter', size: 38, weight: 600, style: 'normal' as const },
+                entryName: { ...DEFAULT_TEMPLATE.fonts.entryName, family: 'Inter', size: 34, weight: 400 },
+                characterName: { ...DEFAULT_TEMPLATE.fonts.characterName, family: 'Inter', size: 30, weight: 400 },
             }
         },
         {
             ...DEFAULT_TEMPLATE,
             name: 'Horror Night',
             genre: 'horror',
-            colors: { background: '#000000', entryName: '#F0F0F0', roleTitle: '#AA0000', departmentHeader: '#8B0000', accent: '#FF0000' },
+            colors: { background: '#000000', entryName: '#F0F0F0', roleTitle: '#AA0000', departmentHeader: '#8B0000', characterName: '#CCCCCC', accent: '#FF0000' },
         },
         {
             ...DEFAULT_TEMPLATE,
             name: 'Sci-Fi Pulse',
             genre: 'scifi',
-            colors: { background: '#050A18', entryName: '#E0FFFF', roleTitle: '#00D4FF', departmentHeader: '#00FFFF', accent: '#7B2FBE' },
+            colors: { background: '#050A18', entryName: '#E0FFFF', roleTitle: '#00D4FF', departmentHeader: '#00FFFF', characterName: '#A0D8EF', accent: '#7B2FBE' },
         },
         {
             ...DEFAULT_TEMPLATE,
             name: 'Modern Broadcast',
             genre: 'modern',
-            layout: { 
-                ...DEFAULT_TEMPLATE.layout, 
-                layoutType: 'split-screen', 
-                splitPosition: 'bottom', 
-                splitRatio: 0.7,
-                scrollSpeed: 100
-            },
-            colors: { background: '#1A1A1A', entryName: '#FFFFFF', roleTitle: '#00D4FF', departmentHeader: '#FFFFFF', accent: '#00D4FF' },
+            layout: { ...DEFAULT_TEMPLATE.layout, scrollSpeed: 100 },
+            colors: { background: '#1A1A1A', entryName: '#FFFFFF', roleTitle: '#00D4FF', departmentHeader: '#FFFFFF', characterName: '#CCCCCC', accent: '#00D4FF' },
             fonts: {
-                departmentHeader: { family: 'Inter', weight: 800, style: 'normal' },
-                roleTitle: { family: 'Inter', weight: 400, style: 'normal' },
-                entryName: { family: 'Inter', weight: 600, style: 'normal' },
+                departmentHeader: { ...DEFAULT_TEMPLATE.fonts.departmentHeader, family: 'Inter', size: 56, weight: 800, style: 'normal' as const },
+                roleTitle: { ...DEFAULT_TEMPLATE.fonts.roleTitle, family: 'Inter', size: 42, weight: 400, style: 'normal' as const },
+                entryName: { ...DEFAULT_TEMPLATE.fonts.entryName, family: 'Inter', size: 38, weight: 600, style: 'normal' as const },
+                characterName: { ...DEFAULT_TEMPLATE.fonts.characterName, family: 'Inter', size: 34, weight: 400, style: 'normal' as const },
             }
         },
     ];
 
     await TemplateModel.insertMany(builtIns.map((t) => ({ ...t, createdAt: new Date(), updatedAt: new Date() })));
     console.log('✅ Built-in templates seeded');
+}
+
+async function seedBuiltInProjects(): Promise<void> {
+    const exists = await ProjectModel.findOne({ isBuiltIn: true });
+    if (exists) return;
+
+    const templates = await TemplateModel.find({ isBuiltIn: true }).sort({ createdAt: 1 });
+    if (templates.length === 0) return;
+
+    const projects = templates.map((template) => ({
+        projectName: template.name,
+        isBuiltIn: true,
+        status: 'active',
+        videos: [
+            {
+                videoName: 'Template Preview',
+                baseTemplateId: template._id,
+                templateModifications: {},
+                departmentOverrides: [],
+                roleOverrides: [],
+                entryOverrides: [],
+                sequences: [
+                    {
+                        id: uuidv4(),
+                        type: 'scroll',
+                        durationInSeconds: 120,
+                        label: 'Credits Roll',
+                    },
+                ],
+            },
+        ],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+    }));
+
+    await ProjectModel.insertMany(projects);
+    console.log(`✅ Built-in projects seeded (${projects.length})`);
 }
 
 function addQueueEvents() {
@@ -156,6 +192,7 @@ function addQueueEvents() {
 
 async function InitializeServer() {
     await seedBuiltInTemplates();
+    await seedBuiltInProjects();
     // await seedMassiveCredits();
     addQueueEvents();
 }

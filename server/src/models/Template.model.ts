@@ -7,12 +7,13 @@ const FontConfigSchema = new Schema(
   {
     family: { type: String, required: true },
     weight: { type: Number, required: true },
+    size: { type: Number, required: true },
     style: { type: String, enum: ['normal', 'italic'], default: 'normal' },
     decoration: { type: String, enum: ['none', 'underline', 'line-through'] },
     decorationStyle: { type: String, enum: ['solid', 'dashed', 'dotted', 'wavy', 'double'] },
     decorationColor: String,
     decorationThickness: Number,
-    decorationOffset: Number,
+    decorationOffset: Number, 
     googleFontsUrl: String,
     isValidated: { type: Boolean, default: false },
   },
@@ -47,20 +48,10 @@ const TemplateModelSchema = new Schema(
       bottomPadding: { type: Number, required: true },
     },
     layout: {
-      layoutType: { 
-        type: String, 
-        enum: ['scroll', 'title-cards', 'split-screen', 'kinetic'], 
-        default: 'scroll' 
-      },
       columns: { type: Number, enum: [1, 2, 3], default: 1 },
       scrollSpeed: { type: Number, required: true },
-      secondsPerCard: { type: Number, default: 3 },
-      animationType: { 
-        type: String, 
-        enum: ['fade', 'slide', 'zoom'], 
-        default: 'fade' 
-      },
       fps: { type: Number, enum: [30, 60], default: 30 },
+      characterPosition: { type: String, enum: ['left', 'right'], default: 'right' },
       roleTitlePosition: { type: String, enum: ['top', 'left'], default: 'top' },
       roleTitleColumnWidth: { type: Number, default: 33 },
       resolution: {

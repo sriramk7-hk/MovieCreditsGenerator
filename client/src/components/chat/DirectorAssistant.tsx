@@ -3,10 +3,11 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { useTemplateStore } from '../../store/templateStore';
+import { useProjectStore } from '../../store/projectStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { useCreditsStore } from '@/store/creditsStore';
+import type { ProjectSchema } from '@shared/types/project.types';
 
 interface Message {
   id: string;
@@ -24,7 +25,7 @@ const SUGGESTIONS = [
   'Dark neo-noir thriller style',
 ];
 
-export function DirectorAssistant({ creditId }: { creditId?: string }) {
+export function DirectorAssistant({ projectId, videoId }: { projectId?: string; videoId?: string }) {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '0',
@@ -38,7 +39,7 @@ export function DirectorAssistant({ creditId }: { creditId?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { setTemplate, syncCssVars } = useTemplateStore();
-  const { setSchema } = useCreditsStore();
+  const { setProject } = useProjectStore();
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -53,23 +54,21 @@ export function DirectorAssistant({ creditId }: { creditId?: string }) {
     setIsLoading(true);
 
     try {
-      const result = await api.ingest.chat(text, creditId);
+      const result = await api.ingest.chat(text, projectId, videoId);
 
-      // Update template in store
+      // Update template store with the generated template
       setTemplate(result.template as any);
-
-      // Refresh schema (to get new templateId and cleared overrides)
-      if (creditId) {
-        const freshCredit = await api.credits.get(creditId);
-        setSchema(freshCredit as any);
-      }
-
       syncCssVars();
+
+      // Refresh project store to reflect the new VideoDeliverable
+      if (result.project) {
+        setProject(result.project as ProjectSchema);
+      }
 
       const assistantMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: `✨ ${result.message}\n\nI've applied the template to your credits and cleared all previous style overrides for a consistent look.`,
+        content: `✨ ${result.message}\n\nA new video deliverable has been added to your project with this style.`,
         timestamp: new Date(),
         appliedTemplate: true,
       };
@@ -85,7 +84,7 @@ export function DirectorAssistant({ creditId }: { creditId?: string }) {
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, creditId, setTemplate, setSchema, syncCssVars]);
+  }, [isLoading, projectId, videoId, setTemplate, syncCssVars, setProject]);
 
   return (
     <div style={{ position: 'relative' }}>
@@ -151,7 +150,7 @@ export function DirectorAssistant({ creditId }: { creditId?: string }) {
                           background: 'var(--success-bg)', border: '1px solid rgba(74,184,160,0.2)',
                           fontSize: 11, color: 'var(--success)',
                         }}>
-                          ✓ Template applied to your credits
+                          ✓ New video deliverable added to your project
                         </div>
                       )}
                     </div>

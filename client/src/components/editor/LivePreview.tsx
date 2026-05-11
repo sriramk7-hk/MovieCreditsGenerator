@@ -7,10 +7,6 @@ import type { TemplateObject, LayoutResult } from '../../types/template.types';
 import { getFontFamily } from '@/lib/fonts';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
-import { CardPreview } from './CardPreview';
-import { ScrollPreview } from './ScrollPreview';
-import { KineticPreview } from './KineticPreview';
-import { SplitScreenPreview } from './SplitScreenPreview';
 import { buildOverrideMap, OverrideMap } from '@shared/utils/resolveOverride';
 import { SequencePreview } from './SequencePreview';
 
@@ -65,33 +61,15 @@ export function LivePreview({
   const requestRef = useRef<number | undefined>(undefined);
   const lastTimeRef = useRef<number | undefined>(undefined);
 
-  // Calculate pps early so we can use it in hooks
-  const pps = layout?.effectivePps ?? template?.layout?.scrollSpeed ?? 0;
-  const layoutType = template?.layout?.layoutType ?? 'scroll';
-
-  // Preserve visual scroll position when speed (PPS) changes (only for scroll mode)
-  const lastPpsRef = useRef(pps);
-  useEffect(() => {
-    if (layoutType === 'scroll' && pps !== lastPpsRef.current && lastPpsRef.current !== 0) {
-      // Recalculate elapsed so that (elapsed * pps) remains constant
-      const scrollPos = elapsed * lastPpsRef.current;
-      setElapsed(scrollPos / (pps || 1));
-    }
-    lastPpsRef.current = pps;
-  }, [pps, layout?.totalDurationSeconds, layoutType]);
-
   const animate = (time: number) => {
     if (lastTimeRef.current !== undefined) {
       const deltaTime = (time - lastTimeRef.current) / 1000;
       setElapsed((prev) => {
         const next = prev + deltaTime;
-        
-        // Stop logic for scroll mode
-        if (layoutType === 'scroll' && layout && next >= layout.totalDurationSeconds) {
+        if (layout && next >= layout.totalDurationSeconds) {
           setIsPlaying(false);
           return layout.totalDurationSeconds;
         }
-        
         return next;
       });
     }
@@ -109,7 +87,7 @@ export function LivePreview({
     return () => {
       if (requestRef.current) cancelAnimationFrame(requestRef.current);
     };
-  }, [isPlaying, layout, layoutType]);
+  }, [isPlaying, layout]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -129,9 +107,6 @@ export function LivePreview({
   }, []);
 
   if (!schema || !template) return <div style={{ width: '100%', aspectRatio: '16/9', background: '#000' }} />;
-
-  const currentY = elapsed * pps;
-  const columns = layout?.columns ?? template.layout.columns;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 12 }}>
@@ -192,86 +167,36 @@ export function LivePreview({
             pointerEvents: 'none', // Don't block controls
             position: 'relative',
         }}>
-            {sequences.length > 0 ? (
-                <SequencePreview
-                    schema={schema}
-                    template={template}
-                    sequences={sequences}
-                    elapsed={elapsed}
-                    isPlaying={isPlaying}
-                    setElapsed={setElapsed}
-                    overrideMap={overrideMap}
-                    scale={scale}
-                    canvasRef={containerRef}
-                    freeElements={activeVideo?.freeElements}
-                    selectedFreeElementId={selectedFreeElementId}
-                    selectedItem={selectedItem}
-                    onImageDrag={(entryId, offsetX, offsetY) =>
-                      setElementOverride('entry', entryId, { offsetX, offsetY })
-                    }
-                    onFreeElementDrag={(id, x, y) => updateFreeElement(id, { x, y })}
-                    onFreeElementResize={(id, width, height, x, y) => updateFreeElement(id, { width, height, x, y })}
-                    onFreeElementSelect={(id) => { setSelectedFreeElement(id); if (id) setSelectedItem(null); }}
-                    onItemSelect={(item) => { setSelectedItem(item); setSelectedFreeElement(null); }}
-                    onRoleReorder={(draggedId, targetId, position) => reorderRole(draggedId, targetId, position)}
-                    onRoleMakeInline={(roleId) => setRoleLayout(roleId, 'inline')}
-                    onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
-                    selectedCardElementId={selectedCardElementId}
-                    onSelectCardElement={(id) => { setSelectedCardElementId(id); if (id) setSelectedFreeElement(null); }}
-                    onMoveTextElement={(seqId, elId, x, y) => updateCardTextElement(seqId, elId, { x, y })}
-                    onMoveFreeElement={(seqId, elId, x, y) => updateCardFreeElement(seqId, elId, { x, y })}
-                    onResizeFreeElement={(seqId, elId, w, h, x, y) => updateCardFreeElement(seqId, elId, { width: w, height: h, x, y })}
-                    onDropImage={(seqId, url, x, y) => addCardFreeElement(seqId, { id: Math.random().toString(36).slice(2, 10), url, type: 'image', x, y })}
-                />
-            ) : layoutType === 'scroll' ? (
-                <ScrollPreview
-                    schema={schema}
-                    template={template}
-                    currentY={currentY}
-                    columns={columns}
-                    overrideMap={overrideMap}
-                    scale={scale}
-                    canvasRef={containerRef}
-                    onImageDrag={(entryId, offsetX, offsetY) =>
-                      setElementOverride('entry', entryId, { offsetX, offsetY })
-                    }
-                    freeElements={activeVideo?.freeElements}
-                    onFreeElementDrag={(id, x, y) => updateFreeElement(id, { x, y })}
-                    selectedFreeElementId={selectedFreeElementId}
-                    onFreeElementSelect={(id) => { setSelectedFreeElement(id); if (id) setSelectedItem(null); }}
-                    onFreeElementResize={(id, width, height, x, y) => updateFreeElement(id, { width, height, x, y })}
-                    selectedItem={selectedItem}
-                    onItemSelect={(item) => { setSelectedItem(item); setSelectedFreeElement(null); }}
-                    onRoleReorder={(draggedId, targetId, position) => reorderRole(draggedId, targetId, position)}
-                    onRoleMakeInline={(roleId) => setRoleLayout(roleId, 'inline')}
-                    onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
-                />
-            ) : layoutType === 'kinetic' ? (
-                <KineticPreview
-                    schema={schema}
-                    template={template}
-                    elapsed={elapsed}
-                    overrideMap={overrideMap}
-                />
-            ) : layoutType === 'split-screen' ? (
-                <SplitScreenPreview
-                    schema={schema}
-                    template={template}
-                    currentY={currentY}
-                    columns={columns}
-                    elapsed={elapsed}
-                    overrideMap={overrideMap}
-                />
-            ) : (
-                <CardPreview
-                    departments={schema.departments}
-                    template={template}
-                    elapsed={elapsed}
-                    setElapsed={setElapsed}
-                    isPlaying={isPlaying}
-                    overrideMap={overrideMap}
-                />
-            )}
+            <SequencePreview
+                schema={schema}
+                template={template}
+                sequences={sequences}
+                elapsed={elapsed}
+                isPlaying={isPlaying}
+                setElapsed={setElapsed}
+                overrideMap={overrideMap}
+                scale={scale}
+                canvasRef={containerRef}
+                freeElements={activeVideo?.freeElements}
+                selectedFreeElementId={selectedFreeElementId}
+                selectedItem={selectedItem}
+                onImageDrag={(entryId, offsetX, offsetY) =>
+                  setElementOverride('entry', entryId, { offsetX, offsetY })
+                }
+                onFreeElementDrag={(id, x, y) => updateFreeElement(id, { x, y })}
+                onFreeElementResize={(id, width, height, x, y) => updateFreeElement(id, { width, height, x, y })}
+                onFreeElementSelect={(id) => { setSelectedFreeElement(id); if (id) setSelectedItem(null); }}
+                onItemSelect={(item) => { setSelectedItem(item); setSelectedFreeElement(null); }}
+                onRoleReorder={(draggedId, targetId, position) => reorderRole(draggedId, targetId, position)}
+                onRoleMakeInline={(roleId) => setRoleLayout(roleId, 'inline')}
+                onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
+                selectedCardElementId={selectedCardElementId}
+                onSelectCardElement={(id) => { setSelectedCardElementId(id); if (id) setSelectedFreeElement(null); }}
+                onMoveTextElement={(seqId, elId, x, y) => updateCardTextElement(seqId, elId, { x, y })}
+                onMoveFreeElement={(seqId, elId, x, y) => updateCardFreeElement(seqId, elId, { x, y })}
+                onResizeFreeElement={(seqId, elId, w, h, x, y) => updateCardFreeElement(seqId, elId, { width: w, height: h, x, y })}
+                onDropImage={(seqId, url, x, y) => addCardFreeElement(seqId, { id: Math.random().toString(36).slice(2, 10), url, type: 'image', x, y })}
+            />
         </div>
       </div>
 

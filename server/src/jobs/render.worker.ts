@@ -117,32 +117,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
       parentId, // Pass parentId so the socket bridge can forward it
     });
 
-    let compositionId = 'CreditsRoll';
-    if (hasSequences) {
-      compositionId = 'SequenceTimeline';
-    } else if (template.layout.layoutType === 'title-cards') {
-      compositionId = 'TitleCards';
-    } else if (template.layout.layoutType === 'kinetic') {
-      compositionId = 'Kinetic';
-    } else if (template.layout.layoutType === 'split-screen') {
-      compositionId = 'SplitScreen';
-    }
-
-    console.log("PROJECT LAYOUT", {
-        creditId,
-        templateId,
-        departments: credit.departments,
-        template,
-        totalHeightPx: layout.totalHeightPx,
-        scrollSpeed: layout.effectivePps,
-        columns: layout.columns,
-        fps: template.layout.fps,
-        sequences: hasSequences ? video.sequences : undefined,
-        departmentOverrides: video.departmentOverrides,
-        roleOverrides: video.roleOverrides,
-        entryOverrides: video.entryOverrides,
-        freeElements: video.freeElements,
-      }, compositionId)
+    const compositionId = 'SequenceTimeline';
 
     const composition = await selectComposition({
       serveUrl: currentBundle,

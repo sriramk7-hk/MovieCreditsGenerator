@@ -12,9 +12,7 @@ import { useProjectStore } from '../../store/projectStore';
 
 // Modular Settings Components
 import { ScrollSettings } from './settings/ScrollSettings';
-import { CardSettings } from './settings/CardSettings';
 import { SpacingSettings } from './settings/SpacingSettings';
-import { SplitScreenSettings } from './settings/SplitScreenSettings';
 const GOOGLE_FONTS = ALL_FONT_NAMES;
 
 type FontStyleValue = 'normal' | 'italic';
@@ -715,25 +713,6 @@ export function StylePanel() {
 
       <p className="section-label" style={{ marginBottom: 12 }}>Timing &amp; Layout</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        {/* NOTE: Decision to implementit later */}
-        {/* <div style={{ marginBottom: 16 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Layout Mode</p>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {(['scroll', 'title-cards', 'split-screen'] as const).map((type) => (
-              <Button key={type} size="sm" style={{ flex: '1 1 45%', fontSize: 10, padding: '0 4px', marginBottom: 4 }}
-                variant={currentLayout.layoutType === type ? 'gold' : 'secondary'}
-                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, layoutType: type } as any })}
-              >
-                {type === 'title-cards' ? 'Cards' :
-                  type === 'split-screen' ? 'Split' :
-                    type.charAt(0).toUpperCase() + type.slice(1)}
-              </Button>
-            ))}
-          </div>
-        </div> */}
-
-
-
         <div style={{ marginBottom: 16 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Default Columns</p>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -778,54 +757,38 @@ export function StylePanel() {
 
         <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginBottom: 16 }} />
 
-        {(currentLayout.layoutType === 'scroll' || currentLayout.layoutType === 'split-screen') ? (
-          <>
-            <ScrollSettings
-              currentLayout={currentLayout}
-              updateLayout={(newLayout) => {
-                // When scrollSpeed changes, rescale padding px to preserve lead-in/out seconds
-                const oldSpeed = currentLayout.scrollSpeed || 50;
-                const newSpeed = newLayout.scrollSpeed || 50;
-                if (newSpeed !== oldSpeed) {
-                  const updatedSpacing = {
-                    ...currentSpacing,
-                    topPadding: Math.round(currentSpacing.topPadding * newSpeed / oldSpeed),
-                    bottomPadding: Math.round(currentSpacing.bottomPadding * newSpeed / oldSpeed),
-                  };
-                  updateTemplateModifications({ layout: newLayout, spacing: updatedSpacing });
-                  return;
+        <ScrollSettings
+          currentLayout={currentLayout}
+          updateLayout={(newLayout) => {
+            const oldSpeed = currentLayout.scrollSpeed || 50;
+            const newSpeed = newLayout.scrollSpeed || 50;
+            if (newSpeed !== oldSpeed) {
+              const updatedSpacing = {
+                ...currentSpacing,
+                topPadding: Math.round(currentSpacing.topPadding * newSpeed / oldSpeed),
+                bottomPadding: Math.round(currentSpacing.bottomPadding * newSpeed / oldSpeed),
+              };
+              updateTemplateModifications({ layout: newLayout, spacing: updatedSpacing });
+              return;
+            }
+            updateTemplateModifications({ layout: newLayout });
+          }}
+          currentSpacing={currentSpacing}
+          updateSpacing={(newSpacing) => {
+            const speed = currentLayout.scrollSpeed || 50;
+            const oldLeadSecs = (currentSpacing.topPadding + currentSpacing.bottomPadding) / speed;
+            const newLeadSecs = ((newSpacing.topPadding ?? currentSpacing.topPadding) + (newSpacing.bottomPadding ?? currentSpacing.bottomPadding)) / speed;
+            const deltaSecs = newLeadSecs - oldLeadSecs;
+            if (deltaSecs !== 0) {
+              (activeVideo?.sequences ?? []).forEach(seq => {
+                if (seq.type === 'scroll') {
+                  updateSequence(seq.id, { durationInSeconds: Math.max(1, Math.round((seq.durationInSeconds + deltaSecs) * 10) / 10) });
                 }
-                updateTemplateModifications({ layout: newLayout });
-              }}
-              currentSpacing={currentSpacing}
-              updateSpacing={(newSpacing) => {
-                const speed = currentLayout.scrollSpeed || 50;
-                const oldLeadSecs = (currentSpacing.topPadding + currentSpacing.bottomPadding) / speed;
-                const newLeadSecs = ((newSpacing.topPadding ?? currentSpacing.topPadding) + (newSpacing.bottomPadding ?? currentSpacing.bottomPadding)) / speed;
-                const deltaSecs = newLeadSecs - oldLeadSecs;
-                if (deltaSecs !== 0) {
-                  (activeVideo?.sequences ?? []).forEach(seq => {
-                    if (seq.type === 'scroll') {
-                      updateSequence(seq.id, { durationInSeconds: Math.max(1, Math.round((seq.durationInSeconds + deltaSecs) * 10) / 10) });
-                    }
-                  });
-                }
-                updateTemplateModifications({ spacing: newSpacing });
-              }}
-            />
-            {currentLayout.layoutType === 'split-screen' && (
-              <SplitScreenSettings
-                currentLayout={currentLayout}
-                updateLayout={(l) => updateTemplateModifications({ layout: l })}
-              />
-            )}
-          </>
-        ) : (
-          <CardSettings
-            currentLayout={currentLayout}
-            updateLayout={(l) => updateTemplateModifications({ layout: l })}
-          />
-        )}
+              });
+            }
+            updateTemplateModifications({ spacing: newSpacing });
+          }}
+        />
 
         <SpacingSettings
           currentSpacing={currentSpacing}

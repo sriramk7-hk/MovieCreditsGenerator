@@ -50,7 +50,18 @@ export async function createProject(req: Request, res: Response, next: NextFunct
 
 export async function listProjects(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const projects = await ProjectModel.find({ status: 'active' }).sort({ updatedAt: -1 }).populate('creditId', 'status totalEntries');
+    const projects = await ProjectModel.find({ status: 'active', isBuiltIn: { $ne: true } }).sort({ updatedAt: -1 }).populate('creditId', 'status totalEntries');
+    res.status(200).json({ success: true, data: { projects } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getBuiltInProjects(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const projects = await ProjectModel.find({ isBuiltIn: true })
+      .populate('videos.baseTemplateId')
+      .sort({ createdAt: 1 });
     res.status(200).json({ success: true, data: { projects } });
   } catch (error) {
     next(error);
@@ -84,7 +95,15 @@ export async function addVideo(req: Request, res: Response, next: NextFunction):
       templateModifications: {},
       departmentOverrides: [],
       roleOverrides: [],
-      entryOverrides: []
+      entryOverrides: [],
+      sequences: [
+        {
+          id: uuidv4(),
+          type: 'scroll',
+          durationInSeconds: 120,
+          label: 'Credits Roll',
+        },
+      ],
     } as any);
 
     await project.save();

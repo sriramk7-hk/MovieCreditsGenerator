@@ -219,7 +219,7 @@ export default function ScopedEditorPage() {
         )}
 
         <div style={{ display: 'flex', gap: 8 }}>
-          <DirectorAssistant creditId={schema?._id || schema?.id || ''} />
+          <DirectorAssistant projectId={projectId} videoId={videoId} />
           <Button
             id="save-credits-btn"
             variant="secondary"

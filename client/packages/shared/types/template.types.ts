@@ -50,11 +50,6 @@ export interface LayoutConfig {
   columns: 1 | 2 | 3;
   scrollSpeed: number;      // pixels per second
   fps: 30 | 60;
-  layoutType?: 'scroll' | 'title-cards' | 'split-screen' | 'kinetic';
-  animationType?: 'fade' | 'slide' | 'zoom';
-  secondsPerCard?: number;
-  splitPosition?: 'left' | 'right' | 'top' | 'bottom';
-  splitRatio?: number; // 0.1 to 0.9, defines the visual side percentage
   characterPosition?: 'left' | 'right'; // whether character name is left or right of actor name
   roleTitlePosition?: 'top' | 'left';   // 'top' = title above entries; 'left' = title in its own left column
   roleTitleColumnWidth?: number;         // % width of left title column when roleTitlePosition='left', default 33
@@ -104,10 +99,10 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
   genre: 'classic',
   isBuiltIn: true,
   fonts: {
-    departmentHeader: { family: 'Times New Roman', size: 36, weight: 700, style: 'normal' },
-    roleTitle: { family: 'Times New Roman', size: 28, weight: 400, style: 'italic' },
-    entryName: { family: 'Times New Roman', size: 24, weight: 400, style: 'normal' },
-    characterName: { family: 'Times New Roman', size: 24, weight: 400, style: 'italic' },
+    departmentHeader: { family: 'Times New Roman', size: 56, weight: 700, style: 'normal' },
+    roleTitle: { family: 'Times New Roman', size: 42, weight: 400, style: 'italic' },
+    entryName: { family: 'Times New Roman', size: 38, weight: 400, style: 'normal' },
+    characterName: { family: 'Times New Roman', size: 34, weight: 400, style: 'italic' },
   },
   colors: {
     background: '#000000',
@@ -117,11 +112,11 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     departmentHeader: '#FFD700',
   },
   spacing: {
-    lineHeight: 48,
-    departmentGap: 80,
-    roleGap: 40,
-    entryGap: 12,
-    titleEntryGap: 16,
+    lineHeight: 60,
+    departmentGap: 0,
+    roleGap: 60,
+    entryGap: 18,
+    titleEntryGap: 24,
     topPadding: 0,
     bottomPadding: 1080,
   },
@@ -129,9 +124,6 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     columns: 1,
     scrollSpeed: 50,
     fps: 30,
-    layoutType: 'scroll',
-    splitPosition: 'right',
-    splitRatio: 0.5,
     characterPosition: 'right',
     resolution: { width: 1920, height: 1080 },
   },

@@ -40,21 +40,40 @@ Output format:
 `;
 
 const TEMPLATE_SYSTEM_PROMPT = `
-You are a cinematographic design assistant. When asked to create a credits template, you must call the "apply_template" function with a valid TemplateObject JSON. 
+You are a cinematographic design assistant. When asked to create a credits template, you must call the "apply_template" function with a valid TemplateObject JSON.
 
-Always respond with a function call - never plain text. 
+Always respond with a function call - never plain text.
 
-LAYOUT TYPES:
-1. "scroll": Classic vertical moving credits. Focus on scrollSpeed (50-100) and readability.
-2. "title-cards": Names appear one by one. Focus on secondsPerCard (2.5-4.0) and animationType ('fade', 'zoom'). Perfect for Main Cast.
-3. "split-screen": Credits on one side, placeholder on other.
-4. "kinetic": High-energy animated typography.
+All credits render as a vertical scroll. Focus on colors, fonts, and scrollSpeed (50–100) to match the genre mood.
 
 Base fonts and colors on the genre/mood described.
-- Horror: #000000 bg, blood red headers (#8B0000), ghostly white text. Use "kinetic" or "scroll".
-- Romance: dark rose bg (#1a0a0f), gold headers, soft cream text. Use "title-cards" or "scroll".
-- Sci-Fi: deep navy bg, cyan headers (#00FFFF), white text. Use "kinetic".
-- Classic: pure black bg, gold headers (#FFD700), white text. Use "scroll".
+- Horror: #000000 bg, blood red headers (#8B0000), ghostly white text.
+- Romance: dark rose bg (#1a0a0f), gold headers, soft cream text.
+- Sci-Fi: deep navy bg, cyan headers (#00FFFF), white text.
+- Classic: pure black bg, gold headers (#FFD700), white text.
+
+RESOLUTION & FONT SIZES (1920×1080 canvas — always use these ranges):
+- departmentHeader.size: 52–64 (large, bold section title)
+- roleTitle.size: 38–46 (medium, italic job title)
+- entryName.size: 34–42 (readable name text)
+- characterName.size: 30–38 (slightly smaller, supporting text)
+
+TEXT DECORATION (optional, use sparingly for stylistic effect):
+- decoration: 'none' | 'underline' | 'line-through'
+- decorationStyle: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double'
+- decorationColor: any hex color (defaults to the font color if omitted)
+- Only apply decoration when it strongly fits the genre (e.g. wavy underline for horror, solid underline for vintage)
+
+LAYOUT OPTIONS:
+- characterPosition: 'left' | 'right' — whether character/role name appears left or right of the actor name (default 'right')
+- roleTitlePosition: 'top' | 'left' — 'top' places role title above its entries; 'left' places it in a side column (default 'top')
+
+SPACING (in pixels, 1080p):
+- lineHeight: 54–72
+- departmentGap: 0
+- roleGap: 50–80
+- entryGap: 16–28
+- titleEntryGap: 20–32
 `;
 
 export class GeminiService {
@@ -133,7 +152,7 @@ export class GeminiService {
   /**
    * Generate a TemplateObject from a natural language description (Director's Assistant).
    */
-  async generateTemplate(userPrompt: string, preferredLayoutType?: string): Promise<Partial<TemplateObject>> {
+  async generateTemplate(userPrompt: string): Promise<Partial<TemplateObject>> {
     const model = this.getModel();
 
     const tools = [
@@ -165,19 +184,55 @@ export class GeminiService {
                   properties: {
                     departmentHeader: {
                       type: 'object',
-                      properties: { family: { type: 'string' }, weight: { type: 'number' }, style: { type: 'string' } },
+                      properties: {
+                        family: { type: 'string' },
+                        size: { type: 'number', description: 'Font size in pixels for 1080p canvas (52–64)' },
+                        weight: { type: 'number' },
+                        style: { type: 'string' },
+                        decoration: { type: 'string', description: 'none | underline | line-through' },
+                        decorationStyle: { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
+                        decorationColor: { type: 'string', description: 'Hex color for the decoration line' },
+                      },
+                      required: ['family', 'size', 'weight', 'style'],
                     },
                     roleTitle: {
                       type: 'object',
-                      properties: { family: { type: 'string' }, weight: { type: 'number' }, style: { type: 'string' } },
+                      properties: {
+                        family: { type: 'string' },
+                        size: { type: 'number', description: 'Font size in pixels for 1080p canvas (38–46)' },
+                        weight: { type: 'number' },
+                        style: { type: 'string' },
+                        decoration: { type: 'string', description: 'none | underline | line-through' },
+                        decorationStyle: { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
+                        decorationColor: { type: 'string', description: 'Hex color for the decoration line' },
+                      },
+                      required: ['family', 'size', 'weight', 'style'],
                     },
                     entryName: {
                       type: 'object',
-                      properties: { family: { type: 'string' }, weight: { type: 'number' }, style: { type: 'string' } },
+                      properties: {
+                        family: { type: 'string' },
+                        size: { type: 'number', description: 'Font size in pixels for 1080p canvas (34–42)' },
+                        weight: { type: 'number' },
+                        style: { type: 'string' },
+                        decoration: { type: 'string', description: 'none | underline | line-through' },
+                        decorationStyle: { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
+                        decorationColor: { type: 'string', description: 'Hex color for the decoration line' },
+                      },
+                      required: ['family', 'size', 'weight', 'style'],
                     },
                     characterName: {
                       type: 'object',
-                      properties: { family: { type: 'string' }, weight: { type: 'number' }, style: { type: 'string' } },
+                      properties: {
+                        family: { type: 'string' },
+                        size: { type: 'number', description: 'Font size in pixels for 1080p canvas (30–38)' },
+                        weight: { type: 'number' },
+                        style: { type: 'string' },
+                        decoration: { type: 'string', description: 'none | underline | line-through' },
+                        decorationStyle: { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
+                        decorationColor: { type: 'string', description: 'Hex color for the decoration line' },
+                      },
+                      required: ['family', 'size', 'weight', 'style'],
                     },
                   },
                 },
@@ -188,6 +243,7 @@ export class GeminiService {
                     departmentGap: { type: 'number' },
                     roleGap: { type: 'number' },
                     entryGap: { type: 'number' },
+                    titleEntryGap: { type: 'number' },
                     topPadding: { type: 'number' },
                     bottomPadding: { type: 'number' },
                   },
@@ -195,11 +251,18 @@ export class GeminiService {
                 layout: {
                   type: 'object',
                   properties: {
-                    layoutType: { type: 'string', enum: ['scroll', 'title-cards', 'split-screen', 'kinetic'] },
                     scrollSpeed: { type: 'number' },
-                    secondsPerCard: { type: 'number' },
-                    animationType: { type: 'string', enum: ['fade', 'slide', 'zoom'] },
                     columns: { type: 'number' },
+                    fps: { type: 'number' },
+                    characterPosition: { type: 'string', description: 'left | right — position of character name relative to actor name' },
+                    roleTitlePosition: { type: 'string', description: 'top | left — top places role title above entries; left places it in a side column' },
+                    resolution: {
+                      type: 'object',
+                      properties: {
+                        width: { type: 'number' },
+                        height: { type: 'number' },
+                      },
+                    },
                   },
                 },
               },
@@ -210,10 +273,8 @@ export class GeminiService {
       },
     ];
 
-    const typeContext = preferredLayoutType ? `The user specifically wants the "${preferredLayoutType}" format.` : "";
-
     const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: `${TEMPLATE_SYSTEM_PROMPT}\n\n${typeContext}\n\nUser request: "${userPrompt}"` }] }],
+      contents: [{ role: 'user', parts: [{ text: `${TEMPLATE_SYSTEM_PROMPT}\n\nUser request: "${userPrompt}"` }] }],
       tools: tools as Parameters<GenerativeModel['generateContent']>[0] extends { tools?: infer T } ? T : never,
     });
 

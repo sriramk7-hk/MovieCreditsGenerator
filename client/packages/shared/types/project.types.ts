@@ -108,7 +108,8 @@ export interface ProjectSchema {
   id?: string;
   _id?: string;
   projectName: string;
-  creditId: string;
+  creditId?: string;
+  isBuiltIn?: boolean;
   videos: VideoDeliverable[];
   status: 'active' | 'archived';
   createdAt: string;

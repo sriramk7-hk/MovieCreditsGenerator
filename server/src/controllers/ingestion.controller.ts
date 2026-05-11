@@ -175,7 +175,7 @@ export async function chatTemplate(req: Request, res: Response, next: NextFuncti
 
     const templateData = await geminiService.generateTemplate(prompt);
 
-    // Create a full template object by merging AI data with defaults
+    // Merge AI data with defaults, ensuring all required fields are present
     const newTemplate = new TemplateModel({
       ...DEFAULT_TEMPLATE,
       ...templateData,
@@ -186,8 +186,10 @@ export async function chatTemplate(req: Request, res: Response, next: NextFuncti
         ...templateData.colors,
       },
       fonts: {
-        ...DEFAULT_TEMPLATE.fonts,
-        ...templateData.fonts,
+        departmentHeader: { ...DEFAULT_TEMPLATE.fonts.departmentHeader, ...(templateData.fonts?.departmentHeader ?? {}) },
+        roleTitle: { ...DEFAULT_TEMPLATE.fonts.roleTitle, ...(templateData.fonts?.roleTitle ?? {}) },
+        entryName: { ...DEFAULT_TEMPLATE.fonts.entryName, ...(templateData.fonts?.entryName ?? {}) },
+        characterName: { ...DEFAULT_TEMPLATE.fonts.characterName, ...(templateData.fonts?.characterName ?? {}) },
       },
       spacing: {
         ...DEFAULT_TEMPLATE.spacing,
@@ -201,12 +203,24 @@ export async function chatTemplate(req: Request, res: Response, next: NextFuncti
 
     await newTemplate.save();
 
-    // Link template to video deliverable and CLEAR ALL OVERRIDES
-    video.baseTemplateId = newTemplate.id;
-    video.templateModifications = {};
-    video.departmentOverrides = [];
-    video.roleOverrides = [];
-    video.entryOverrides = [];
+    // Add a new VideoDeliverable to the project instead of mutating the existing one
+    const videoName = `AI: ${prompt.substring(0, 30)}${prompt.length > 30 ? '...' : ''}`;
+    project.videos.push({
+      videoName,
+      baseTemplateId: newTemplate.id,
+      templateModifications: {},
+      departmentOverrides: [],
+      roleOverrides: [],
+      entryOverrides: [],
+      sequences: [
+        {
+          id: uuidv4(),
+          type: 'scroll',
+          durationInSeconds: 120,
+          label: 'Credits Roll',
+        },
+      ],
+    } as any);
 
     await project.save();
 
@@ -215,7 +229,8 @@ export async function chatTemplate(req: Request, res: Response, next: NextFuncti
       data: {
         template: newTemplate,
         templateId: newTemplate.id,
-        message: `Generated and applied template for: "${prompt}"`
+        project,
+        message: `Generated template for: "${prompt}"`
       },
     });
   } catch (error) {
