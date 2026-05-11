@@ -12,14 +12,25 @@ import { ScrollPreview } from './ScrollPreview';
 import { KineticPreview } from './KineticPreview';
 import { SplitScreenPreview } from './SplitScreenPreview';
 import { buildOverrideMap, OverrideMap } from '@shared/utils/resolveOverride';
+import { SequencePreview } from './SequencePreview';
 
 
 export function LivePreview({
   customTemplate,
-  customLayout
+  customLayout,
+  elapsed,
+  isPlaying,
+  setElapsed,
+  setIsPlaying,
+  showScrubber = true,
 }: {
   customTemplate?: TemplateObject | null;
   customLayout?: LayoutResult | null;
+  elapsed: number;
+  isPlaying: boolean;
+  setElapsed: React.Dispatch<React.SetStateAction<number>>;
+  setIsPlaying: (v: boolean) => void;
+  showScrubber?: boolean;
 }) {
   const schema = useCreditsStore((s) => s.schema);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
@@ -30,7 +41,16 @@ export function LivePreview({
   const template = customTemplate;
   const layout = customLayout;
 
-  const { project, activeVideoId, setElementOverride, updateFreeElement, addFreeElement, setSelectedFreeElement, selectedFreeElementId } = useProjectStore();
+  const {
+    project, activeVideoId,
+    setElementOverride, updateFreeElement, addFreeElement, setSelectedFreeElement, selectedFreeElementId,
+    selectedCardElementId, setSelectedCardElementId,
+    updateCardTextElement, updateCardFreeElement, addCardFreeElement,
+  } = useProjectStore();
+  const sequences = useMemo(() => {
+    const video = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+    return video?.sequences ?? [];
+  }, [project, activeVideoId]);
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
 
   // Build override map from the active video deliverable
@@ -42,8 +62,6 @@ export function LivePreview({
     );
   }, [activeVideo?.departmentOverrides, activeVideo?.roleOverrides, activeVideo?.entryOverrides]);
 
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [elapsed, setElapsed] = useState(0); // in seconds
   const requestRef = useRef<number | undefined>(undefined);
   const lastTimeRef = useRef<number | undefined>(undefined);
 
@@ -166,14 +184,46 @@ export function LivePreview({
         </div>
 
         {/* Scaled Preview Canvas */}
-        <div style={{ 
-            width: 1920, 
-            height: 1080, 
-            transform: `scale(${scale})`, 
+        <div style={{
+            width: 1920,
+            height: 1080,
+            transform: `scale(${scale})`,
             transformOrigin: 'top left',
-            pointerEvents: 'none' // Don't block controls
+            pointerEvents: 'none', // Don't block controls
+            position: 'relative',
         }}>
-            {layoutType === 'scroll' ? (
+            {sequences.length > 0 ? (
+                <SequencePreview
+                    schema={schema}
+                    template={template}
+                    sequences={sequences}
+                    elapsed={elapsed}
+                    isPlaying={isPlaying}
+                    setElapsed={setElapsed}
+                    overrideMap={overrideMap}
+                    scale={scale}
+                    canvasRef={containerRef}
+                    freeElements={activeVideo?.freeElements}
+                    selectedFreeElementId={selectedFreeElementId}
+                    selectedItem={selectedItem}
+                    onImageDrag={(entryId, offsetX, offsetY) =>
+                      setElementOverride('entry', entryId, { offsetX, offsetY })
+                    }
+                    onFreeElementDrag={(id, x, y) => updateFreeElement(id, { x, y })}
+                    onFreeElementResize={(id, width, height, x, y) => updateFreeElement(id, { width, height, x, y })}
+                    onFreeElementSelect={(id) => { setSelectedFreeElement(id); if (id) setSelectedItem(null); }}
+                    onItemSelect={(item) => { setSelectedItem(item); setSelectedFreeElement(null); }}
+                    onRoleReorder={(draggedId, targetId, position) => reorderRole(draggedId, targetId, position)}
+                    onRoleMakeInline={(roleId) => setRoleLayout(roleId, 'inline')}
+                    onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
+                    selectedCardElementId={selectedCardElementId}
+                    onSelectCardElement={(id) => { setSelectedCardElementId(id); if (id) setSelectedFreeElement(null); }}
+                    onMoveTextElement={(seqId, elId, x, y) => updateCardTextElement(seqId, elId, { x, y })}
+                    onMoveFreeElement={(seqId, elId, x, y) => updateCardFreeElement(seqId, elId, { x, y })}
+                    onResizeFreeElement={(seqId, elId, w, h, x, y) => updateCardFreeElement(seqId, elId, { width: w, height: h, x, y })}
+                    onDropImage={(seqId, url, x, y) => addCardFreeElement(seqId, { id: Math.random().toString(36).slice(2, 10), url, type: 'image', x, y })}
+                />
+            ) : layoutType === 'scroll' ? (
                 <ScrollPreview
                     schema={schema}
                     template={template}
@@ -197,14 +247,14 @@ export function LivePreview({
                     onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
                 />
             ) : layoutType === 'kinetic' ? (
-                <KineticPreview 
+                <KineticPreview
                     schema={schema}
                     template={template}
                     elapsed={elapsed}
                     overrideMap={overrideMap}
                 />
             ) : layoutType === 'split-screen' ? (
-                <SplitScreenPreview 
+                <SplitScreenPreview
                     schema={schema}
                     template={template}
                     currentY={currentY}
@@ -213,11 +263,11 @@ export function LivePreview({
                     overrideMap={overrideMap}
                 />
             ) : (
-                <CardPreview 
-                    departments={schema.departments} 
-                    template={template} 
-                    elapsed={elapsed} 
-                    setElapsed={setElapsed} 
+                <CardPreview
+                    departments={schema.departments}
+                    template={template}
+                    elapsed={elapsed}
+                    setElapsed={setElapsed}
                     isPlaying={isPlaying}
                     overrideMap={overrideMap}
                 />
@@ -226,7 +276,7 @@ export function LivePreview({
       </div>
 
       {/* Timeline Scrubber */}
-      {layout && (
+      {showScrubber && layout && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--bg-elevated)', padding: '10px 16px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)' }}>
           <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--gold-20)', width: 45, textAlign: 'right' }}>
             {Math.floor(elapsed / 60)}:{(Math.floor(elapsed % 60)).toString().padStart(2, '0')}

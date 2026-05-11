@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { subscribeWithSelector } from 'zustand/middleware';
-import type { FreeElement, ProjectSchema, VideoDeliverable, ElementOverride } from '@shared/types/project.types';
+import type { CardTextElement, FreeElement, ProjectSchema, VideoDeliverable, ElementOverride, VideoSequence } from '@shared/types/project.types';
 import type { TemplateObject } from '@shared/types/template.types';
 import { api } from '@/lib/api';
 
@@ -11,6 +11,8 @@ interface ProjectState {
   isLoading: boolean;
   isDirty: boolean;
   selectedFreeElementId: string | null;
+  selectedSequenceId: string | null;
+  selectedCardElementId: string | null;
 
   // Actions
   setProject: (project: ProjectSchema) => void;
@@ -18,6 +20,8 @@ interface ProjectState {
   setLoading: (loading: boolean) => void;
   markClean: () => void;
   setSelectedFreeElement: (id: string | null) => void;
+  setSelectedSequenceId: (id: string | null) => void;
+  setSelectedCardElementId: (id: string | null) => void;
 
   // Video Modifications
   updateTemplateModifications: (mods: Partial<TemplateObject>) => void;
@@ -27,6 +31,20 @@ interface ProjectState {
   addFreeElement: (el: FreeElement) => void;
   updateFreeElement: (id: string, patch: Partial<FreeElement>) => void;
   removeFreeElement: (id: string) => void;
+
+  // Sequence Management
+  addSequence: (seq: VideoSequence) => void;
+  updateSequence: (id: string, patch: Partial<VideoSequence>) => void;
+  removeSequence: (id: string) => void;
+  reorderSequences: (orderedIds: string[]) => void;
+
+  // Card Element Management
+  addCardTextElement: (seqId: string, el: CardTextElement) => void;
+  updateCardTextElement: (seqId: string, elId: string, patch: Partial<CardTextElement>) => void;
+  removeCardTextElement: (seqId: string, elId: string) => void;
+  addCardFreeElement: (seqId: string, el: FreeElement) => void;
+  updateCardFreeElement: (seqId: string, elId: string, patch: Partial<FreeElement>) => void;
+  removeCardFreeElement: (seqId: string, elId: string) => void;
 }
 
 export const useProjectStore = create<ProjectState>()(
@@ -37,6 +55,8 @@ export const useProjectStore = create<ProjectState>()(
       isLoading: false,
       isDirty: false,
       selectedFreeElementId: null,
+      selectedSequenceId: null,
+      selectedCardElementId: null,
 
       setProject: (project) =>
         set((state) => {
@@ -65,6 +85,16 @@ export const useProjectStore = create<ProjectState>()(
       setSelectedFreeElement: (id) =>
         set((state) => {
           state.selectedFreeElementId = id;
+        }),
+
+      setSelectedSequenceId: (id) =>
+        set((state) => {
+          state.selectedSequenceId = id;
+        }),
+
+      setSelectedCardElementId: (id) =>
+        set((state) => {
+          state.selectedCardElementId = id;
         }),
 
       updateTemplateModifications: (mods) =>
@@ -155,6 +185,109 @@ export const useProjectStore = create<ProjectState>()(
           const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
           if (!video?.freeElements) return;
           video.freeElements = video.freeElements.filter(e => e.id !== id) as any;
+          state.isDirty = true;
+        }),
+
+      addSequence: (seq) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          if (!video) return;
+          if (!video.sequences) video.sequences = [];
+          video.sequences.push(seq as any);
+          state.isDirty = true;
+        }),
+
+      updateSequence: (id, patch) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          if (!video?.sequences) return;
+          const seq = video.sequences.find(s => s.id === id);
+          if (seq) {
+            Object.assign(seq, patch);
+            state.isDirty = true;
+          }
+        }),
+
+      removeSequence: (id) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          if (!video?.sequences) return;
+          video.sequences = video.sequences.filter(s => s.id !== id) as any;
+          state.isDirty = true;
+        }),
+
+      reorderSequences: (orderedIds) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          if (!video?.sequences) return;
+          const map = new Map(video.sequences.map(s => [s.id, s]));
+          video.sequences = orderedIds.map(id => map.get(id)).filter(Boolean) as any;
+          state.isDirty = true;
+        }),
+
+      addCardTextElement: (seqId, el) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          const seq = video?.sequences?.find(s => s.id === seqId);
+          if (!seq) return;
+          if (!seq.sequenceOverrides) seq.sequenceOverrides = {};
+          if (!seq.sequenceOverrides.textElements) seq.sequenceOverrides.textElements = [];
+          seq.sequenceOverrides.textElements.push(el as any);
+          state.isDirty = true;
+        }),
+
+      updateCardTextElement: (seqId, elId, patch) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          const seq = video?.sequences?.find(s => s.id === seqId);
+          const el = seq?.sequenceOverrides?.textElements?.find((e: any) => e.id === elId);
+          if (el) { Object.assign(el, patch); state.isDirty = true; }
+        }),
+
+      removeCardTextElement: (seqId, elId) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          const seq = video?.sequences?.find(s => s.id === seqId);
+          if (!seq?.sequenceOverrides?.textElements) return;
+          seq.sequenceOverrides.textElements = seq.sequenceOverrides.textElements.filter((e: any) => e.id !== elId);
+          state.isDirty = true;
+        }),
+
+      addCardFreeElement: (seqId, el) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          const seq = video?.sequences?.find(s => s.id === seqId);
+          if (!seq) return;
+          if (!seq.sequenceOverrides) seq.sequenceOverrides = {};
+          if (!seq.sequenceOverrides.freeElements) seq.sequenceOverrides.freeElements = [];
+          seq.sequenceOverrides.freeElements.push(el as any);
+          state.isDirty = true;
+        }),
+
+      updateCardFreeElement: (seqId, elId, patch) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          const seq = video?.sequences?.find(s => s.id === seqId);
+          const el = seq?.sequenceOverrides?.freeElements?.find((e: any) => e.id === elId);
+          if (el) { Object.assign(el, patch); state.isDirty = true; }
+        }),
+
+      removeCardFreeElement: (seqId, elId) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          const seq = video?.sequences?.find(s => s.id === seqId);
+          if (!seq?.sequenceOverrides?.freeElements) return;
+          seq.sequenceOverrides.freeElements = seq.sequenceOverrides.freeElements.filter((e: any) => e.id !== elId);
           state.isDirty = true;
         }),
     }))

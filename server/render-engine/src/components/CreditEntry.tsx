@@ -29,6 +29,7 @@ interface Props {
   fontWeight?: number;
   characterPosition?: 'left' | 'right';
   imageStyle?: ImageStyleConfig;
+  isTitleLeft?: boolean;
 }
 
 export const CreditEntry: React.FC<Props> = ({
@@ -37,7 +38,7 @@ export const CreditEntry: React.FC<Props> = ({
   defaultDecorationStyle, defaultDecorationColor, defaultDecorationThickness, defaultDecorationOffset,
   overrideStyle, wrapperStyle, characterColor, characterFontFamily, fontWeight,
   characterFontSize, characterFontStyle, characterFontWeight, characterTextDecoration = 'none',
-  characterPosition = 'right', imageStyle,
+  characterPosition = 'right', imageStyle, isTitleLeft = false
 }) => {
   const override = overrideStyle ?? {};
 
@@ -60,8 +61,8 @@ export const CreditEntry: React.FC<Props> = ({
         height: entry.type === 'image' ? 'auto' : `${lineHeight}px`,
         marginBottom: `${entryGap}px`,
         display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
+        justifyContent: isTitleLeft ? "flex-start" : 'center',
+        alignItems: 'baseline',
         ...(override.isHighlighted && { textShadow: `0 0 8px ${color}` }),
         ...wrapperStyle,
       }}

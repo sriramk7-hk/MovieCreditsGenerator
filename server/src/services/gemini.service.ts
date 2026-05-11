@@ -231,9 +231,13 @@ export class GeminiService {
    * Run AI consistency check on an existing CreditSchema.
    */
   async runConsistencyCheck(schema: CreditSchema): Promise<ConsistencyWarning[]> {
-    const allNames = schema.departments
-      .flatMap((dept) => dept.roles.flatMap((role) => role.entries.map((e) => ({ id: e.id, name: e.name }))))
-      .map((e) => e.name);
+    const entries = schema.departments.flatMap((dept) =>
+      dept.roles.flatMap((role) => role.entries.map((e) => ({ id: (e as any)._id?.toString() || e.id || '', name: e.name })))
+    );
+
+    // Map used to resolve names back to IDs after AI returns name-based entryIds
+    const nameToId = new Map<string, string>(entries.map((e) => [e.name, e.id]));
+    const allNames = entries.map((e) => e.name);
 
     const prompt = `
       Analyze the following list of names from a movie credits list. Find:
@@ -260,7 +264,14 @@ export class GeminiService {
 
     const jsonString = text.substring(start, end + 1).trim();
     try {
-      return JSON.parse(jsonString) as ConsistencyWarning[];
+      const raw = JSON.parse(jsonString) as Array<{ type: string; message: string; entryIds: string[]; suggestion?: string }>;
+      // Resolve name-based entryIds to actual MongoDB ObjectId strings
+      return raw.map((w) => ({
+        ...w,
+        entryIds: (w.entryIds ?? [])
+          .map((nameOrId) => nameToId.get(nameOrId) ?? nameToId.get(nameOrId.trim()) ?? nameOrId)
+          .filter((id) => /^[a-f0-9]{24}$/i.test(id)), // keep only valid ObjectId strings
+      })) as ConsistencyWarning[];
     } catch (e) {
       console.error('Failed to parse consistency warnings JSON:', jsonString);
       return [];

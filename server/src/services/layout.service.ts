@@ -1,9 +1,10 @@
 import { CreditSchema } from '../types/credit.types';
 import { TemplateObject, LayoutResult } from '../types/template.types';
-import { ElementOverride } from '../types/project.types';
+import { ElementOverride, VideoSequence } from '../types/project.types';
 import {
   calculateTotalHeight as sharedCalcHeight,
   calculateLayout as sharedCalcLayout,
+  calculateFramesForSequences,
   LAYOUT_CHUNK_DURATION_SECONDS,
 } from '@shared/utils/calculateLayout';
 
@@ -22,6 +23,27 @@ export function calculateTotalHeight(
   }
 ): number {
   return sharedCalcHeight(schema, template, overrides);
+}
+
+/**
+ * Layout result for a sequence-based video — duration is the sum of segment durations.
+ * totalHeightPx and effectivePps are not meaningful in this mode.
+ */
+export function calculateSequenceLayout(
+  sequences: VideoSequence[],
+  fps: number,
+): LayoutResult {
+  const { totalDurationSeconds, totalFrames } = calculateFramesForSequences(sequences, fps);
+  return {
+    totalHeightPx: 0,
+    totalDurationSeconds,
+    totalFrames,
+    effectivePps: 0,
+    columns: 1,
+    autoSwitchedToMultiColumn: false,
+    chunkCount: Math.max(1, Math.ceil(totalDurationSeconds / CHUNK_DURATION_SECONDS)),
+    chunkDurationSeconds: CHUNK_DURATION_SECONDS,
+  };
 }
 
 export function calculateLayout(

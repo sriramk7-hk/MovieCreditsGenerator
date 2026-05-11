@@ -56,6 +56,8 @@ export interface LayoutConfig {
   splitPosition?: 'left' | 'right' | 'top' | 'bottom';
   splitRatio?: number; // 0.1 to 0.9, defines the visual side percentage
   characterPosition?: 'left' | 'right'; // whether character name is left or right of actor name
+  roleTitlePosition?: 'top' | 'left';   // 'top' = title above entries; 'left' = title in its own left column
+  roleTitleColumnWidth?: number;         // % width of left title column when roleTitlePosition='left', default 33
   resolution: {
     width: 1920 | 3840 | 7680;
     height: 1080 | 2160 | 4320;
@@ -120,7 +122,7 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     roleGap: 40,
     entryGap: 12,
     titleEntryGap: 16,
-    topPadding: 1080,
+    topPadding: 0,
     bottomPadding: 1080,
   },
   layout: {

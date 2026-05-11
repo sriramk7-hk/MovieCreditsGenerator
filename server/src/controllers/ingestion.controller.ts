@@ -55,6 +55,14 @@ export async function uploadFile(req: Request, res: Response, next: NextFunction
           departmentOverrides: [],
           roleOverrides: [],
           entryOverrides: [],
+          sequences: [
+            {
+              id: uuidv4(),
+              type: 'scroll',
+              durationInSeconds: 120,
+              label: 'Credits Roll',
+            },
+          ],
         },
       ],
     });
@@ -121,6 +129,14 @@ export async function loadMockCredits(req: Request, res: Response, next: NextFun
           departmentOverrides: [],
           roleOverrides: [],
           entryOverrides: [],
+          sequences: [
+            {
+              id: uuidv4(),
+              type: 'scroll',
+              durationInSeconds: 120,
+              label: 'Credits Roll',
+            },
+          ],
         },
       ],
     });

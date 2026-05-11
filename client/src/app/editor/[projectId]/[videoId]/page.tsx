@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { StylePanel } from '../../../../components/editor/StylePanel';
 import { FreeElementsPanel } from '../../../../components/editor/FreeElementsPanel';
 import { FreeElementInspector } from '../../../../components/editor/FreeElementInspector';
+import { SequenceInspector } from '../../../../components/editor/SequenceInspector';
+import { TimelineEditor } from '../../../../components/editor/TimelineEditor';
 import { LivePreview } from '../../../../components/editor/LivePreview';
 import { DirectorAssistant } from '../../../../components/chat/DirectorAssistant';
 import { EditorSideNav } from '../../../../components/editor/EditorSideNav';
@@ -31,16 +33,18 @@ export default function ScopedEditorPage() {
   const videoId = params?.videoId as string;
 
   const { schema, setSchema, isDirty: isCreditsDirty, markClean: markCreditsClean, selectedItem } = useCreditsStore();
-  const { project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean, selectedFreeElementId } = useProjectStore();
+  const { project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean, selectedFreeElementId, selectedSequenceId } = useProjectStore();
 
   const rightPanelScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     rightPanelScrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [selectedFreeElementId, selectedItem]);
+  }, [selectedFreeElementId, selectedItem, selectedSequenceId]);
   const { template, setTemplate, setAvailableTemplates } = useTemplateStore();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isMounted, setIsMounted] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   const isAnythingDirty = isDirty || isCreditsDirty;
 
@@ -48,16 +52,28 @@ export default function ScopedEditorPage() {
     setIsMounted(true);
   }, []);
 
+  useEffect(() => {
+    setElapsed(0);
+    setIsPlaying(false);
+  }, [videoId]);
+
   // Compute the current custom template for THIS video
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+  const sequences = activeVideo?.sequences ?? [];
 
   // Create a merged template for the preview and layout engine
   const mergedTemplate = useMergedTemplate(template);
-  const layout = useLayoutEngine(schema, mergedTemplate, undefined, {
-    department: activeVideo?.departmentOverrides || [],
-    role: activeVideo?.roleOverrides || [],
-    entry: activeVideo?.entryOverrides || []
-  });
+  const layout = useLayoutEngine(
+    schema,
+    mergedTemplate,
+    undefined,
+    {
+      department: activeVideo?.departmentOverrides || [],
+      role: activeVideo?.roleOverrides || [],
+      entry: activeVideo?.entryOverrides || [],
+    },
+    sequences,
+  );
 
   const [isLoading, setIsLoading] = useState(true);
 
@@ -123,7 +139,8 @@ export default function ScopedEditorPage() {
           departmentOverrides: video.departmentOverrides,
           roleOverrides: video.roleOverrides,
           entryOverrides: video.entryOverrides,
-          freeElements: video.freeElements
+          freeElements: video.freeElements,
+          sequences: video.sequences,
         }));
       }
 
@@ -234,10 +251,30 @@ export default function ScopedEditorPage() {
             <p className="section-label">Live Preview ({activeVideo?.videoName})</p>
             <Badge variant="outline" className="text-[9px]">CSS Variables · Instant</Badge>
           </div>
-          <LivePreview customTemplate={mergedTemplate} customLayout={layout} />
+          <LivePreview
+            customTemplate={mergedTemplate}
+            customLayout={layout}
+            elapsed={elapsed}
+            isPlaying={isPlaying}
+            setElapsed={setElapsed}
+            setIsPlaying={setIsPlaying}
+            showScrubber={sequences.length === 0}
+          />
+
+          {/* Sequence Timeline (only shown when sequences exist) */}
+          {sequences.length > 0 && (
+            <TimelineEditor
+              sequences={sequences}
+              elapsed={elapsed}
+              isPlaying={isPlaying}
+              setElapsed={setElapsed}
+              setIsPlaying={setIsPlaying}
+              totalDuration={layout?.totalDurationSeconds ?? 0}
+            />
+          )}
 
           {/* Stats */}
-          {layout && (
+          {/* {layout && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
               {[
                 { label: 'Duration', value: `${Math.round(layout.totalDurationSeconds)}s` },
@@ -257,7 +294,7 @@ export default function ScopedEditorPage() {
                 </div>
               ))}
             </div>
-          )}
+          )} */}
         </div>
 
         {/* Right: Style Panel */}
@@ -271,9 +308,11 @@ export default function ScopedEditorPage() {
             <p className="section-label">Style Controls</p>
           </div>
           <div ref={rightPanelScrollRef} style={{ flex: 1, overflowY: 'auto', paddingTop: 16 }}>
-            {selectedFreeElementId
-              ? <><FreeElementInspector /><StylePanel /></>
-              : <StylePanel />
+            {selectedSequenceId
+              ? <><SequenceInspector /><StylePanel /></>
+              : selectedFreeElementId
+                ? <><FreeElementInspector /><StylePanel /></>
+                : <StylePanel />
             }
           </div>
         </div>

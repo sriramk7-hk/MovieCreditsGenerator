@@ -213,117 +213,135 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                   const roleCols    = roleOverride?.columns || defaultColumns;
                   const roleCharPos = roleOverride?.characterPosition || layout.characterPosition;
 
+                  const titlePos = roleOverride?.roleTitlePosition ?? layout.roleTitlePosition ?? 'top';
+                  const titleColWidth = 50;
+                  const colGap = spacing.titleEntryGap ?? spacing.entryGap;
+
+                  // Shared: base title text styles (decoration/font — no layout-specific sizing)
+                  const baseTitleStyle: React.CSSProperties = {
+                    color: resolveStyle(roleOverride, 'color', colors.roleTitle),
+                    fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
+                    fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
+                    fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'normal'),
+                    textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
+                    textDecorationStyle: (roleOverride?.textDecorationStyle ?? fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
+                    textDecorationColor: roleOverride?.textDecorationColor ?? fonts.roleTitle.decorationColor,
+                    textDecorationThickness: roleOverride?.textDecorationThickness ?? fonts.roleTitle.decorationThickness,
+                    textUnderlineOffset: roleOverride?.underlineOffset ?? fonts.roleTitle.decorationOffset,
+                    fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)) ?? undefined,
+                  };
+
+                  // Shared: render all entry rows for this role
+                  const renderEntries = () => role.entries.map((entry, idx) => {
+                    const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
+                    if (entryOverride?.isFixed) return null;
+                    const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
+                    const isTitleLeft = titlePos === 'left'
+
+                    if (entry.type === 'image' && entry.imageUrl) {
+                      return (
+                        <React.Fragment key={idx}>
+                          <CreditEntryComp
+                            entry={entry}
+                            color={resolveStyle(entryOverride, 'color', colors.entryName)}
+                            lineHeight={spacing.lineHeight}
+                            entryGap={spacing.entryGap}
+                            fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                            fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
+                            defaultFontSize={fonts.entryName.size}
+                            defaultFontStyle={fonts.entryName.style}
+                            defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
+                            defaultDecorationStyle={fonts.entryName.decorationStyle}
+                            defaultDecorationColor={fonts.entryName.decorationColor}
+                            defaultDecorationThickness={fonts.entryName.decorationThickness}
+                            defaultDecorationOffset={fonts.entryName.decorationOffset}
+                            overrideStyle={entryOverride}
+                            characterFontSize={fonts.characterName?.size}
+                            characterFontStyle={fonts.characterName?.style}
+                            characterFontWeight={fonts.characterName?.weight}
+                            characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
+                            characterPosition={roleCharPos}
+                            imageStyle={imageStyle}
+                            wrapperStyle={{ width: '100%', margin: '20px 0', marginBottom: 0, ...offsetTransform(entryOverride) }}
+                          />
+                          {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
+                        </React.Fragment>
+                      );
+                    }
+
+                    return (
+                      <React.Fragment key={idx}>
+                        <CreditEntryComp
+                          entry={entry}
+                          color={resolveStyle(entryOverride, 'color', colors.entryName)}
+                          lineHeight={spacing.lineHeight}
+                          entryGap={spacing.entryGap}
+                          fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
+                          fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
+                          defaultFontSize={fonts.entryName.size}
+                          defaultFontStyle={fonts.entryName.style}
+                          defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
+                          defaultDecorationStyle={fonts.entryName.decorationStyle}
+                          defaultDecorationColor={fonts.entryName.decorationColor}
+                          defaultDecorationThickness={fonts.entryName.decorationThickness}
+                          defaultDecorationOffset={fonts.entryName.decorationOffset}
+                          overrideStyle={entryOverride}
+                          characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
+                          characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
+                          characterFontSize={fonts.characterName?.size}
+                          characterFontStyle={fonts.characterName?.style}
+                          characterFontWeight={fonts.characterName?.weight}
+                          characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
+                          characterPosition={roleCharPos}
+                          imageStyle={imageStyle}
+                          isTitleLeft={isTitleLeft}
+                          wrapperStyle={{
+                            width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
+                            marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
+                            marginBottom: 0,
+                            ...offsetTransform(entryOverride),
+                          }}
+                        />
+                        {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
+                      </React.Fragment>
+                    );
+                  });
+
+                  const roleBlockStyle: React.CSSProperties = {
+                    marginBottom: spacing.roleGap,
+                    flex: isInline ? '1 1 0' : '1 1 100%',
+                    padding: isInline ? '0 20px' : 0,
+                    ...offsetTransform(roleOverride),
+                  };
+
+                  // ── LEFT LAYOUT ──────────────────────────────────────────────────────
+                  if (titlePos === 'left') {
+                    return (
+                      <div key={role._id || role.id} style={roleBlockStyle}>
+                        <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', width: '100%', textAlign: 'left' }}>
+                          {role.title && (
+                            <div style={{ width: `${titleColWidth}%`, flexShrink: 0, paddingRight: colGap, boxSizing: 'border-box' }}>
+                              <div style={{ ...baseTitleStyle, textAlign: 'right' }}>{role.title}</div>
+                            </div>
+                          )}
+                          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', alignContent: 'flex-start', textAlign: 'left' }}>
+                            {renderEntries()}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // ── TOP LAYOUT ───────────────────────────────────────────────────────
                   return (
-                    <div key={role._id || role.id} style={{
-                      marginBottom: spacing.roleGap,
-                      flex: isInline ? '1 1 0' : '1 1 100%',
-                      padding: isInline ? '0 20px' : 0,
-                      ...offsetTransform(roleOverride),
-                    }}>
+                    <div key={role._id || role.id} style={roleBlockStyle}>
                       {role.title && (
-                        <div style={{
-                          color: resolveStyle(roleOverride, 'color', colors.roleTitle),
-                          fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
-                          fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
-                          fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'normal'),
-                          textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
-                          textDecorationStyle: (roleOverride?.textDecorationStyle ?? fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
-                          textDecorationColor: roleOverride?.textDecorationColor ?? fonts.roleTitle.decorationColor,
-                          textDecorationThickness: roleOverride?.textDecorationThickness ?? fonts.roleTitle.decorationThickness,
-                          textUnderlineOffset: roleOverride?.underlineOffset ?? fonts.roleTitle.decorationOffset,
-                          fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)) ?? undefined,
-                          height: spacing.lineHeight,
-                          lineHeight: `${spacing.lineHeight}px`,
-                          marginBottom: spacing.titleEntryGap ?? spacing.entryGap,
-                        }}>
+                        <div style={{ ...baseTitleStyle, height: spacing.lineHeight, lineHeight: `${spacing.lineHeight}px`, marginBottom: colGap }}>
                           {role.title}
                         </div>
                       )}
-
-                      <div style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        justifyContent: 'center',
-                        maxWidth: roleCols > 1 ? '85%' : '100%',
-                        margin: '0 auto',
-                      }}>
-                        {role.entries.map((entry, idx) => {
-                          const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
-                          if (entryOverride?.isFixed) return null;
-                          const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
-
-                          if (entry.type === 'image' && entry.imageUrl) {
-                            return (
-                              <React.Fragment key={idx}>
-                                <CreditEntryComp
-                                  entry={entry}
-                                  color={resolveStyle(entryOverride, 'color', colors.entryName)}
-                                  lineHeight={spacing.lineHeight}
-                                  entryGap={spacing.entryGap}
-                                  fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-                                  fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
-                                  defaultFontSize={fonts.entryName.size}
-                                  defaultFontStyle={fonts.entryName.style}
-                                  defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
-                                  defaultDecorationStyle={fonts.entryName.decorationStyle}
-                                  defaultDecorationColor={fonts.entryName.decorationColor}
-                                  defaultDecorationThickness={fonts.entryName.decorationThickness}
-                                  defaultDecorationOffset={fonts.entryName.decorationOffset}
-                                  overrideStyle={entryOverride}
-                                  characterFontSize={fonts.characterName?.size}
-                                  characterFontStyle={fonts.characterName?.style}
-                                  characterFontWeight={fonts.characterName?.weight}
-                                  characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
-                                  characterPosition={roleCharPos}
-                                  imageStyle={imageStyle}
-                                  wrapperStyle={{
-                                    width: '100%',
-                                    margin: '20px 0',
-                                    marginBottom: 0,
-                                    ...offsetTransform(entryOverride),
-                                  }}
-                                />
-                                {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
-                              </React.Fragment>
-                            );
-                          }
-
-                          return (
-                            <React.Fragment key={idx}>
-                              <CreditEntryComp
-                                entry={entry}
-                                color={resolveStyle(entryOverride, 'color', colors.entryName)}
-                                lineHeight={spacing.lineHeight}
-                                entryGap={spacing.entryGap}
-                                fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-                                fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
-                                defaultFontSize={fonts.entryName.size}
-                                defaultFontStyle={fonts.entryName.style}
-                                defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
-                                defaultDecorationStyle={fonts.entryName.decorationStyle}
-                                defaultDecorationColor={fonts.entryName.decorationColor}
-                                defaultDecorationThickness={fonts.entryName.decorationThickness}
-                                defaultDecorationOffset={fonts.entryName.decorationOffset}
-                                overrideStyle={entryOverride}
-                                characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
-                                characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
-                                characterFontSize={fonts.characterName?.size}
-                                characterFontStyle={fonts.characterName?.style}
-                                characterFontWeight={fonts.characterName?.weight}
-                                characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
-                                characterPosition={roleCharPos}
-                                imageStyle={imageStyle}
-                                wrapperStyle={{
-                                  width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
-                                  marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
-                                  marginBottom: 0,
-                                  ...offsetTransform(entryOverride),
-                                }}
-                              />
-                              {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
-                            </React.Fragment>
-                          );
-                        })}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: roleCols > 1 ? '85%' : '100%', margin: '0 auto' }}>
+                        {renderEntries()}
                       </div>
                     </div>
                   );

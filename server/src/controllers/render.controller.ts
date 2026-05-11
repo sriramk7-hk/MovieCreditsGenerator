@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
-import { calculateLayout } from '../services/layout.service';
+import { calculateLayout, calculateSequenceLayout } from '../services/layout.service';
 import { enqueueRenderJob } from '../services/render.service';
 import { createError } from '../middleware/error.middleware';
 import { TemplateObject } from '../types/template.types';
@@ -48,17 +48,20 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
     
     const template = mergeTemplate(dbTemplate.toObject() as unknown as TemplateObject, video.templateModifications);
 
-    // Calculate layout
-    const layout = calculateLayout(
-      credit.toObject() as Parameters<typeof calculateLayout>[0], 
-      template, 
-      audioDuration,
-      {
-        department: video.departmentOverrides,
-        role: video.roleOverrides,
-        entry: video.entryOverrides
-      }
-    );
+    // Calculate layout — sequence mode or legacy single-composition mode
+    const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
+    const layout = hasSequences
+      ? calculateSequenceLayout(video.sequences, template.layout.fps)
+      : calculateLayout(
+          credit.toObject() as Parameters<typeof calculateLayout>[0],
+          template,
+          audioDuration,
+          {
+            department: video.departmentOverrides,
+            role: video.roleOverrides,
+            entry: video.entryOverrides,
+          }
+        );
 
     const resolution = authReq.plan === 'basic'
       ? { width: 1920 as const, height: 1080 as const }
@@ -119,16 +122,19 @@ export async function previewLayout(req: Request, res: Response, next: NextFunct
 
     const template = mergeTemplate(dbTemplate.toObject() as unknown as TemplateObject, video.templateModifications);
 
-    const layout = calculateLayout(
-      credit.toObject() as Parameters<typeof calculateLayout>[0],
-      template,
-      audioDuration ? Number(audioDuration) : undefined,
-      {
-        department: video.departmentOverrides,
-        role: video.roleOverrides,
-        entry: video.entryOverrides
-      }
-    );
+    const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
+    const layout = hasSequences
+      ? calculateSequenceLayout(video.sequences, template.layout.fps)
+      : calculateLayout(
+          credit.toObject() as Parameters<typeof calculateLayout>[0],
+          template,
+          audioDuration ? Number(audioDuration) : undefined,
+          {
+            department: video.departmentOverrides,
+            role: video.roleOverrides,
+            entry: video.entryOverrides,
+          }
+        );
 
     res.json({ success: true, data: layout });
   } catch (error) {

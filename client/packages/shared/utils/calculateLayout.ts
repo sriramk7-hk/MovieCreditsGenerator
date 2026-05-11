@@ -6,10 +6,38 @@
 
 import type { CreditSchema } from '../types/credit.types';
 import type { TemplateObject, LayoutResult } from '../types/template.types';
-import type { ElementOverride } from '../types/project.types';
+import type { ElementOverride, VideoSequence } from '../types/project.types';
 import { buildOverrideMap, getOverride } from './resolveOverride';
 
 export const LAYOUT_MAX_PPS = 120;
+
+/**
+ * Compute centered y positions for a stack of items so the group is vertically
+ * centered at canvasCenterY (default 540 for a 1080px canvas).
+ * Returns the y top-edge coordinate for each item.
+ */
+export function calculateCenteredYPositions(
+  items: { fontSize: number; lineHeight?: number }[],
+  gap = 24,
+  canvasCenterY = 540,
+): number[] {
+  const heights = items.map(i => i.lineHeight ?? i.fontSize * 1.2);
+  const totalHeight = heights.reduce((s, h) => s + h, 0) + gap * (items.length - 1);
+  let y = canvasCenterY - totalHeight / 2;
+  return heights.map(h => { const top = y; y += h + gap; return Math.round(top); });
+}
+
+/**
+ * Compute total frames and duration for a sequence-based video deliverable.
+ * Start times are derived (not stored) — just sum durations in order.
+ */
+export function calculateFramesForSequences(
+  sequences: VideoSequence[],
+  fps: number,
+): { totalDurationSeconds: number; totalFrames: number } {
+  const totalDurationSeconds = sequences.reduce((s, seq) => s + seq.durationInSeconds, 0);
+  return { totalDurationSeconds, totalFrames: Math.ceil(totalDurationSeconds * fps) };
+}
 export const LAYOUT_MIN_PPS = 20;
 export const LAYOUT_CHUNK_DURATION_SECONDS = 60;
 

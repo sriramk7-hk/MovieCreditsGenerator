@@ -26,6 +26,7 @@ const StyleOverrideSchema = new Schema(
     isFixed: { type: Boolean, default: false },
     columns: { type: Number, enum: [1, 2, 3] },
     characterPosition: { type: String, enum: ['left', 'right'] },
+    roleTitlePosition: { type: String, enum: ['top', 'left'] },
     imageMaxWidth: Number,
     imageMaxHeight: Number,
     imageBorderRadius: Number,
@@ -53,6 +54,44 @@ const FreeElementSchema = new Schema(
   { _id: false }
 );
 
+const CardTextElementSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    text: { type: String, default: '' },
+    x: { type: Number, default: 960 },
+    y: { type: Number, default: 540 },
+    width: Number,
+    roleId: String,
+    isRoleTitle: Boolean,
+    color: String,
+    fontFamily: String,
+    fontSize: Number,
+    fontWeight: Number,
+    fontStyle: { type: String, enum: ['normal', 'italic'] },
+    letterSpacing: Number,
+    textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
+    textAlign: { type: String, enum: ['left', 'center', 'right'] },
+  },
+  { _id: false }
+);
+
+// Sequence block on the video timeline
+const VideoSequenceSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    type: {
+      type: String,
+      enum: ['card', 'opening-card', 'name-card', 'scroll', 'end-card'],
+      required: true,
+    },
+    durationInSeconds: { type: Number, required: true, min: 0.5 },
+    targetEntryId: { type: Schema.Types.ObjectId },
+    label: String,
+    sequenceOverrides: { type: Schema.Types.Mixed, default: {} },
+  },
+  { _id: false }
+);
+
 // Maps an override to a specific Element's ObjectId (Department, Role, or Entry)
 const ElementOverrideSchema = new Schema(
   {
@@ -72,6 +111,7 @@ const VideoDeliverableSchema = new Schema({
   roleOverrides: [ElementOverrideSchema],
   entryOverrides: [ElementOverrideSchema],
   freeElements: [FreeElementSchema],
+  sequences: { type: [VideoSequenceSchema], default: [] },
 
   renderStatus: {
     type: String,

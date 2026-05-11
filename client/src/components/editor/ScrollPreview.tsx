@@ -372,20 +372,23 @@ export function ScrollPreview({
         if (deptOverride?.isFixed) return null;
 
         return (
-          <div key={deptIdx} style={{ position: 'relative', ...offsetTransform(deptOverride), border: '1px dashed rgba(255,255,255,0.1)', borderRadius: 6, marginBottom: 4 }}>
+          <div key={deptIdx} style={{ position: 'relative', ...offsetTransform(deptOverride) }}>
             <div style={{ height: template.spacing.departmentGap }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
               {dept.roles.map((role, roleIdx) => {
                 const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
                 if (roleOverride?.isFixed) return null;
-                const isInline    = role.layoutType === 'inline';
-                const roleCols    = roleOverride?.columns || columns;
-                const roleCharPos = roleOverride?.characterPosition || template.layout.characterPosition;
+                const isInline      = role.layoutType === 'inline';
+                const roleCols      = roleOverride?.columns || columns;
+                const roleCharPos   = roleOverride?.characterPosition || template.layout.characterPosition;
+                const titlePos      = roleOverride?.roleTitlePosition ?? template.layout.roleTitlePosition ?? 'top';
+                const titleColWidth = 50;
 
 
 
                 const roleId = role._id || role.id || '';
                 const isDraggingThisRole = roleDragId === roleId;
+                const isRoleSelectedBorder = selectedItem?.id === roleId && selectedItem?.type === 'role';
                 const dropPos = roleDropTarget?.id === roleId ? roleDropTarget!.position : null;
                 return (
                   <div
@@ -397,7 +400,7 @@ export function ScrollPreview({
                       padding: `4px ${isInline ? '20px' : '0px'}`,
                       ...offsetTransform(roleOverride),
                       position: 'relative',
-                      border: `1px dashed ${isDraggingThisRole ? 'transparent' : 'rgba(255,215,0,0.2)'}`,
+                      border: `1px dashed ${isDraggingThisRole ? 'transparent' : isRoleSelectedBorder ? 'rgba(255,215,0,0.5)' : 'transparent'}`,
                       borderRadius: 4,
                       opacity: isDraggingThisRole ? 0.35 : 1,
                       transition: 'opacity 0.15s, border-color 0.15s',
@@ -418,55 +421,34 @@ export function ScrollPreview({
                         <span style={{ color: 'rgba(255,120,120,0.95)', fontSize: 11, fontFamily: 'monospace', background: 'rgba(0,0,0,0.65)', padding: '2px 8px', borderRadius: 3 }}>Same dept only</span>
                       </div>
                     )}
-                    {role.title && (() => {
+                    {(() => {
                       const isRoleSelected = selectedItem?.id === roleId && selectedItem?.type === 'role';
-                      return (
-                        <div
-                          style={{
-                            color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
-                            fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
-                            fontWeight: fontWeightToNumber(roleOverride?.fontWeight) || template.fonts.roleTitle.weight,
-                            fontStyle: resolveStyle(roleOverride, 'fontStyle', template.fonts.roleTitle.style === 'italic' ? 'italic' : 'normal'),
-                            textDecoration: resolveStyle(roleOverride, 'textDecoration', template.fonts.roleTitle.decoration || "none") as React.CSSProperties['textDecoration'],
-                            textDecorationStyle: (roleOverride?.textDecorationStyle ?? template.fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
-                            textDecorationColor: roleOverride?.textDecorationColor ?? template.fonts.roleTitle.decorationColor,
-                            textDecorationThickness: roleOverride?.textDecorationThickness ?? template.fonts.roleTitle.decorationThickness,
-                            textUnderlineOffset: roleOverride?.underlineOffset ?? template.fonts.roleTitle.decorationOffset,
-                            fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size),
-                            height: template.spacing.lineHeight,
-                            lineHeight: `${template.spacing.lineHeight}px`,
-                            letterSpacing: roleOverride?.letterSpacing ? `${roleOverride.letterSpacing}px` : 'normal',
-                            textTransform: (resolveStyle(roleOverride, 'textTransform', 'none') as React.CSSProperties['textTransform']),
-                            marginBottom: template.spacing.titleEntryGap ?? template.spacing.entryGap,
-                            pointerEvents: 'auto',
-                            cursor: isDraggingThisRole ? 'grabbing' : 'grab',
-                            outline: isRoleSelected ? '2px dashed var(--gold-40)' : 'none',
-                            outlineOffset: 4,
-                            userSelect: 'none',
-                          }}
-                          onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}
-                          onDoubleClick={(e) => { e.stopPropagation(); onRoleToggleLayout?.(roleId); }}
-                        >
-                          {role.title}
-                        </div>
-                      );
-                    })()}
-                    {!role.title && (
-                      <div
-                        style={{
-                          height: 18, display: 'flex', justifyContent: 'center', alignItems: 'center',
-                          pointerEvents: 'auto', cursor: isDraggingThisRole ? 'grabbing' : 'grab',
-                          color: 'rgba(255,215,0,0.35)', fontSize: 10, userSelect: 'none',
-                          letterSpacing: 3,
-                        }}
-                        onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}
-                      >
-                        ⠿⠿
-                      </div>
-                    )}
+                      const colGap = template.spacing.titleEntryGap ?? template.spacing.entryGap;
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: roleCols > 1 ? '85%' : '100%', margin: '0 auto' }}>
-                      {role.entries.map((entry, idx) => {
+                      // Shared: base title text styles (same fonts/colors for both layouts)
+                      const baseTitleStyle: React.CSSProperties = {
+                        color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
+                        fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
+                        fontWeight: fontWeightToNumber(roleOverride?.fontWeight) || template.fonts.roleTitle.weight,
+                        fontStyle: resolveStyle(roleOverride, 'fontStyle', template.fonts.roleTitle.style === 'italic' ? 'italic' : 'normal'),
+                        textDecoration: resolveStyle(roleOverride, 'textDecoration', template.fonts.roleTitle.decoration || 'none') as React.CSSProperties['textDecoration'],
+                        textDecorationStyle: (roleOverride?.textDecorationStyle ?? template.fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
+                        textDecorationColor: roleOverride?.textDecorationColor ?? template.fonts.roleTitle.decorationColor,
+                        textDecorationThickness: roleOverride?.textDecorationThickness ?? template.fonts.roleTitle.decorationThickness,
+                        textUnderlineOffset: roleOverride?.underlineOffset ?? template.fonts.roleTitle.decorationOffset,
+                        fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size),
+                        lineHeight: `${template.spacing.lineHeight}px`,
+                        letterSpacing: roleOverride?.letterSpacing ? `${roleOverride.letterSpacing}px` : 'normal',
+                        textTransform: resolveStyle(roleOverride, 'textTransform', 'none') as React.CSSProperties['textTransform'],
+                        pointerEvents: 'auto',
+                        cursor: isDraggingThisRole ? 'grabbing' : 'grab',
+                        outline: isRoleSelected ? '2px dashed var(--gold-40)' : 'none',
+                        outlineOffset: 4,
+                        userSelect: 'none',
+                      };
+
+                      // Shared: per-entry row renderer (alignLeft controls justifyContent)
+                      const renderEntryRow = (entry: typeof role.entries[0], idx: number, alignLeft: boolean) => {
                         const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
                         if (entryOverride?.isFixed) return null;
                         const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
@@ -480,6 +462,14 @@ export function ScrollPreview({
                           );
                         }
 
+                        const charStyle: React.CSSProperties = {
+                          color: resolveStyle(entryOverride, 'color', template.colors.characterName || '#cccccc'),
+                          fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.characterName?.family || 'Arial')),
+                          fontSize: template.fonts.characterName?.size || template.fonts.entryName.size,
+                          fontStyle: template.fonts.characterName?.style || 'italic',
+                          fontWeight: template.fonts.characterName?.weight || fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
+                        };
+
                         const textNode = (
                           <div style={{
                             color: resolveStyle(entryOverride, 'color', template.colors.entryName),
@@ -492,19 +482,13 @@ export function ScrollPreview({
                             textDecorationThickness: entryOverride?.textDecorationThickness ?? template.fonts.entryName.decorationThickness,
                             textUnderlineOffset: entryOverride?.underlineOffset ?? template.fonts.entryName.decorationOffset,
                             fontSize: resolveStyle(entryOverride, 'fontSize', template.fonts.entryName.size),
-                            display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 12,
+                            display: 'flex', alignItems: 'baseline',
+                            justifyContent: alignLeft ? 'flex-start' : 'center',
+                            gap: 12,
                           }}>
-                            {roleCharPos === 'left' && entry.characterName && (
-                              <span style={{ color: resolveStyle(entryOverride, 'color', template.colors.characterName || '#cccccc'), fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.characterName?.family || 'Arial')), fontSize: template.fonts.characterName?.size || template.fonts.entryName.size, fontStyle: template.fonts.characterName?.style || 'italic', fontWeight: template.fonts.characterName?.weight || fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight }}>
-                                {entry.characterName}
-                              </span>
-                            )}
+                            {roleCharPos === 'left' && entry.characterName && <span style={charStyle}>{entry.characterName}</span>}
                             <span>{entry.name}</span>
-                            {roleCharPos !== 'left' && entry.characterName && (
-                              <span style={{ color: resolveStyle(entryOverride, 'color', template.colors.characterName || '#cccccc'), fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.characterName?.family || 'Arial')), fontSize: template.fonts.characterName?.size || template.fonts.entryName.size, fontStyle: template.fonts.characterName?.style || 'italic', fontWeight: template.fonts.characterName?.weight || fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight }}>
-                                {entry.characterName}
-                              </span>
-                            )}
+                            {roleCharPos !== 'left' && entry.characterName && <span style={charStyle}>{entry.characterName}</span>}
                           </div>
                         );
 
@@ -521,8 +505,56 @@ export function ScrollPreview({
                             {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
                           </React.Fragment>
                         );
-                      })}
-                    </div>
+                      };
+
+                      // ── LEFT LAYOUT ──────────────────────────────────────────────────────
+                      if (titlePos === 'left') {
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', width: '100%', textAlign: 'left' }}>
+                            {/* Title column */}
+                            <div style={{ width: `${titleColWidth}%`, flexShrink: 0, paddingRight: colGap, boxSizing: 'border-box' }}>
+                              {role.title ? (
+                                <div style={{ ...baseTitleStyle, textAlign: 'right' }}
+                                  onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}
+                                  onDoubleClick={(e) => { e.stopPropagation(); onRoleToggleLayout?.(roleId); }}>
+                                  {role.title}
+                                </div>
+                              ) : (
+                                <div style={{ height: 18, display: 'flex', justifyContent: 'flex-start', alignItems: 'center', pointerEvents: 'auto', cursor: isDraggingThisRole ? 'grabbing' : 'grab', color: 'rgba(255,215,0,0.35)', fontSize: 10, userSelect: 'none', letterSpacing: 3 }}
+                                  onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}>
+                                  ⠿⠿
+                                </div>
+                              )}
+                            </div>
+                            {/* Entries column */}
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', alignContent: 'flex-start', textAlign: 'left' }}>
+                              {role.entries.map((entry, idx) => renderEntryRow(entry, idx, true))}
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      // ── TOP LAYOUT ───────────────────────────────────────────────────────
+                      return (
+                        <>
+                          {role.title ? (
+                            <div style={{ ...baseTitleStyle, height: template.spacing.lineHeight, marginBottom: colGap }}
+                              onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}
+                              onDoubleClick={(e) => { e.stopPropagation(); onRoleToggleLayout?.(roleId); }}>
+                              {role.title}
+                            </div>
+                          ) : (
+                            <div style={{ height: 18, display: 'flex', justifyContent: 'center', alignItems: 'center', pointerEvents: 'auto', cursor: isDraggingThisRole ? 'grabbing' : 'grab', color: 'rgba(255,215,0,0.35)', fontSize: 10, userSelect: 'none', letterSpacing: 3 }}
+                              onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}>
+                              ⠿⠿
+                            </div>
+                          )}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: roleCols > 1 ? '85%' : '100%', margin: '0 auto' }}>
+                            {role.entries.map((entry, idx) => renderEntryRow(entry, idx, false))}
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 );
               })}

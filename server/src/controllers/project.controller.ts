@@ -4,6 +4,7 @@ import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
 import { createError } from '../middleware/error.middleware';
 import { DEFAULT_TEMPLATE } from '../types/template.types';
+import { v4 as uuidv4 } from 'uuid';
 
 export async function createProject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -26,7 +27,15 @@ export async function createProject(req: Request, res: Response, next: NextFunct
           templateModifications: {},
           departmentOverrides: [],
           roleOverrides: [],
-          entryOverrides: []
+          entryOverrides: [],
+          sequences: [
+            {
+              id: uuidv4(),
+              type: 'scroll',
+              durationInSeconds: 120,
+              label: 'Credits Roll',
+            },
+          ],
         }
       ]
     });
@@ -95,6 +104,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
       roleOverrides,
       entryOverrides,
       freeElements,
+      sequences,
       videoName,
       baseTemplateId
     } = req.body;
@@ -114,6 +124,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
     if (roleOverrides) video.roleOverrides = roleOverrides;
     if (entryOverrides) video.entryOverrides = entryOverrides;
     if (freeElements !== undefined) video.freeElements = freeElements;
+    if (sequences !== undefined) video.sequences = sequences;
 
     await project.save();
 

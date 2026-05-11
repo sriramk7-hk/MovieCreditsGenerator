@@ -1,5 +1,43 @@
 import { TemplateObject } from './template.types';
 
+export type SequenceType = 'card' | 'opening-card' | 'name-card' | 'scroll' | 'end-card';
+
+export interface CardTextElement {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  width?: number;
+  // Optional live role reference — when set, text is ignored at render time;
+  // the renderer resolves role title + entry names from the credit schema.
+  roleId?: string;
+  isRoleTitle?: boolean;
+  color?: string;
+  fontFamily?: string;
+  fontSize?: number;
+  fontWeight?: number;
+  fontStyle?: 'normal' | 'italic';
+  letterSpacing?: number;
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  textAlign?: 'left' | 'center' | 'right';
+}
+
+export interface SequenceCardStyle {
+  backgroundColor?: string;
+  animationType?: 'fade' | 'slide' | 'zoom';
+  textElements?: CardTextElement[];
+  freeElements?: FreeElement[];
+}
+
+export interface VideoSequence {
+  id: string;
+  type: SequenceType;
+  durationInSeconds: number;
+  targetEntryId?: string;   // name-card only: CreditEntry._id
+  label?: string;
+  sequenceOverrides?: SequenceCardStyle;
+}
+
 // Standalone element placed freely, not tied to any credit entry.
 // fixed=false (default): positioned within scroll content, travels with credits.
 // fixed=true: pinned to the canvas frame, stays still while credits scroll behind it.
@@ -38,6 +76,7 @@ export interface StyleOverride {
   isFixed?: boolean;
   columns?: 1 | 2 | 3;
   characterPosition?: 'left' | 'right';
+  roleTitlePosition?: 'top' | 'left';
   imageMaxWidth?: number;
   imageMaxHeight?: number;
   imageBorderRadius?: number;
@@ -60,6 +99,7 @@ export interface VideoDeliverable {
   roleOverrides?: ElementOverride[];
   entryOverrides?: ElementOverride[];
   freeElements?: FreeElement[];
+  sequences?: VideoSequence[];
   renderStatus: 'pending' | 'rendering' | 'completed' | 'failed';
   exportUrl?: string;
 }

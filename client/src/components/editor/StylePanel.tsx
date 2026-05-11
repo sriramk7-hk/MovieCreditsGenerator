@@ -159,7 +159,7 @@ export function StylePanel() {
   const schema = useCreditsStore((s) => s.schema);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
 
-  const { project, activeVideoId, updateTemplateModifications, setElementOverride, clearElementOverride } = useProjectStore();
+  const { project, activeVideoId, updateTemplateModifications, setElementOverride, clearElementOverride, updateSequence } = useProjectStore();
 
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
 
@@ -231,6 +231,7 @@ export function StylePanel() {
     splitRatio: mods.layout?.splitRatio ?? template?.layout.splitRatio ?? 0.5,
     characterPosition: mods.layout?.characterPosition ?? template?.layout?.characterPosition ?? 'right',
     resolution: mods.layout?.resolution ?? template?.layout.resolution ?? { width: 1920, height: 1080 },
+    roleTitlePosition: mods.layout?.roleTitlePosition ?? template?.layout?.roleTitlePosition ?? 'top'
   } as any; // Cast to any or LayoutConfig to satisfy settings components
   const currentSpacing = {
     lineHeight: mods.spacing?.lineHeight ?? template?.spacing.lineHeight ?? 48,
@@ -269,6 +270,8 @@ export function StylePanel() {
       No template selected
     </div>
   );
+
+  console.log("Role title Position", currentLayout.roleTitlePosition)
 
   return (
     <div style={{ padding: '0 16px' }}>
@@ -372,6 +375,20 @@ export function StylePanel() {
 
                 {activeSelection.type === 'role' && (
                   <div style={{ marginTop: 12, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+                    <div style={{ marginBottom: 12 }}>
+                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Title Position</p>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {(['top', 'left'] as const).map((pos) => (
+                          <Button key={pos} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                            variant={(currentOverride?.roleTitlePosition ?? template.layout?.roleTitlePosition ?? 'top') === pos ? 'gold' : 'secondary'}
+                            onClick={() => handleOverrideChange({ roleTitlePosition: pos })}
+                          >
+                            {pos === 'top' ? '↓ Top' : '← Left'}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+
                     <div style={{ marginBottom: 12 }}>
                       <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Position</p>
                       <div style={{ display: 'flex', gap: 6 }}>
@@ -745,15 +762,56 @@ export function StylePanel() {
           </div>
         </div>
 
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Role Title Position</p>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {(['top', 'left'] as const).map((pos) => (
+              <Button key={pos} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
+                variant={currentLayout.roleTitlePosition === pos ? 'gold' : 'secondary'}
+                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, roleTitlePosition: pos } as any })}
+              >
+                {pos === 'top' ? '↓ Top' : '← Left'}
+              </Button>
+            ))}
+          </div>
+        </div>
+
         <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginBottom: 16 }} />
 
         {(currentLayout.layoutType === 'scroll' || currentLayout.layoutType === 'split-screen') ? (
           <>
             <ScrollSettings
               currentLayout={currentLayout}
-              updateLayout={(l) => updateTemplateModifications({ layout: l })}
+              updateLayout={(newLayout) => {
+                // When scrollSpeed changes, rescale padding px to preserve lead-in/out seconds
+                const oldSpeed = currentLayout.scrollSpeed || 50;
+                const newSpeed = newLayout.scrollSpeed || 50;
+                if (newSpeed !== oldSpeed) {
+                  const updatedSpacing = {
+                    ...currentSpacing,
+                    topPadding: Math.round(currentSpacing.topPadding * newSpeed / oldSpeed),
+                    bottomPadding: Math.round(currentSpacing.bottomPadding * newSpeed / oldSpeed),
+                  };
+                  updateTemplateModifications({ layout: newLayout, spacing: updatedSpacing });
+                  return;
+                }
+                updateTemplateModifications({ layout: newLayout });
+              }}
               currentSpacing={currentSpacing}
-              updateSpacing={(s) => updateTemplateModifications({ spacing: s })}
+              updateSpacing={(newSpacing) => {
+                const speed = currentLayout.scrollSpeed || 50;
+                const oldLeadSecs = (currentSpacing.topPadding + currentSpacing.bottomPadding) / speed;
+                const newLeadSecs = ((newSpacing.topPadding ?? currentSpacing.topPadding) + (newSpacing.bottomPadding ?? currentSpacing.bottomPadding)) / speed;
+                const deltaSecs = newLeadSecs - oldLeadSecs;
+                if (deltaSecs !== 0) {
+                  (activeVideo?.sequences ?? []).forEach(seq => {
+                    if (seq.type === 'scroll') {
+                      updateSequence(seq.id, { durationInSeconds: Math.max(1, Math.round((seq.durationInSeconds + deltaSecs) * 10) / 10) });
+                    }
+                  });
+                }
+                updateTemplateModifications({ spacing: newSpacing });
+              }}
             />
             {currentLayout.layoutType === 'split-screen' && (
               <SplitScreenSettings

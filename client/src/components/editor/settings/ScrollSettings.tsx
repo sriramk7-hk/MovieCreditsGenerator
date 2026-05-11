@@ -28,37 +28,41 @@ function SliderRow({ label, value, min, max, step = 1, onChange, unit = '' }: an
 }
 
 export function ScrollSettings({ currentLayout, updateLayout, currentSpacing, updateSpacing }: ScrollSettingsProps) {
+  const scrollSpeed = currentLayout.scrollSpeed || 50;
+
+  // Convert stored pixel padding → seconds for display
+  const topLeadIn = Math.round((currentSpacing.topPadding / scrollSpeed) * 10) / 10;
+  const bottomLeadOut = Math.round((currentSpacing.bottomPadding / scrollSpeed) * 10) / 10;
+
   return (
     <>
-      <SliderRow 
-        label="Scroll Speed" 
-        value={currentLayout.scrollSpeed} 
-        min={10} 
-        max={200} 
+      <SliderRow
+        label="Scroll Speed"
+        value={currentLayout.scrollSpeed}
+        min={10}
+        max={200}
         unit=" px/s"
-        onChange={(v: number) => updateLayout({ ...currentLayout, scrollSpeed: v })} 
+        onChange={(v: number) => updateLayout({ ...currentLayout, scrollSpeed: v })}
       />
-      
-
 
       <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginTop: 16 }}>
-        <SliderRow 
-          label="Top Lead-in" 
-          value={currentSpacing.topPadding} 
-          min={0} 
-          max={2160} 
-          step={40}
-          unit=" px"
-          onChange={(v: number) => updateSpacing({ ...currentSpacing, topPadding: v })} 
+        <SliderRow
+          label="Top Lead-in"
+          value={topLeadIn}
+          min={0}
+          max={120}
+          step={0.5}
+          unit="s"
+          onChange={(v: number) => updateSpacing({ ...currentSpacing, topPadding: Math.round(v * scrollSpeed) })}
         />
-        <SliderRow 
-          label="Bottom Lead-out" 
-          value={currentSpacing.bottomPadding} 
-          min={0} 
-          max={2160} 
-          step={40}
-          unit=" px"
-          onChange={(v: number) => updateSpacing({ ...currentSpacing, bottomPadding: v })} 
+        <SliderRow
+          label="Bottom Lead-out"
+          value={bottomLeadOut}
+          min={0}
+          max={120}
+          step={0.5}
+          unit="s"
+          onChange={(v: number) => updateSpacing({ ...currentSpacing, bottomPadding: Math.round(v * scrollSpeed) })}
         />
       </div>
     </>

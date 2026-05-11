@@ -11,7 +11,7 @@ import { TemplateModel } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
 import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
-import { calculateLayout } from './layout.service';
+import { calculateLayout, calculateSequenceLayout } from './layout.service';
 
 // ---- BullMQ Queues ----
 export const parseQueue = new Queue<ParseJobData>('parse', {
@@ -79,17 +79,21 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro
 
   const template = mergeTemplate(baseTemplate as unknown as TemplateObject, video.templateModifications);
 
-  // 2. Calculate Layout
-  const layout = calculateLayout(
-    credit.toObject() as any,
-    template,
-    undefined,
-    {
-      department: video.departmentOverrides,
-      role: video.roleOverrides,
-      entry: video.entryOverrides
-    }
-  );
+  // 2. Calculate Layout — sequence mode uses sum of segment durations,
+  //    legacy mode uses credit-roll height to derive duration.
+  const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
+  const layout = hasSequences
+    ? calculateSequenceLayout(video.sequences, template.layout.fps)
+    : calculateLayout(
+        credit.toObject() as any,
+        template,
+        undefined,
+        {
+          department: video.departmentOverrides,
+          role: video.roleOverrides,
+          entry: video.entryOverrides,
+        }
+      );
 
   const chunkDurationFrames = Math.ceil(
     layout.chunkDurationSeconds * template.layout.fps

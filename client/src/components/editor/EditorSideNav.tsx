@@ -2,16 +2,174 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { List, Palette, ChevronLeft, ChevronRight, Upload, LayoutGrid } from 'lucide-react';
+import { List, Palette, ChevronLeft, ChevronRight, Upload, LayoutGrid, Wrench } from 'lucide-react';
 import { VirtualizedCreditList } from './VirtualizedCreditList';
 import { TemplateFinder } from './TemplateFinder';
 import { CreditFlowModal } from './CreditFlowModal';
 import { UploadsPanel } from './UploadsPanel';
 import { ElementsPanel } from './ElementsPanel';
 import { useCreditsStore } from '../../store/creditsStore';
+import { useProjectStore } from '../../store/projectStore';
 import { Button } from '@/components/ui/button';
+import { calculateCenteredYPositions } from '@shared/utils/calculateLayout';
 
-type Tab = 'credits' | 'templates' | 'uploads' | 'elements';
+type Tab = 'credits' | 'templates' | 'uploads' | 'elements' | 'tools';
+
+const CARD_TYPES = new Set(['card', 'opening-card', 'name-card', 'end-card']);
+
+// ── CardToolsPanel ─────────────────────────────────────────────────────────
+
+function CardToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
+  const schema = useCreditsStore((s) => s.schema);
+  const {
+    project, activeVideoId,
+    selectedSequenceId,
+    addCardTextElement, setSelectedCardElementId,
+  } = useProjectStore();
+
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+  const activeSeq = activeVideo?.sequences?.find(s => s.id === selectedSequenceId);
+  const isCardActive = !!activeSeq && CARD_TYPES.has(activeSeq.type);
+
+  const [selectedRoleId, setSelectedRoleId] = useState('');
+  const [showRolePicker, setShowRolePicker] = useState(false);
+
+  const allRoles = schema?.departments.flatMap(d =>
+    d.roles.map(r => ({ id: r._id || r.id || '', title: r.title }))
+  ) ?? [];
+
+  function genId() {
+    return Math.random().toString(36).slice(2, 10);
+  }
+
+  function handleAddText() {
+    if (!selectedSequenceId) return;
+    const id = genId();
+    addCardTextElement(selectedSequenceId, {
+      id,
+      text: 'New Text',
+      x: 960,
+      y: 540,
+      fontSize: 80,
+      textAlign: 'center',
+    });
+    setSelectedCardElementId(id);
+  }
+
+  function handleAddRole() {
+    if (!selectedSequenceId || !selectedRoleId) return;
+    const [titleY, entriesY] = calculateCenteredYPositions(
+      [{ fontSize: 48 }, { fontSize: 80 }],
+      32,
+    );
+    const titleId = genId();
+    const entriesId = genId();
+    addCardTextElement(selectedSequenceId, {
+      id: titleId,
+      text: '',
+      roleId: selectedRoleId,
+      isRoleTitle: true,
+      x: 960,
+      y: titleY,
+      fontSize: 48,
+      textAlign: 'center',
+    });
+    addCardTextElement(selectedSequenceId, {
+      id: entriesId,
+      text: '',
+      roleId: selectedRoleId,
+      isRoleTitle: false,
+      x: 960,
+      y: entriesY,
+      fontSize: 80,
+      textAlign: 'center',
+    });
+    setSelectedCardElementId(entriesId);
+    setShowRolePicker(false);
+    setSelectedRoleId('');
+  }
+
+  const btnStyle: React.CSSProperties = {
+    width: '100%',
+    padding: '10px 16px',
+    fontSize: 13,
+    fontWeight: 500,
+    border: '1px solid var(--border-subtle)',
+    borderRadius: 'var(--r-sm)',
+    background: 'var(--bg-elevated)',
+    color: 'var(--text-primary)',
+    cursor: 'pointer',
+    textAlign: 'left',
+    transition: 'background 0.15s',
+  };
+
+  if (!isCardActive) {
+    return (
+      <div style={{ padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.5 }}>
+          Select a card sequence in the timeline to add text and images.
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <button style={btnStyle} onClick={handleAddText}>
+        + Add Text
+      </button>
+
+      {!showRolePicker ? (
+        <button style={btnStyle} onClick={() => setShowRolePicker(true)}>
+          + Add Role Reference
+        </button>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', background: 'var(--bg-elevated)' }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Select Role</span>
+          <select
+            style={{
+              width: '100%', padding: '5px 8px', fontSize: 12,
+              background: 'var(--bg-input)', border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--r-sm)', color: 'var(--text-primary)', cursor: 'pointer', outline: 'none',
+            }}
+            value={selectedRoleId}
+            onChange={(e) => setSelectedRoleId(e.target.value)}
+          >
+            <option value="">— Choose role —</option>
+            {allRoles.map(r => (
+              <option key={r.id} value={r.id}>{r.title || `(${r.id})`}</option>
+            ))}
+          </select>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              onClick={handleAddRole}
+              disabled={!selectedRoleId}
+              style={{ ...btnStyle, flex: 1, padding: '7px 12px', fontSize: 12, background: selectedRoleId ? 'var(--gold-glow)' : undefined, color: selectedRoleId ? 'var(--gold-20)' : 'var(--text-muted)', border: `1px solid ${selectedRoleId ? 'var(--border-gold)' : 'var(--border-subtle)'}` }}
+            >
+              Add
+            </button>
+            <button
+              onClick={() => { setShowRolePicker(false); setSelectedRoleId(''); }}
+              style={{ ...btnStyle, flex: 1, padding: '7px 12px', fontSize: 12 }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      <button style={btnStyle} onClick={() => onSwitchTab('uploads')}>
+        + Add Image (from Uploads)
+      </button>
+
+      <span style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 4 }}>
+        Tip: drag any image from the Uploads tab directly onto the card canvas.
+      </span>
+    </div>
+  );
+}
+
+// ── EditorSideNav ─────────────────────────────────────────────────────────────
 
 export function EditorSideNav() {
   const [activeTab, setActiveTab] = useState<Tab | null>('credits');
@@ -24,6 +182,7 @@ export function EditorSideNav() {
     { id: 'templates' as const, icon: Palette,     label: 'Templates'    },
     { id: 'uploads' as const,   icon: Upload,      label: 'Uploads'      },
     { id: 'elements' as const,  icon: LayoutGrid,  label: 'Elements'     },
+    { id: 'tools' as const,     icon: Wrench,      label: 'Tools'        },
   ];
 
   const currentTab = hoverTab || activeTab;
@@ -104,17 +263,16 @@ export function EditorSideNav() {
                 )}
               </div>
 
-              <div className="flex-1 overflow-hidden">
+              <div className="flex-1 overflow-y-auto overflow-x-hidden">
                 {currentTab === 'credits' && schema && (
                   <div className="h-full flex flex-col">
                     <VirtualizedCreditList schema={schema} />
                   </div>
                 )}
-                {currentTab === 'templates' && (
-                  <TemplateFinder />
-                )}
+                {currentTab === 'templates' && <TemplateFinder />}
                 {currentTab === 'uploads' && <UploadsPanel />}
                 {currentTab === 'elements' && <ElementsPanel />}
+                {currentTab === 'tools' && <CardToolsPanel onSwitchTab={setActiveTab} />}
               </div>
             </div>
           </motion.div>

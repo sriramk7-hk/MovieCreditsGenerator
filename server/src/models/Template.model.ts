@@ -61,6 +61,8 @@ const TemplateModelSchema = new Schema(
         default: 'fade' 
       },
       fps: { type: Number, enum: [30, 60], default: 30 },
+      roleTitlePosition: { type: String, enum: ['top', 'left'], default: 'top' },
+      roleTitleColumnWidth: { type: Number, default: 33 },
       resolution: {
         width: { type: Number, required: true },
         height: { type: Number, required: true },

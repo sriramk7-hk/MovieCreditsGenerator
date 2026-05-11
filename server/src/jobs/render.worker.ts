@@ -11,7 +11,7 @@ import { CreditModel, TemplateModel, ProjectModel } from '../models';
 import { RenderChunkJobData, RenderAssembleJobData, JobStatus } from '../types/job.types';
 import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
-import { calculateLayout } from '../services/layout.service';
+import { calculateLayout, calculateSequenceLayout } from '../services/layout.service';
 
 import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
@@ -91,17 +91,20 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     // 3. Ensure bundle is ready
     const currentBundle = await ensureBundle();
 
-    // 4. Calculate Layout (includes multi-column auto-switch logic)
-    const layout = calculateLayout(
-      credit.toObject() as any, 
-      template,
-      undefined,
-      {
-        department: video.departmentOverrides,
-        role: video.roleOverrides,
-        entry: video.entryOverrides
-      }
-    );
+    // 4. Calculate Layout (sequence mode or legacy single-composition mode)
+    const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
+    const layout = hasSequences
+      ? calculateSequenceLayout(video.sequences, template.layout.fps)
+      : calculateLayout(
+          credit.toObject() as any,
+          template,
+          undefined,
+          {
+            department: video.departmentOverrides,
+            role: video.roleOverrides,
+            entry: video.entryOverrides,
+          }
+        );
 
     const chunkPath = path.join(outputDir, `${videoId}_chunk_${chunkIndex}.${outputFormat}`);
 
@@ -115,13 +118,31 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     });
 
     let compositionId = 'CreditsRoll';
-    if (template.layout.layoutType === 'title-cards') {
+    if (hasSequences) {
+      compositionId = 'SequenceTimeline';
+    } else if (template.layout.layoutType === 'title-cards') {
       compositionId = 'TitleCards';
     } else if (template.layout.layoutType === 'kinetic') {
       compositionId = 'Kinetic';
     } else if (template.layout.layoutType === 'split-screen') {
       compositionId = 'SplitScreen';
     }
+
+    console.log("PROJECT LAYOUT", {
+        creditId,
+        templateId,
+        departments: credit.departments,
+        template,
+        totalHeightPx: layout.totalHeightPx,
+        scrollSpeed: layout.effectivePps,
+        columns: layout.columns,
+        fps: template.layout.fps,
+        sequences: hasSequences ? video.sequences : undefined,
+        departmentOverrides: video.departmentOverrides,
+        roleOverrides: video.roleOverrides,
+        entryOverrides: video.entryOverrides,
+        freeElements: video.freeElements,
+      }, compositionId)
 
     const composition = await selectComposition({
       serveUrl: currentBundle,
@@ -130,11 +151,12 @@ const chunkWorker = new Worker<RenderChunkJobData>(
         creditId,
         templateId,
         departments: credit.departments,
-        template, // Pass the full merged template
+        template,
         totalHeightPx: layout.totalHeightPx,
         scrollSpeed: layout.effectivePps,
         columns: layout.columns,
         fps: template.layout.fps,
+        sequences: hasSequences ? video.sequences : undefined,
         departmentOverrides: video.departmentOverrides,
         roleOverrides: video.roleOverrides,
         entryOverrides: video.entryOverrides,
