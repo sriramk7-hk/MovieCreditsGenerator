@@ -4,7 +4,7 @@ import { Department } from '@shared/types/credit.types';
 import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
 import { TemplateObject } from '@shared/types/template.types';
 import { FontLoader, getFontFamily } from '../components/FontLoader';
-import { FreeElement, ElementOverride } from '@shared/types/project.types';
+import { ElementOverride } from '@shared/types/project.types';
 import { buildOverrideMap, getOverride, resolveStyle, fontWeightToNumber } from '@shared/utils/resolveOverride';
 import { offsetTransform, fixedAnchorStyle } from '@shared/utils/positionUtils';
 
@@ -20,41 +20,7 @@ export interface CreditsRollProps {
   departmentOverrides?: ElementOverride[];
   roleOverrides?: ElementOverride[];
   entryOverrides?: ElementOverride[];
-  freeElements?: FreeElement[];
 }
-
-// Frame-accurate animated asset for FreeElements
-const RemotionFreeAnimation: React.FC<{ el: FreeElement; frame: number; fps: number }> = ({
-  el, frame, fps,
-}) => {
-  const animationType = el.animationType ?? 'none';
-  const s = el.speed || 1;
-  const t = frame / fps;
-  const iteration = el.iteration ?? 'infinite';
-
-  let style: React.CSSProperties = { display: 'block', width: el.width, height: el.height };
-
-  if (animationType === 'rotate') {
-    const maxSec = iteration !== 'infinite' ? parseFloat(iteration) * (360 / s) : Infinity;
-    const rotation = (Math.min(t, maxSec) * s * fps) / fps;
-    style.transform = `rotate(${rotation}deg)`;
-  } else if (animationType === 'pulse') {
-    const maxCycles = iteration !== 'infinite' ? parseFloat(iteration) : Infinity;
-    const completedCycles = t / s;
-    if (completedCycles >= maxCycles) {
-      style.transform = 'scale(1)';
-    } else {
-      const progress = (t % s) / s;
-      style.transform = `scale(${1 + 0.15 * Math.sin(progress * Math.PI * 2)})`;
-    }
-  } else if (animationType === 'fade-in') {
-    const maxReps = iteration !== 'infinite' ? parseFloat(iteration) : Infinity;
-    const completedReps = Math.floor(t / s);
-    style.opacity = completedReps >= maxReps ? 1 : Math.min(1, (t % s) / s);
-  }
-
-  return <img src={el.url} alt="" draggable={false} style={style} />;
-};
 
 export const CreditsRoll: React.FC<CreditsRollProps> = ({
   template,
@@ -64,7 +30,6 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
   departmentOverrides,
   roleOverrides,
   entryOverrides,
-  freeElements,
 }) => {
   const frame = useCurrentFrame();
   const { height, fps } = useVideoConfig();
@@ -179,16 +144,6 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
         );
       });
     });
-  });
-
-  // Fixed free elements — pinned to canvas frame, don't scroll
-  freeElements?.filter(el => el.fixed).forEach((el) => {
-    const elStyle: React.CSSProperties = { position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height };
-    if (el.type === 'animation') {
-      fixedElements.push(<div key={`fixed-free-${el.id}`} style={elStyle}><RemotionFreeAnimation el={el} frame={frame} fps={fps} /></div>);
-    } else {
-      fixedElements.push(<div key={`fixed-free-${el.id}`} style={elStyle}><img src={el.url} alt="" draggable={false} style={{ display: 'block', width: el.width, height: el.height, objectFit: 'contain' }} /></div>);
-    }
   });
 
   return (
@@ -351,15 +306,6 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
           );
         })}
         <div style={{ height: spacing.bottomPadding }} />
-
-        {/* Relative free elements — scroll with credits */}
-        {freeElements?.filter(el => !el.fixed).map((el) => {
-          const elStyle: React.CSSProperties = { position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height };
-          if (el.type === 'animation') {
-            return <div key={el.id} style={elStyle}><RemotionFreeAnimation el={el} frame={frame} fps={fps} /></div>;
-          }
-          return <div key={el.id} style={elStyle}><img src={el.url} alt="" draggable={false} style={{ display: 'block', width: el.width, height: el.height, objectFit: 'contain' }} /></div>;
-        })}
       </div>
 
       {fixedElements.length > 0 && (

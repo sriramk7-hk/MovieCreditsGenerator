@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { buildOverrideMap, OverrideMap } from '@shared/utils/resolveOverride';
 import { SequencePreview } from './SequencePreview';
+import { FreeElementLayer } from './FreeElementLayer';
 
 
 export function LivePreview({
@@ -48,6 +49,51 @@ export function LivePreview({
     return video?.sequences ?? [];
   }, [project, activeVideoId]);
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+
+  // ── Layer order: compute above / below groups ─────────────────────────────
+  const effectiveLayerOrder = useMemo(() => {
+    const lo = activeVideo?.layerOrder;
+    const ids = (activeVideo?.freeElements ?? []).map((e: any) => e.id as string);
+    if (!lo || lo.length === 0) return ['sequences', ...ids];
+    const missing = ids.filter(id => !lo.includes(id));
+    return [...lo, ...missing];
+  }, [activeVideo]);
+
+  const seqLayerIdx = effectiveLayerOrder.indexOf('sequences');
+
+  // Time-filter then split by layer position
+  const visibleFreeElements = useMemo(() => {
+    return (activeVideo?.freeElements ?? []).filter((el: any) => {
+      if (el.startTime === undefined || el.durationInSeconds === undefined) return true;
+      return elapsed >= el.startTime && elapsed < el.startTime + el.durationInSeconds;
+    });
+  }, [activeVideo?.freeElements, elapsed]);
+
+  const aboveElements = useMemo(
+    () => visibleFreeElements
+      .filter((el: any) => effectiveLayerOrder.indexOf(el.id) < seqLayerIdx)
+      .sort((a: any, b: any) => effectiveLayerOrder.indexOf(a.id) - effectiveLayerOrder.indexOf(b.id)),
+    [visibleFreeElements, effectiveLayerOrder, seqLayerIdx],
+  );
+  const belowElements = useMemo(
+    () => visibleFreeElements
+      .filter((el: any) => effectiveLayerOrder.indexOf(el.id) > seqLayerIdx)
+      .sort((a: any, b: any) => effectiveLayerOrder.indexOf(a.id) - effectiveLayerOrder.indexOf(b.id)),
+    [visibleFreeElements, effectiveLayerOrder, seqLayerIdx],
+  );
+
+  // Scroll offset for relative free elements
+  const currentScrollY = useMemo(() => {
+    let t = 0;
+    for (const seq of sequences) {
+      const end = t + seq.durationInSeconds;
+      if (elapsed >= t && elapsed < end && seq.type === 'scroll') {
+        return (elapsed - t) * (template?.layout.scrollSpeed ?? 0);
+      }
+      t = end;
+    }
+    return undefined;
+  }, [sequences, elapsed, template]);
 
   // Build override map from the active video deliverable
   const overrideMap: OverrideMap = useMemo(() => {
@@ -158,45 +204,71 @@ export function LivePreview({
           Live Render (1080p Scoped)
         </div>
 
-        {/* Scaled Preview Canvas */}
+        {/* Scaled Preview Canvas — three z-index layers */}
         <div style={{
             width: 1920,
             height: 1080,
             transform: `scale(${scale})`,
             transformOrigin: 'top left',
-            pointerEvents: 'none', // Don't block controls
+            pointerEvents: 'none',
             position: 'relative',
         }}>
-            <SequencePreview
-                schema={schema}
-                template={template}
-                sequences={sequences}
-                elapsed={elapsed}
-                isPlaying={isPlaying}
-                setElapsed={setElapsed}
-                overrideMap={overrideMap}
+            {/* Below sequences */}
+            <div style={{ position: 'absolute', inset: 0, zIndex: 1 }}>
+              <FreeElementLayer
+                elements={belowElements as any}
                 scale={scale}
-                canvasRef={containerRef}
-                freeElements={activeVideo?.freeElements}
+                currentScrollY={currentScrollY}
                 selectedFreeElementId={selectedFreeElementId}
-                selectedItem={selectedItem}
-                onImageDrag={(entryId, offsetX, offsetY) =>
-                  setElementOverride('entry', entryId, { offsetX, offsetY })
-                }
-                onFreeElementDrag={(id, x, y) => updateFreeElement(id, { x, y })}
-                onFreeElementResize={(id, width, height, x, y) => updateFreeElement(id, { width, height, x, y })}
-                onFreeElementSelect={(id) => { setSelectedFreeElement(id); if (id) setSelectedItem(null); }}
-                onItemSelect={(item) => { setSelectedItem(item); setSelectedFreeElement(null); }}
-                onRoleReorder={(draggedId, targetId, position) => reorderRole(draggedId, targetId, position)}
-                onRoleMakeInline={(roleId) => setRoleLayout(roleId, 'inline')}
-                onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
-                selectedCardElementId={selectedCardElementId}
-                onSelectCardElement={(id) => { setSelectedCardElementId(id); if (id) setSelectedFreeElement(null); }}
-                onMoveTextElement={(seqId, elId, x, y) => updateCardTextElement(seqId, elId, { x, y })}
-                onMoveFreeElement={(seqId, elId, x, y) => updateCardFreeElement(seqId, elId, { x, y })}
-                onResizeFreeElement={(seqId, elId, w, h, x, y) => updateCardFreeElement(seqId, elId, { width: w, height: h, x, y })}
-                onDropImage={(seqId, url, x, y) => addCardFreeElement(seqId, { id: Math.random().toString(36).slice(2, 10), url, type: 'image', x, y })}
-            />
+                onSelect={(id) => { setSelectedFreeElement(id); if (id) setSelectedItem(null); }}
+                onDrag={(id, x, y) => updateFreeElement(id, { x, y })}
+                onResize={(id, w, h, x, y) => updateFreeElement(id, { width: w, height: h, x, y })}
+                baseZIndex={1}
+              />
+            </div>
+
+            {/* Sequence content */}
+            <div style={{ position: 'absolute', inset: 0, zIndex: 50 }}>
+              <SequencePreview
+                  schema={schema}
+                  template={template}
+                  sequences={sequences}
+                  elapsed={elapsed}
+                  isPlaying={isPlaying}
+                  setElapsed={setElapsed}
+                  overrideMap={overrideMap}
+                  scale={scale}
+                  canvasRef={containerRef}
+                  selectedItem={selectedItem}
+                  onImageDrag={(entryId, offsetX, offsetY) =>
+                    setElementOverride('entry', entryId, { offsetX, offsetY })
+                  }
+                  onItemSelect={(item) => { setSelectedItem(item); setSelectedFreeElement(null); }}
+                  onRoleReorder={(draggedId, targetId, position) => reorderRole(draggedId, targetId, position)}
+                  onRoleMakeInline={(roleId) => setRoleLayout(roleId, 'inline')}
+                  onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
+                  selectedCardElementId={selectedCardElementId}
+                  onSelectCardElement={(id) => { setSelectedCardElementId(id); if (id) setSelectedFreeElement(null); }}
+                  onMoveTextElement={(seqId, elId, x, y) => updateCardTextElement(seqId, elId, { x, y })}
+                  onMoveFreeElement={(seqId, elId, x, y) => updateCardFreeElement(seqId, elId, { x, y })}
+                  onResizeFreeElement={(seqId, elId, w, h, x, y) => updateCardFreeElement(seqId, elId, { width: w, height: h, x, y })}
+                  onDropImage={(seqId, url, x, y) => addCardFreeElement(seqId, { id: Math.random().toString(36).slice(2, 10), url, type: 'image', x, y })}
+              />
+            </div>
+
+            {/* Above sequences */}
+            <div style={{ position: 'absolute', inset: 0, zIndex: 100 }}>
+              <FreeElementLayer
+                elements={aboveElements as any}
+                scale={scale}
+                currentScrollY={currentScrollY}
+                selectedFreeElementId={selectedFreeElementId}
+                onSelect={(id) => { setSelectedFreeElement(id); if (id) setSelectedItem(null); }}
+                onDrag={(id, x, y) => updateFreeElement(id, { x, y })}
+                onResize={(id, w, h, x, y) => updateFreeElement(id, { width: w, height: h, x, y })}
+                baseZIndex={51}
+              />
+            </div>
         </div>
       </div>
 

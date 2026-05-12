@@ -179,6 +179,27 @@ export function FreeElementInspector() {
         </div>
       </div>
 
+      {/* Timeline timing */}
+      <div style={sectionStyle}>
+        <FieldLabel>Timeline</FieldLabel>
+        <div style={{ display: 'flex', justifyContent: 'space-between', width: "100%"}}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: "49%" }}>
+            <FieldLabel>Start (s)</FieldLabel>
+            <input type="number" value={el.startTime ?? 0} min={0} step={0.5}
+              onChange={e => patch({ startTime: parseFloat(e.target.value) || 0 })}
+              style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+            />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: "49%" }}>
+            <FieldLabel>Duration (s)</FieldLabel>
+            <input type="number" value={el.durationInSeconds ?? ''} min={0.5} step={0.5} placeholder="full"
+              onChange={e => patch({ durationInSeconds: e.target.value ? parseFloat(e.target.value) : undefined })}
+              style={{ padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+            />
+          </div>
+        </div>
+      </div>
+
       {/* Fixed placement — always at the bottom */}
       <div style={{ ...sectionStyle, borderBottom: 'none' }}>
         <FieldLabel>Placement</FieldLabel>

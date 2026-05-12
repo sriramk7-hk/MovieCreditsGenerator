@@ -8,19 +8,7 @@ import {
   OverrideMap, getOverride, resolveStyle, fontWeightToNumber,
 } from '@shared/utils/resolveOverride';
 import { offsetTransform, fixedAnchorStyle } from '@shared/utils/positionUtils';
-import { FreeElement, StyleOverride } from '@shared/types/project.types';
-
-function buildFreeElAnimation(el: FreeElement): string {
-  const animationType = el.animationType ?? 'none';
-  const iter = el.iteration === 'infinite' ? 'infinite' : el.iteration;
-  const s = el.speed || 1;
-  switch (animationType) {
-    case 'rotate':  return `sp-spin ${(360 / s).toFixed(3)}s linear ${iter}`;
-    case 'pulse':   return `sp-pulse ${s}s ease-in-out ${iter}`;
-    case 'fade-in': return `sp-fadein ${s}s ease-in forwards`;
-    default:        return 'none';
-  }
-}
+import { StyleOverride } from '@shared/types/project.types';
 
 const FREE_EL_KEYFRAMES = `
   @keyframes sp-spin     { to { transform: rotate(360deg); } }
@@ -28,8 +16,6 @@ const FREE_EL_KEYFRAMES = `
   @keyframes sp-fadein   { from { opacity: 0; } to { opacity: 1; } }
   @keyframes sp-role-drop { 0% { background: rgba(255,200,50,0.22); box-shadow: 0 0 0 2px rgba(255,200,50,0.5); } 100% { background: transparent; box-shadow: none; } }
 `;
-
-const HANDLE = 20; // canvas-pixel handle size for resize corners
 
 type SelectedItem = { id: string; type: 'entry' | 'role' | 'dept' } | null;
 
@@ -41,12 +27,7 @@ interface ScrollPreviewProps {
   overrideMap: OverrideMap;
   scale: number;
   canvasRef: React.RefObject<HTMLDivElement | null>;
-  freeElements?: FreeElement[];
   onImageDrag?: (entryId: string, offsetX: number, offsetY: number) => void;
-  onFreeElementDrag?: (id: string, x: number, y: number) => void;
-  selectedFreeElementId?: string | null;
-  onFreeElementSelect?: (id: string | null) => void;
-  onFreeElementResize?: (id: string, width: number, height: number, x: number, y: number) => void;
   selectedItem?: SelectedItem;
   onItemSelect?: (item: SelectedItem) => void;
   onRoleReorder?: (draggedId: string, targetId: string, position: 'before' | 'after') => void;
@@ -62,12 +43,7 @@ export function ScrollPreview({
   overrideMap,
   scale,
   canvasRef,
-  freeElements,
   onImageDrag,
-  onFreeElementDrag,
-  selectedFreeElementId,
-  onFreeElementSelect,
-  onFreeElementResize,
   selectedItem,
   onItemSelect,
   onRoleReorder,
@@ -106,91 +82,6 @@ export function ScrollPreview({
       return { transform: `translate(${x}px, ${y}px)`, zIndex: override?.zIndex ?? 1, position: 'relative' };
     }
     return offsetTransform(override);
-  }
-
-  // ── Free element drag (delta from stored x/y) ────────────────────────────
-  const freeDragRef = useRef<{ id: string; startX: number; startY: number; baseX: number; baseY: number } | null>(null);
-  const [liveFreePos, setLiveFreePos] = useState<{ id: string; x: number; y: number } | null>(null);
-
-  function handleFreePointerDown(e: React.PointerEvent, el: FreeElement) {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    e.stopPropagation();
-    freeDragRef.current = { id: el.id, startX: e.clientX, startY: e.clientY, baseX: el.x, baseY: el.y };
-  }
-  function handleFreePointerMove(e: React.PointerEvent) {
-    if (!freeDragRef.current) return;
-    const { baseX, baseY, startX, startY, id } = freeDragRef.current;
-    setLiveFreePos({ id, x: baseX + (e.clientX - startX) / scale, y: baseY + (e.clientY - startY) / scale });
-  }
-  function handleFreePointerUp(e: React.PointerEvent) {
-    if (!freeDragRef.current) return;
-    const { baseX, baseY, startX, startY, id } = freeDragRef.current;
-    const dx = Math.abs(e.clientX - startX);
-    const dy = Math.abs(e.clientY - startY);
-    if (dx < 3 && dy < 3) {
-      onFreeElementSelect?.(id);
-    } else {
-      onFreeElementDrag?.(id, Math.round(baseX + (e.clientX - startX) / scale), Math.round(baseY + (e.clientY - startY) / scale));
-    }
-    freeDragRef.current = null;
-    setLiveFreePos(null);
-  }
-
-  // ── Free element resize ──────────────────────────────────────────────────────
-  const resizeDragRef = useRef<{
-    id: string;
-    corner: 'nw' | 'ne' | 'sw' | 'se';
-    startX: number; startY: number;
-    baseW: number; baseH: number;
-    baseX: number; baseY: number;
-  } | null>(null);
-  const [liveResize, setLiveResize] = useState<{ id: string; width: number; height: number; x: number; y: number } | null>(null);
-
-  function handleResizePointerDown(e: React.PointerEvent, el: FreeElement, corner: 'nw' | 'ne' | 'sw' | 'se') {
-    e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const container = (e.currentTarget as HTMLElement).parentElement!;
-    const rect = container.getBoundingClientRect();
-    resizeDragRef.current = {
-      id: el.id, corner,
-      startX: e.clientX, startY: e.clientY,
-      baseW: rect.width / scale, baseH: rect.height / scale,
-      baseX: el.x, baseY: el.y,
-    };
-  }
-
-  function handleResizePointerMove(e: React.PointerEvent) {
-    if (!resizeDragRef.current) return;
-    const { id, corner, startX, startY, baseW, baseH, baseX, baseY } = resizeDragRef.current;
-    const dx = (e.clientX - startX) / scale;
-    const dy = (e.clientY - startY) / scale;
-    let w = baseW, h = baseH, x = baseX, y = baseY;
-    switch (corner) {
-      case 'se': w = Math.max(10, baseW + dx); h = Math.max(10, baseH + dy); break;
-      case 'sw': { const cw = Math.max(10, baseW - dx); x = baseX + baseW - cw; w = cw; h = Math.max(10, baseH + dy); break; }
-      case 'ne': { const ch = Math.max(10, baseH - dy); y = baseY + baseH - ch; w = Math.max(10, baseW + dx); h = ch; break; }
-      case 'nw': { const cw = Math.max(10, baseW - dx); const ch = Math.max(10, baseH - dy); x = baseX + baseW - cw; y = baseY + baseH - ch; w = cw; h = ch; break; }
-    }
-    setLiveResize({ id, width: Math.round(w), height: Math.round(h), x: Math.round(x), y: Math.round(y) });
-  }
-
-  function handleResizePointerUp() {
-    if (resizeDragRef.current && liveResize) {
-      onFreeElementResize?.(liveResize.id, liveResize.width, liveResize.height, liveResize.x, liveResize.y);
-      setLiveResize(null);
-    }
-    resizeDragRef.current = null;
-  }
-
-  function freePos(el: FreeElement): { x: number; y: number } {
-    if (liveResize?.id === el.id) return { x: liveResize.x, y: liveResize.y };
-    if (liveFreePos?.id === el.id) return { x: liveFreePos.x, y: liveFreePos.y };
-    return { x: el.x, y: el.y };
-  }
-
-  function freeSize(el: FreeElement): { width?: number; height?: number } {
-    if (liveResize?.id === el.id) return { width: liveResize.width, height: liveResize.height };
-    return { width: el.width, height: el.height };
   }
 
   // ── Role block drag-and-drop ──────────────────────────────────────────────
@@ -270,57 +161,6 @@ export function ScrollPreview({
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
-  }
-
-  function renderFreeEl(el: FreeElement, keyPrefix: string): React.ReactNode {
-    const pos = freePos(el);
-    const size = freeSize(el);
-    const isDragging = liveFreePos?.id === el.id;
-    const isSelected = selectedFreeElementId === el.id;
-    const H = HANDLE;
-    const HO = -Math.round(H / 2); // half-offset to centre handle on corner
-    const handleBase: React.CSSProperties = {
-      position: 'absolute', width: H, height: H,
-      background: 'var(--gold-30)', border: '2px solid var(--bg-canvas)',
-      borderRadius: 2, zIndex: 20, boxShadow: '0 0 0 1px var(--gold-40)',
-    };
-    return (
-      <div
-        key={`${keyPrefix}-${el.id}`}
-        style={{
-          position: 'absolute', left: pos.x, top: pos.y, pointerEvents: 'auto',
-          cursor: isDragging ? 'grabbing' : 'grab', userSelect: 'none', zIndex: 15,
-          outline: isSelected ? '2px dashed var(--gold-40)' : 'none',
-          outlineOffset: 2,
-        }}
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => handleFreePointerDown(e, el)}
-        onPointerMove={handleFreePointerMove}
-        onPointerUp={handleFreePointerUp}
-      >
-        {el.type === 'animation' ? (
-          <img src={el.url} alt="" draggable={false} style={{ display: 'block', width: size.width, height: size.height, animation: buildFreeElAnimation(el) }} />
-        ) : (
-          <img src={el.url} alt="" draggable={false} style={{ display: 'block', width: size.width, height: size.height, maxWidth: size.width ?? 200, maxHeight: size.height ?? 200, objectFit: 'contain' }} />
-        )}
-        {isSelected && (
-          <>
-            <div style={{ ...handleBase, top: HO, left: HO, cursor: 'nw-resize' }}
-              onPointerDown={(e) => handleResizePointerDown(e, el, 'nw')}
-              onPointerMove={handleResizePointerMove} onPointerUp={handleResizePointerUp} />
-            <div style={{ ...handleBase, top: HO, right: HO, cursor: 'ne-resize' }}
-              onPointerDown={(e) => handleResizePointerDown(e, el, 'ne')}
-              onPointerMove={handleResizePointerMove} onPointerUp={handleResizePointerUp} />
-            <div style={{ ...handleBase, bottom: HO, left: HO, cursor: 'sw-resize' }}
-              onPointerDown={(e) => handleResizePointerDown(e, el, 'sw')}
-              onPointerMove={handleResizePointerMove} onPointerUp={handleResizePointerUp} />
-            <div style={{ ...handleBase, bottom: HO, right: HO, cursor: 'se-resize' }}
-              onPointerDown={(e) => handleResizePointerDown(e, el, 'se')}
-              onPointerMove={handleResizePointerMove} onPointerUp={handleResizePointerUp} />
-          </>
-        )}
-      </div>
-    );
   }
 
   // ── Image entry renderer ─────────────────────────────────────────────────
@@ -563,9 +403,6 @@ export function ScrollPreview({
         );
       })}
       <div style={{ height: template.spacing.bottomPadding }} />
-
-      {/* Relative free elements — scroll with credits */}
-      {freeElements?.filter(el => !el.fixed).map(el => renderFreeEl(el, 'free'))}
     </div>
   );
 
@@ -610,11 +447,6 @@ export function ScrollPreview({
         );
       });
     });
-  });
-
-  // Fixed free elements — pinned to canvas frame, rendered in overlay
-  freeElements?.filter(el => el.fixed).forEach(el => {
-    overlayNodes.push(renderFreeEl(el, 'fixed-free'));
   });
 
   return (

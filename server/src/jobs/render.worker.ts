@@ -136,6 +136,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
         roleOverrides: video.roleOverrides,
         entryOverrides: video.entryOverrides,
         freeElements: video.freeElements,
+        layerOrder: video.layerOrder,
       },
       browserExecutable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     });

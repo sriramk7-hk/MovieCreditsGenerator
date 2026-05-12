@@ -141,6 +141,7 @@ export default function ScopedEditorPage() {
           entryOverrides: video.entryOverrides,
           freeElements: video.freeElements,
           sequences: video.sequences,
+          layerOrder: video.layerOrder,
         }));
       }
 
@@ -258,11 +259,11 @@ export default function ScopedEditorPage() {
             isPlaying={isPlaying}
             setElapsed={setElapsed}
             setIsPlaying={setIsPlaying}
-            showScrubber={sequences.length === 0}
+            showScrubber={sequences.length === 0 && (activeVideo?.freeElements?.length ?? 0) === 0}
           />
 
-          {/* Sequence Timeline (only shown when sequences exist) */}
-          {sequences.length > 0 && (
+          {/* Sequence Timeline (shown when sequences or free elements exist) */}
+          {(sequences.length > 0 || (activeVideo?.freeElements?.length ?? 0) > 0) && (
             <TimelineEditor
               sequences={sequences}
               elapsed={elapsed}

@@ -5,6 +5,7 @@ import { TemplateObject } from '@shared/types/template.types';
 import { CardTextElement, FreeElement, ElementOverride, VideoSequence } from '@shared/types/project.types';
 import { CreditsRoll } from './CreditsRoll';
 import { TitleCardLayout } from './TitleCardLayout';
+import { GlobalFreeElementLayer } from './GlobalFreeElementLayer';
 
 export interface SequenceCompositionProps {
   creditId: string;
@@ -19,6 +20,7 @@ export interface SequenceCompositionProps {
   roleOverrides?: ElementOverride[];
   entryOverrides?: ElementOverride[];
   freeElements?: FreeElement[];
+  layerOrder?: string[];
 }
 
 // ── CardSegment ───────────────────────────────────────────────────────────────
@@ -154,7 +156,6 @@ function renderSegment(
     departmentOverrides?: ElementOverride[];
     roleOverrides?: ElementOverride[];
     entryOverrides?: ElementOverride[];
-    freeElements?: FreeElement[];
   },
 ): React.ReactNode {
   if (seg.type === 'scroll') {
@@ -170,7 +171,6 @@ function renderSegment(
         departmentOverrides={overrides.departmentOverrides}
         roleOverrides={overrides.roleOverrides}
         entryOverrides={overrides.entryOverrides}
-        freeElements={overrides.freeElements}
       />
     );
   }
@@ -236,25 +236,65 @@ export const SequenceComposition: React.FC<SequenceCompositionProps> = ({
   sequences,
   departments,
   template,
+  freeElements,
+  layerOrder,
   ...rest
 }) => {
   const { fps } = useVideoConfig();
+
+  // Compute above/below element groups from layerOrder
+  const effectiveOrder = React.useMemo(() => {
+    const ids = (freeElements ?? []).map(e => e.id);
+    if (!layerOrder || layerOrder.length === 0) return ['sequences', ...ids];
+    const missing = ids.filter(id => !layerOrder.includes(id));
+    return [...layerOrder, ...missing];
+  }, [freeElements, layerOrder]);
+
+  const seqIdx = effectiveOrder.indexOf('sequences');
+  const aboveElements = (freeElements ?? [])
+    .filter(e => effectiveOrder.indexOf(e.id) < seqIdx)
+    .sort((a, b) => effectiveOrder.indexOf(a.id) - effectiveOrder.indexOf(b.id));
+  const belowElements = (freeElements ?? [])
+    .filter(e => effectiveOrder.indexOf(e.id) > seqIdx)
+    .sort((a, b) => effectiveOrder.indexOf(a.id) - effectiveOrder.indexOf(b.id));
 
   let fromFrame = 0;
 
   return (
     <AbsoluteFill style={{ background: template.colors.background }}>
-      {sequences.map((seg, i) => {
-        const segFrames = Math.ceil(seg.durationInSeconds * fps);
-        const segFrom = fromFrame;
-        fromFrame += segFrames;
+      {/* Behind sequence content */}
+      <AbsoluteFill style={{ zIndex: 1 }}>
+        <GlobalFreeElementLayer
+          elements={belowElements}
+          sequences={sequences}
+          scrollSpeed={rest.scrollSpeed || template.layout.scrollSpeed}
+          baseZIndex={1}
+        />
+      </AbsoluteFill>
 
-        return (
-          <Sequence key={seg.id} from={segFrom} durationInFrames={segFrames}>
-            {renderSegment(seg, segFrames, departments, template, rest)}
-          </Sequence>
-        );
-      })}
+      {/* Sequence content */}
+      <AbsoluteFill style={{ zIndex: 50 }}>
+        {sequences.map((seg) => {
+          const segFrames = Math.ceil(seg.durationInSeconds * fps);
+          const segFrom = fromFrame;
+          fromFrame += segFrames;
+          return (
+            <Sequence key={seg.id} from={segFrom} durationInFrames={segFrames}>
+              {renderSegment(seg, segFrames, departments, template, rest)}
+            </Sequence>
+          );
+        })}
+      </AbsoluteFill>
+
+      {/* In front of sequence content */}
+      <AbsoluteFill style={{ zIndex: 100 }}>
+        <GlobalFreeElementLayer
+          elements={aboveElements}
+          sequences={sequences}
+          scrollSpeed={rest.scrollSpeed || template.layout.scrollSpeed}
+          baseZIndex={51}
+        />
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };

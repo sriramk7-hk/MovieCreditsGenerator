@@ -17,7 +17,8 @@ const defaultProps: any = {
   roleOverrides: [],
   entryOverrides: [],
   sequences: [],
-  freeElements: []
+  freeElements: [],
+  layerOrder: [],
 };
 
 export const RemotionRoot: React.FC = () => {

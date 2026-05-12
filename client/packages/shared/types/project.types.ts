@@ -53,6 +53,9 @@ export interface FreeElement {
   animationType?: 'none' | 'rotate' | 'pulse' | 'fade-in';
   speed?: number;
   iteration?: string;
+  // Timeline timing — if not set, element is visible throughout the whole video
+  startTime?: number;
+  durationInSeconds?: number;
 }
 
 export interface StyleOverride {
@@ -99,6 +102,9 @@ export interface VideoDeliverable {
   roleOverrides?: ElementOverride[];
   entryOverrides?: ElementOverride[];
   freeElements?: FreeElement[];
+  // Stacking order: free element IDs plus the literal 'sequences'. Index 0 = top (highest z-index).
+  // Default when absent: ['sequences', ...freeElementIds] — sequences on top, elements below.
+  layerOrder?: string[];
   sequences?: VideoSequence[];
   renderStatus: 'pending' | 'rendering' | 'completed' | 'failed';
   exportUrl?: string;

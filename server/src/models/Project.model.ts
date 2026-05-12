@@ -50,6 +50,8 @@ const FreeElementSchema = new Schema(
     animationType: { type: String, enum: ['none', 'rotate', 'pulse', 'fade-in'], default: 'none' },
     speed: { type: Number, default: 45 },
     iteration: { type: String, default: 'infinite' },
+    startTime: Number,
+    durationInSeconds: Number,
   },
   { _id: false }
 );
@@ -112,6 +114,7 @@ const VideoDeliverableSchema = new Schema({
   entryOverrides: [ElementOverrideSchema],
   freeElements: [FreeElementSchema],
   sequences: { type: [VideoSequenceSchema], default: [] },
+  layerOrder: { type: [String], default: [] },
 
   renderStatus: {
     type: String,

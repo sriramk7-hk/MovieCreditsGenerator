@@ -124,6 +124,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
       entryOverrides,
       freeElements,
       sequences,
+      layerOrder,
       videoName,
       baseTemplateId
     } = req.body;
@@ -144,6 +145,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
     if (entryOverrides) video.entryOverrides = entryOverrides;
     if (freeElements !== undefined) video.freeElements = freeElements;
     if (sequences !== undefined) video.sequences = sequences;
+    if (layerOrder !== undefined) video.layerOrder = layerOrder;
 
     await project.save();
 

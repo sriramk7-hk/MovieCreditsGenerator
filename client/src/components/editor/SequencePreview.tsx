@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import type { CreditSchema } from '../../types/credit.types';
 import type { TemplateObject } from '../../types/template.types';
-import type { FreeElement, VideoSequence } from '@shared/types/project.types';
+import type { VideoSequence } from '@shared/types/project.types';
 import type { OverrideMap } from '@shared/utils/resolveOverride';
 import { ScrollPreview } from './ScrollPreview';
 import { CardSequencePreview } from './CardSequencePreview';
@@ -20,13 +20,8 @@ interface SequencePreviewProps {
   overrideMap: OverrideMap;
   scale: number;
   canvasRef: React.RefObject<HTMLDivElement | null>;
-  freeElements?: FreeElement[];
-  selectedFreeElementId?: string | null;
   selectedItem?: any;
   onImageDrag?: (entryId: string, offsetX: number, offsetY: number) => void;
-  onFreeElementDrag?: (id: string, x: number, y: number) => void;
-  onFreeElementResize?: (id: string, width: number, height: number, x: number, y: number) => void;
-  onFreeElementSelect?: (id: string | null) => void;
   onItemSelect?: (item: any) => void;
   onRoleReorder?: (draggedId: string, targetId: string, position: 'before' | 'after') => void;
   onRoleMakeInline?: (roleId: string) => void;
@@ -65,13 +60,8 @@ export function SequencePreview({
   overrideMap,
   scale,
   canvasRef,
-  freeElements,
-  selectedFreeElementId,
   selectedItem,
   onImageDrag,
-  onFreeElementDrag,
-  onFreeElementResize,
-  onFreeElementSelect,
   onItemSelect,
   onRoleReorder,
   onRoleMakeInline,
@@ -107,13 +97,8 @@ export function SequencePreview({
         overrideMap={overrideMap}
         scale={scale}
         canvasRef={canvasRef}
-        freeElements={freeElements}
-        selectedFreeElementId={selectedFreeElementId}
         selectedItem={selectedItem}
         onImageDrag={onImageDrag}
-        onFreeElementDrag={onFreeElementDrag}
-        onFreeElementResize={onFreeElementResize}
-        onFreeElementSelect={onFreeElementSelect}
         onItemSelect={onItemSelect}
         onRoleReorder={onRoleReorder}
         onRoleMakeInline={onRoleMakeInline}

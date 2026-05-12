@@ -31,6 +31,7 @@ interface ProjectState {
   addFreeElement: (el: FreeElement) => void;
   updateFreeElement: (id: string, patch: Partial<FreeElement>) => void;
   removeFreeElement: (id: string) => void;
+  setLayerOrder: (order: string[]) => void;
 
   // Sequence Management
   addSequence: (seq: VideoSequence) => void;
@@ -164,6 +165,12 @@ export const useProjectStore = create<ProjectState>()(
           if (!video) return;
           if (!video.freeElements) video.freeElements = [];
           video.freeElements.push(el as any);
+          // Maintain layerOrder — new elements default to below sequences
+          if (!video.layerOrder) {
+            video.layerOrder = ['sequences', ...video.freeElements.map((e: any) => e.id)];
+          } else if (!video.layerOrder.includes(el.id)) {
+            video.layerOrder.push(el.id);
+          }
           state.isDirty = true;
         }),
 
@@ -185,6 +192,16 @@ export const useProjectStore = create<ProjectState>()(
           const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
           if (!video?.freeElements) return;
           video.freeElements = video.freeElements.filter(e => e.id !== id) as any;
+          if (video.layerOrder) video.layerOrder = video.layerOrder.filter(entry => entry !== id);
+          state.isDirty = true;
+        }),
+
+      setLayerOrder: (order) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          if (!video) return;
+          video.layerOrder = order;
           state.isDirty = true;
         }),
 
