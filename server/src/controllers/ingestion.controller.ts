@@ -173,7 +173,7 @@ export async function chatTemplate(req: Request, res: Response, next: NextFuncti
     const video = (project.videos as any).id(videoId);
     if (!video) throw createError('Video not found', 404);
 
-    const templateData = await geminiService.generateTemplate(prompt);
+    const { template: templateData } = await geminiService.generateTemplate(prompt);
 
     // Merge AI data with defaults, ensuring all required fields are present
     const newTemplate = new TemplateModel({

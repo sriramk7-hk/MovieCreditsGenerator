@@ -6,6 +6,7 @@ import renderRoutes from "./render.routes"
 import templateRoutes from "./template.routes"
 import projectRoutes from "./project.routes"
 import mediaRoutes from "./media.routes"
+import chatRoutes from "./chat.routes"
 
 const WITH_TOKEN = (): Router => {
     const router = Router()
@@ -16,6 +17,7 @@ const WITH_TOKEN = (): Router => {
     templateRoutes.WITH_TOKEN("/templates", router)
     projectRoutes.WITH_TOKEN("/projects", router)
     mediaRoutes.WITH_TOKEN("/media", router)
+    chatRoutes.WITH_TOKEN("/chat", router)
     return router
 }
 

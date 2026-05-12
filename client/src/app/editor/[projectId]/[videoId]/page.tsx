@@ -220,7 +220,16 @@ export default function ScopedEditorPage() {
         )}
 
         <div style={{ display: 'flex', gap: 8 }}>
-          <DirectorAssistant projectId={projectId} videoId={videoId} />
+          <DirectorAssistant
+            projectId={projectId}
+            videoId={videoId}
+            customTemplate={mergedTemplate}
+            customLayout={layout}
+            elapsed={elapsed}
+            isPlaying={isPlaying}
+            setElapsed={setElapsed}
+            setIsPlaying={setIsPlaying}
+          />
           <Button
             id="save-credits-btn"
             variant="secondary"

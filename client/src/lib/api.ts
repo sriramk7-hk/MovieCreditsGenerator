@@ -76,6 +76,20 @@ export const api = {
     updateVideo: (projectId: string, videoId: string, body: Record<string, unknown>) => request<{ data: unknown }>(`/projects/${projectId}/videos/${videoId}`, { method: 'PUT', body: JSON.stringify(body) }),
   },
 
+  chat: {
+    listSessions: (projectId: string, videoId: string) =>
+      request<{ sessions: any[] }>(`/chat/sessions?projectId=${projectId}&videoId=${videoId}`),
+    createSession: (body: { projectId: string; videoId: string; title?: string }) =>
+      request<{ session: any }>('/chat/sessions', { method: 'POST', body: JSON.stringify(body) }),
+    getSession: (sessionId: string) =>
+      request<{ session: any }>(`/chat/sessions/${sessionId}`),
+    sendMessage: (sessionId: string, prompt: string, projectId: string, videoId: string) =>
+      request<{ actionType: 'template_created' | 'color_updated'; template: any; templateId: string; modifications: any; project: any; message: string; creditsUsed: number }>(
+        `/chat/sessions/${sessionId}/message`,
+        { method: 'POST', body: JSON.stringify({ prompt, projectId, videoId }) }
+      ),
+  },
+
   render: {
     previewLayout: (projectId: string, videoId: string, audioDuration?: number) => {
       const params = new URLSearchParams();

@@ -2,6 +2,7 @@ import { GoogleGenerativeAI, GenerativeModel } from '@google/generative-ai';
 import { CreditSchema, ConsistencyWarning } from '../types/credit.types';
 import { TemplateObject } from '../types/template.types';
 import { v4 as uuidv4 } from 'uuid';
+import { TEMPLATE_TOOLS } from './chat.tools';
 
 const PARSE_SYSTEM_PROMPT = `
 You are an expert movie credits data extractor. Parse the provided raw text into a structured JSON format.
@@ -151,131 +152,26 @@ export class GeminiService {
 
   /**
    * Generate a TemplateObject from a natural language description (Director's Assistant).
+   * Accepts optional conversation history for multi-turn refinement.
    */
-  async generateTemplate(userPrompt: string): Promise<Partial<TemplateObject>> {
+  async generateTemplate(
+    userPrompt: string,
+    history: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = []
+  ): Promise<{ template: Partial<TemplateObject>; tokensUsed: number }> {
     const model = this.getModel();
 
-    const tools = [
+    const isFirstTurn = history.length === 0;
+    const contents = [
+      ...history,
       {
-        functionDeclarations: [
-          {
-            name: 'apply_template',
-            description: 'Apply a generated cinematic credits template',
-            parameters: {
-              type: 'object',
-              properties: {
-                name: { type: 'string', description: 'Template name' },
-                description: { type: 'string' },
-                genre: { type: 'string' },
-                colors: {
-                  type: 'object',
-                  properties: {
-                    background: { type: 'string' },
-                    entryName: { type: 'string' },
-                    characterName: { type: 'string' },
-                    roleTitle: { type: 'string' },
-                    departmentHeader: { type: 'string' },
-                    accent: { type: 'string' },
-                  },
-                  required: ['background', 'entryName', 'characterName', 'roleTitle', 'departmentHeader'],
-                },
-                fonts: {
-                  type: 'object',
-                  properties: {
-                    departmentHeader: {
-                      type: 'object',
-                      properties: {
-                        family: { type: 'string' },
-                        size: { type: 'number', description: 'Font size in pixels for 1080p canvas (52–64)' },
-                        weight: { type: 'number' },
-                        style: { type: 'string' },
-                        decoration: { type: 'string', description: 'none | underline | line-through' },
-                        decorationStyle: { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
-                        decorationColor: { type: 'string', description: 'Hex color for the decoration line' },
-                      },
-                      required: ['family', 'size', 'weight', 'style'],
-                    },
-                    roleTitle: {
-                      type: 'object',
-                      properties: {
-                        family: { type: 'string' },
-                        size: { type: 'number', description: 'Font size in pixels for 1080p canvas (38–46)' },
-                        weight: { type: 'number' },
-                        style: { type: 'string' },
-                        decoration: { type: 'string', description: 'none | underline | line-through' },
-                        decorationStyle: { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
-                        decorationColor: { type: 'string', description: 'Hex color for the decoration line' },
-                      },
-                      required: ['family', 'size', 'weight', 'style'],
-                    },
-                    entryName: {
-                      type: 'object',
-                      properties: {
-                        family: { type: 'string' },
-                        size: { type: 'number', description: 'Font size in pixels for 1080p canvas (34–42)' },
-                        weight: { type: 'number' },
-                        style: { type: 'string' },
-                        decoration: { type: 'string', description: 'none | underline | line-through' },
-                        decorationStyle: { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
-                        decorationColor: { type: 'string', description: 'Hex color for the decoration line' },
-                      },
-                      required: ['family', 'size', 'weight', 'style'],
-                    },
-                    characterName: {
-                      type: 'object',
-                      properties: {
-                        family: { type: 'string' },
-                        size: { type: 'number', description: 'Font size in pixels for 1080p canvas (30–38)' },
-                        weight: { type: 'number' },
-                        style: { type: 'string' },
-                        decoration: { type: 'string', description: 'none | underline | line-through' },
-                        decorationStyle: { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
-                        decorationColor: { type: 'string', description: 'Hex color for the decoration line' },
-                      },
-                      required: ['family', 'size', 'weight', 'style'],
-                    },
-                  },
-                },
-                spacing: {
-                  type: 'object',
-                  properties: {
-                    lineHeight: { type: 'number' },
-                    departmentGap: { type: 'number' },
-                    roleGap: { type: 'number' },
-                    entryGap: { type: 'number' },
-                    titleEntryGap: { type: 'number' },
-                    topPadding: { type: 'number' },
-                    bottomPadding: { type: 'number' },
-                  },
-                },
-                layout: {
-                  type: 'object',
-                  properties: {
-                    scrollSpeed: { type: 'number' },
-                    columns: { type: 'number' },
-                    fps: { type: 'number' },
-                    characterPosition: { type: 'string', description: 'left | right — position of character name relative to actor name' },
-                    roleTitlePosition: { type: 'string', description: 'top | left — top places role title above entries; left places it in a side column' },
-                    resolution: {
-                      type: 'object',
-                      properties: {
-                        width: { type: 'number' },
-                        height: { type: 'number' },
-                      },
-                    },
-                  },
-                },
-              },
-              required: ['name', 'colors', 'fonts'],
-            },
-          },
-        ],
+        role: 'user',
+        parts: [{ text: isFirstTurn ? `${TEMPLATE_SYSTEM_PROMPT}\n\nUser request: "${userPrompt}"` : userPrompt }],
       },
     ];
 
     const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: `${TEMPLATE_SYSTEM_PROMPT}\n\nUser request: "${userPrompt}"` }] }],
-      tools: tools as Parameters<GenerativeModel['generateContent']>[0] extends { tools?: infer T } ? T : never,
+      contents,
+      tools: TEMPLATE_TOOLS as Parameters<GenerativeModel['generateContent']>[0] extends { tools?: infer T } ? T : never,
     });
 
     const response = result.response;
@@ -285,7 +181,43 @@ export class GeminiService {
       throw new Error('AI did not return a valid template function call');
     }
 
-    return functionCall.args as Partial<TemplateObject>;
+    const tokensUsed = response.usageMetadata?.totalTokenCount ?? 0;
+    return { template: functionCall.args as Partial<TemplateObject>, tokensUsed };
+  }
+
+  /**
+   * Generic chat action dispatcher — picks the best tool for the user's request.
+   * Returns the raw function call so the controller can route on toolName.
+   */
+  async executeChatAction(
+    userPrompt: string,
+    history: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = []
+  ): Promise<{ toolName: string; args: Record<string, any>; tokensUsed: number }> {
+    const model = this.getModel();
+
+    const isFirstTurn = history.length === 0;
+    const contents = [
+      ...history,
+      {
+        role: 'user',
+        parts: [{ text: isFirstTurn ? `${TEMPLATE_SYSTEM_PROMPT}\n\nUser request: "${userPrompt}"` : userPrompt }],
+      },
+    ];
+
+    const result = await model.generateContent({
+      contents,
+      tools: TEMPLATE_TOOLS as Parameters<GenerativeModel['generateContent']>[0] extends { tools?: infer T } ? T : never,
+    });
+
+    const response = result.response;
+    const functionCall = response.candidates?.[0]?.content?.parts?.[0]?.functionCall;
+
+    if (!functionCall) {
+      throw new Error('AI did not return a valid function call');
+    }
+
+    const tokensUsed = response.usageMetadata?.totalTokenCount ?? 0;
+    return { toolName: functionCall.name, args: functionCall.args as Record<string, any>, tokensUsed };
   }
 
   /**
