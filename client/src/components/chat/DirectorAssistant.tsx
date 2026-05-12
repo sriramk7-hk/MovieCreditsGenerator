@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { LivePreview } from '../editor/LivePreview';
+import { mergeTemplate } from '@shared/utils/mergeTemplate';
+import { ChatActionType } from '@shared/types/chat.types';
 import type { ProjectSchema } from '@shared/types/project.types';
 import type { TemplateObject, LayoutResult } from '../../types/template.types';
 
@@ -71,7 +73,7 @@ export function DirectorAssistant({
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { setTemplate, syncCssVars } = useTemplateStore();
+  const { template, setTemplate, syncCssVars } = useTemplateStore();
   const { setProject, updateTemplateModifications, project } = useProjectStore();
 
   // Auto-scroll messages
@@ -155,17 +157,33 @@ export function DirectorAssistant({
         result = await api.ingest.chat(text, projectId, videoId);
       }
 
-      if (result.actionType === 'color_updated') {
-        // Targeted color patch — deep-merge into existing modifications
+      if (result.actionType === ChatActionType.MODIFICATIONS_UPDATED) {
         const activeVideo = project?.videos?.find((v: any) => (v._id || v.id) === videoId);
-        const existingColors = (activeVideo?.templateModifications as any)?.colors ?? {};
-        updateTemplateModifications({
-          colors: { ...existingColors, ...result.modifications?.colors },
-        } as any);
-        syncCssVars();
+        const existingMods: any = (activeVideo?.templateModifications as any) ?? {};
+        const incoming: any = result.modifications ?? {};
+
+        // Deep-merge incoming modifications with existing ones (nested objects preserved)
+        const fullMods: any = {
+          ...existingMods,
+          ...incoming,
+          ...(incoming.colors  ? { colors:  { ...(existingMods.colors  ?? {}), ...incoming.colors  } } : {}),
+          ...(incoming.fonts   ? { fonts:   { ...(existingMods.fonts   ?? {}), ...incoming.fonts   } } : {}),
+          ...(incoming.spacing ? { spacing: { ...(existingMods.spacing ?? {}), ...incoming.spacing } } : {}),
+          ...(incoming.layout  ? { layout:  { ...(existingMods.layout  ?? {}), ...incoming.layout  } } : {}),
+        };
+
+        updateTemplateModifications(fullMods);
+
+        // Recompute the complete merged template and push it into the template store
+        if (template) {
+          const merged = mergeTemplate(template, fullMods);
+          setTemplate(merged);
+          syncCssVars(merged);
+        }
+
         if (result.project) setProject(result.project as ProjectSchema);
       } else {
-        // Full template created — replace the active template
+        // Full template created — replace base template and clear any stale css vars
         setTemplate(result.template as any);
         syncCssVars();
         if (result.project) setProject(result.project as ProjectSchema);
@@ -174,11 +192,11 @@ export function DirectorAssistant({
       const assistantMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: result.actionType === 'color_updated'
+        content: result.actionType === ChatActionType.MODIFICATIONS_UPDATED
           ? `✨ ${result.message}`
           : `✨ ${result.message}\n\nA new video deliverable has been added to your project with this style.`,
         timestamp: new Date(),
-        appliedTemplate: result.actionType !== 'color_updated',
+        appliedTemplate: result.actionType === ChatActionType.TEMPLATE_CREATED,
         creditsUsed: result.creditsUsed ?? 0,
       };
       setMessages(prev => [...prev, assistantMsg]);
@@ -294,8 +312,8 @@ export function DirectorAssistant({
           {/* Messages */}
           <div style={{ flex: 1, padding: '16px 16px 8px', overflowY: 'auto' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {messages.map(msg => (
-                <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
+              {messages.map((msg, index) => (
+                <div key={index} style={{ display: 'flex', flexDirection: 'column', alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
                   <div style={{
                     maxWidth: '88%', padding: '10px 14px',
                     fontSize: 13, color: 'var(--text-primary)', lineHeight: 1.5,

@@ -1,3 +1,5 @@
+import type { ChatActionResult } from '@shared/types/chat.types';
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
 
 interface ApiResponse<T> {
@@ -84,10 +86,10 @@ export const api = {
     getSession: (sessionId: string) =>
       request<{ session: any }>(`/chat/sessions/${sessionId}`),
     sendMessage: (sessionId: string, prompt: string, projectId: string, videoId: string) =>
-      request<{ actionType: 'template_created' | 'color_updated'; template: any; templateId: string; modifications: any; project: any; message: string; creditsUsed: number }>(
-        `/chat/sessions/${sessionId}/message`,
-        { method: 'POST', body: JSON.stringify({ prompt, projectId, videoId }) }
-      ),
+      request<ChatActionResult>(`/chat/sessions/${sessionId}/message`, {
+        method: 'POST',
+        body: JSON.stringify({ prompt, projectId, videoId }),
+      }),
   },
 
   render: {

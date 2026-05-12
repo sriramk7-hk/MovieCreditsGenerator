@@ -6,9 +6,112 @@ import { TemplateModel } from '../models/Template.model';
 import { geminiService } from '../services/gemini.service';
 import { createError } from '../middleware/error.middleware';
 import { DEFAULT_TEMPLATE } from '../types/template.types';
+import { ChatActionType } from '@shared/types/chat.types';
 
-// ── GET /chat/sessions?projectId=&videoId= ───────────────────────────────────
-// List all sessions for a project+video (no messages, sorted newest first).
+// ── Action handler types ──────────────────────────────────────────────────────
+
+interface ActionContext {
+  prompt: string;
+  project: any;
+  video: any;
+}
+
+interface ActionResult {
+  actionType: ChatActionType;
+  message: string;
+  assistantContent: string;
+  project: any;
+  appliedTemplateId?: string;
+  // TEMPLATE_CREATED
+  template?: any;
+  templateId?: string;
+  // MODIFICATIONS_UPDATED
+  modifications?: Record<string, any>;
+}
+
+type ActionHandler = (args: Record<string, any>, ctx: ActionContext) => Promise<ActionResult>;
+
+// ── Individual handlers ───────────────────────────────────────────────────────
+
+async function handleSetRoleTitleColor(
+  args: Record<string, any>,
+  { project, video }: ActionContext,
+): Promise<ActionResult> {
+  const { color, reason } = args as { color: string; reason?: string };
+
+  const currentColors = (video.templateModifications as any)?.colors ?? {};
+  (video.templateModifications as any) = {
+    ...((video.templateModifications as any) ?? {}),
+    colors: { ...currentColors, roleTitle: color },
+  };
+  await project.save();
+
+  const message = reason
+    ? `Updated role title color to ${color} — ${reason}`
+    : `Updated role title color to ${color}`;
+
+  return {
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { colors: { roleTitle: color } },
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
+async function handleApplyTemplate(
+  args: Record<string, any>,
+  { prompt, project }: ActionContext,
+): Promise<ActionResult> {
+  const newTemplate = new TemplateModel({
+    ...DEFAULT_TEMPLATE,
+    ...args,
+    isBuiltIn: false,
+    name: args.name || `AI: ${prompt.substring(0, 20)}...`,
+    colors:  { ...DEFAULT_TEMPLATE.colors,  ...(args.colors  ?? {}) },
+    fonts: {
+      departmentHeader: { ...DEFAULT_TEMPLATE.fonts.departmentHeader, ...(args.fonts?.departmentHeader ?? {}) },
+      roleTitle:        { ...DEFAULT_TEMPLATE.fonts.roleTitle,        ...(args.fonts?.roleTitle        ?? {}) },
+      entryName:        { ...DEFAULT_TEMPLATE.fonts.entryName,        ...(args.fonts?.entryName        ?? {}) },
+      characterName:    { ...DEFAULT_TEMPLATE.fonts.characterName,    ...(args.fonts?.characterName    ?? {}) },
+    },
+    spacing: { ...DEFAULT_TEMPLATE.spacing, ...(args.spacing ?? {}) },
+    layout:  { ...DEFAULT_TEMPLATE.layout,  ...(args.layout  ?? {}) },
+  });
+  await newTemplate.save();
+
+  const videoName = `AI: ${prompt.substring(0, 30)}${prompt.length > 30 ? '...' : ''}`;
+  project.videos.push({
+    videoName,
+    baseTemplateId: newTemplate.id,
+    templateModifications: {},
+    departmentOverrides: [],
+    roleOverrides: [],
+    entryOverrides: [],
+    sequences: [{ id: uuidv4(), type: 'scroll', durationInSeconds: 120, label: 'Credits Roll' }],
+  } as any);
+  await project.save();
+
+  return {
+    actionType: ChatActionType.TEMPLATE_CREATED,
+    template: newTemplate,
+    templateId: newTemplate.id,
+    project,
+    message: `Generated template for: "${prompt}"`,
+    assistantContent: `Generated "${newTemplate.name}"`,
+    appliedTemplateId: String(newTemplate._id),
+  };
+}
+
+// ── Handler registry — add new tools here ────────────────────────────────────
+
+const ACTION_HANDLERS: Record<string, ActionHandler> = {
+  set_role_title_color: handleSetRoleTitleColor,
+  apply_template:       handleApplyTemplate,
+};
+
+// ── Session endpoints ─────────────────────────────────────────────────────────
+
 export async function listSessions(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { projectId, videoId } = req.query as { projectId?: string; videoId?: string };
@@ -16,7 +119,7 @@ export async function listSessions(req: Request, res: Response, next: NextFuncti
 
     const sessions = await ChatSessionModel.find(
       { projectId, videoId },
-      { messages: 0 }
+      { messages: 0 },
     ).sort({ createdAt: -1 });
 
     res.json({ success: true, data: { sessions } });
@@ -25,20 +128,13 @@ export async function listSessions(req: Request, res: Response, next: NextFuncti
   }
 }
 
-// ── POST /chat/sessions ───────────────────────────────────────────────────────
-// Create a new blank session for a project+video.
 export async function createSession(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { projectId, videoId, title } = req.body as { projectId?: string; videoId?: string; title?: string };
     if (!projectId || !videoId) throw createError('projectId and videoId are required', 400);
 
     const userId = (req as any).userId ?? 'dev-user-001';
-    const session = await ChatSessionModel.create({
-      projectId,
-      videoId,
-      userId,
-      title: title ?? 'New conversation',
-    });
+    const session = await ChatSessionModel.create({ projectId, videoId, userId, title: title ?? 'New conversation' });
 
     res.status(201).json({ success: true, data: { session } });
   } catch (error) {
@@ -46,8 +142,6 @@ export async function createSession(req: Request, res: Response, next: NextFunct
   }
 }
 
-// ── GET /chat/sessions/:sessionId ─────────────────────────────────────────────
-// Return a full session including all messages.
 export async function getSession(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const session = await ChatSessionModel.findById(req.params.sessionId);
@@ -59,13 +153,13 @@ export async function getSession(req: Request, res: Response, next: NextFunction
 }
 
 // ── POST /chat/sessions/:sessionId/message ────────────────────────────────────
-// Send a user message; call Gemini with full conversation history; persist everything.
+
 export async function sendMessage(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { sessionId } = req.params;
     const { prompt, projectId, videoId } = req.body as { prompt?: string; projectId?: string; videoId?: string };
-    if (!prompt?.trim()) throw createError('prompt is required', 400);
-    if (!projectId || !videoId) throw createError('projectId and videoId are required', 400);
+    if (!prompt?.trim())            throw createError('prompt is required', 400);
+    if (!projectId || !videoId)     throw createError('projectId and videoId are required', 400);
 
     const [session, project] = await Promise.all([
       ChatSessionModel.findById(sessionId),
@@ -77,122 +171,37 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
     const video = (project.videos as any).id(videoId);
     if (!video) throw createError('Video not found', 404);
 
-    // Build Gemini history from stored messages (user → 'user', assistant → 'model')
+    // Build multi-turn Gemini history from persisted messages
     const history = session.messages.map(m => ({
       role: (m.role === 'user' ? 'user' : 'model') as 'user' | 'model',
       parts: [{ text: m.content }],
     }));
 
-    // Dispatch to Gemini — AI selects the right tool for the request
+    // Let Gemini pick the right tool, then route to the matching handler
     const { toolName, args, tokensUsed } = await geminiService.executeChatAction(prompt, history);
+    const handler = ACTION_HANDLERS[toolName] ?? ACTION_HANDLERS.apply_template;
+    const result = await handler(args, { prompt, project, video });
 
+    // Persist both turns + update session credit counter
     const isFirstMessage = session.messages.length === 0;
-    const sessionTitle = isFirstMessage ? prompt.substring(0, 50) : undefined;
-
-    // ── Route on toolName ─────────────────────────────────────────────────────
-
-    if (toolName === 'set_role_title_color') {
-      const { color, reason } = args as { color: string; reason?: string };
-
-      // Patch templateModifications on the active video (non-destructive overlay)
-      const currentColors = (video.templateModifications as any)?.colors ?? {};
-      (video.templateModifications as any) = {
-        ...((video.templateModifications as any) ?? {}),
-        colors: { ...currentColors, roleTitle: color },
-      };
-      await project.save();
-
-      const assistantContent = reason
-        ? `Updated role title color to ${color} — ${reason}`
-        : `Updated role title color to ${color}`;
-
-      const updateOp: any = {
-        $push: {
-          messages: {
-            $each: [
-              { role: 'user',      content: prompt,           creditsUsed: 0,          timestamp: new Date() },
-              { role: 'assistant', content: assistantContent, creditsUsed: tokensUsed, timestamp: new Date() },
-            ],
-          },
-        },
-        $inc: { totalCreditsUsed: tokensUsed },
-      };
-      if (sessionTitle) updateOp.$set = { title: sessionTitle };
-      await ChatSessionModel.findByIdAndUpdate(sessionId, updateOp);
-
-      res.json({
-        success: true,
-        data: {
-          actionType: 'color_updated',
-          modifications: { colors: { roleTitle: color } },
-          project,
-          message: assistantContent,
-          creditsUsed: tokensUsed,
-        },
-      });
-      return;
-    }
-
-    // ── Default: apply_template ───────────────────────────────────────────────
-    const templateData = args;
-
-    // Create and save the generated template (same merge pattern as ingestion controller)
-    const newTemplate = new TemplateModel({
-      ...DEFAULT_TEMPLATE,
-      ...templateData,
-      isBuiltIn: false,
-      name: templateData.name || `AI: ${prompt.substring(0, 20)}...`,
-      colors: { ...DEFAULT_TEMPLATE.colors, ...(templateData.colors ?? {}) },
-      fonts: {
-        departmentHeader: { ...DEFAULT_TEMPLATE.fonts.departmentHeader, ...(templateData.fonts?.departmentHeader ?? {}) },
-        roleTitle:        { ...DEFAULT_TEMPLATE.fonts.roleTitle,        ...(templateData.fonts?.roleTitle        ?? {}) },
-        entryName:        { ...DEFAULT_TEMPLATE.fonts.entryName,        ...(templateData.fonts?.entryName        ?? {}) },
-        characterName:    { ...DEFAULT_TEMPLATE.fonts.characterName,    ...(templateData.fonts?.characterName    ?? {}) },
-      },
-      spacing: { ...DEFAULT_TEMPLATE.spacing, ...(templateData.spacing ?? {}) },
-      layout:  { ...DEFAULT_TEMPLATE.layout,  ...(templateData.layout  ?? {}) },
-    });
-    await newTemplate.save();
-
-    // Add a new VideoDeliverable referencing the generated template
-    const videoName = `AI: ${prompt.substring(0, 30)}${prompt.length > 30 ? '...' : ''}`;
-    project.videos.push({
-      videoName,
-      baseTemplateId: newTemplate.id,
-      templateModifications: {},
-      departmentOverrides: [],
-      roleOverrides: [],
-      entryOverrides: [],
-      sequences: [{ id: uuidv4(), type: 'scroll', durationInSeconds: 120, label: 'Credits Roll' }],
-    } as any);
-    await project.save();
-
-    // Atomically persist both messages + update credit counter
     const updateOp: any = {
       $push: {
         messages: {
           $each: [
-            { role: 'user',      content: prompt,                            creditsUsed: 0,          timestamp: new Date() },
-            { role: 'assistant', content: `Generated "${newTemplate.name}"`, creditsUsed: tokensUsed, appliedTemplateId: String(newTemplate._id), timestamp: new Date() },
+            { role: 'user',      content: prompt,                creditsUsed: 0,          timestamp: new Date() },
+            { role: 'assistant', content: result.assistantContent, creditsUsed: tokensUsed,
+              ...(result.appliedTemplateId ? { appliedTemplateId: result.appliedTemplateId } : {}),
+              timestamp: new Date() },
           ],
         },
       },
       $inc: { totalCreditsUsed: tokensUsed },
     };
-    if (sessionTitle) updateOp.$set = { title: sessionTitle };
+    if (isFirstMessage) updateOp.$set = { title: prompt.substring(0, 50) };
     await ChatSessionModel.findByIdAndUpdate(sessionId, updateOp);
 
-    res.json({
-      success: true,
-      data: {
-        actionType: 'template_created',
-        template: newTemplate,
-        templateId: newTemplate.id,
-        project,
-        message: `Generated template for: "${prompt}"`,
-        creditsUsed: tokensUsed,
-      },
-    });
+    const { assistantContent: _drop, ...responseData } = result;
+    res.json({ success: true, data: { ...responseData, creditsUsed: tokensUsed } });
   } catch (error) {
     next(error);
   }
