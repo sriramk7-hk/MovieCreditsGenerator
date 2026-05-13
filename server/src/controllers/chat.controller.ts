@@ -3,10 +3,13 @@ import { v4 as uuidv4 } from 'uuid';
 import { ChatSessionModel } from '../models/ChatSession.model';
 import { ProjectModel } from '../models/Project.model';
 import { TemplateModel } from '../models/Template.model';
+import { FreeElementAssetModel } from '../models/FreeElementAsset.model';
 import { geminiService } from '../services/gemini.service';
+import { retrieveAssets } from '../services/embedding.service';
 import { createError } from '../middleware/error.middleware';
 import { DEFAULT_TEMPLATE } from '../types/template.types';
 import { ChatActionType } from '@shared/types/chat.types';
+import { PROMPT_CATEGORY_KEYWORDS } from '../constants/mediaCategory';
 
 // ── Action handler types ──────────────────────────────────────────────────────
 
@@ -33,26 +36,71 @@ type ActionHandler = (args: Record<string, any>, ctx: ActionContext) => Promise<
 
 // ── Individual handlers ───────────────────────────────────────────────────────
 
-async function handleSetRoleTitleColor(
+const VALID_COLOR_TARGETS = ['background', 'entryName', 'characterName', 'roleTitle', 'departmentHeader', 'accent'] as const;
+const VALID_FONT_TARGETS  = ['departmentHeader', 'roleTitle', 'entryName', 'characterName'] as const;
+type ColorTarget = typeof VALID_COLOR_TARGETS[number];
+type FontTarget  = typeof VALID_FONT_TARGETS[number];
+
+async function handleUpdateColor(
   args: Record<string, any>,
   { project, video }: ActionContext,
 ): Promise<ActionResult> {
-  const { color, reason } = args as { color: string; reason?: string };
+  const { target, color, reason } = args as { target: ColorTarget; color: string; reason?: string };
 
-  const currentColors = (video.templateModifications as any)?.colors ?? {};
+  if (!VALID_COLOR_TARGETS.includes(target)) {
+    throw createError(`Invalid color target "${target}". Must be one of: ${VALID_COLOR_TARGETS.join(', ')}`, 400);
+  }
+
+  const mods = (video.templateModifications as any) ?? {};
   (video.templateModifications as any) = {
-    ...((video.templateModifications as any) ?? {}),
-    colors: { ...currentColors, roleTitle: color },
+    ...mods,
+    colors: { ...(mods.colors ?? {}), [target]: color },
   };
   await project.save();
 
   const message = reason
-    ? `Updated role title color to ${color} — ${reason}`
-    : `Updated role title color to ${color}`;
+    ? `Updated ${target} color to ${color} — ${reason}`
+    : `Updated ${target} color to ${color}`;
 
   return {
     actionType: ChatActionType.MODIFICATIONS_UPDATED,
-    modifications: { colors: { roleTitle: color } },
+    modifications: { colors: { [target]: color } },
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
+async function handleUpdateFont(
+  args: Record<string, any>,
+  { project, video }: ActionContext,
+): Promise<ActionResult> {
+  const { target, ...fontFields } = args as { target: FontTarget } & Record<string, any>;
+
+  if (!VALID_FONT_TARGETS.includes(target)) {
+    throw createError(`Invalid font target "${target}". Must be one of: ${VALID_FONT_TARGETS.join(', ')}`, 400);
+  }
+
+  // Strip undefined values so we only merge what Gemini actually provided
+  const patch = Object.fromEntries(Object.entries(fontFields).filter(([, v]) => v !== undefined));
+
+  const mods = (video.templateModifications as any) ?? {};
+  const existingFonts = mods.fonts ?? {};
+  (video.templateModifications as any) = {
+    ...mods,
+    fonts: {
+      ...existingFonts,
+      [target]: { ...(existingFonts[target] ?? {}), ...patch },
+    },
+  };
+  await project.save();
+
+  const changed = Object.keys(patch).join(', ');
+  const message = `Updated ${target} font: ${changed}`;
+
+  return {
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { fonts: { [target]: patch } },
     project,
     message,
     assistantContent: message,
@@ -103,11 +151,93 @@ async function handleApplyTemplate(
   };
 }
 
+async function handleAddFreeElement(
+  args: Record<string, any>,
+  { project, video }: ActionContext,
+): Promise<ActionResult> {
+  const asset = await FreeElementAssetModel.findById(args.assetId).lean();
+  if (!asset) throw createError('Asset not found', 404);
+
+  const element = {
+    id: uuidv4(),
+    ...(asset.jsonConfig ?? {}),
+    x: args.x,
+    y: args.y,
+    width: args.width,
+    height: args.height,
+    fixed: args.fixed ?? false,
+    startTime: args.startTime ?? 0,
+    durationInSeconds: args.durationInSeconds ?? 5,
+  };
+  video.freeElements.push(element);
+  await project.save();
+
+  return {
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { freeElement: element },
+    project,
+    message: `Added "${asset.name}" to the canvas`,
+    assistantContent: `Placed "${asset.name}" at (${args.x}, ${args.y})`,
+  };
+}
+
+async function handleUpdateSpacing(
+  args: Record<string, any>,
+  { project, video }: ActionContext,
+): Promise<ActionResult> {
+  const patch = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
+
+  const mods = (video.templateModifications as any) ?? {};
+  (video.templateModifications as any) = {
+    ...mods,
+    spacing: { ...(mods.spacing ?? {}), ...patch },
+  };
+  await project.save();
+
+  const changed = Object.keys(patch).join(', ');
+  const message = `Updated spacing: ${changed}`;
+  return {
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { spacing: patch },
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
+async function handleUpdateLayout(
+  args: Record<string, any>,
+  { project, video }: ActionContext,
+): Promise<ActionResult> {
+  const patch = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
+
+  const mods = (video.templateModifications as any) ?? {};
+  (video.templateModifications as any) = {
+    ...mods,
+    layout: { ...(mods.layout ?? {}), ...patch },
+  };
+  await project.save();
+
+  const changed = Object.keys(patch).join(', ');
+  const message = `Updated layout: ${changed}`;
+  return {
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { layout: patch },
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
 // ── Handler registry — add new tools here ────────────────────────────────────
 
 const ACTION_HANDLERS: Record<string, ActionHandler> = {
-  set_role_title_color: handleSetRoleTitleColor,
-  apply_template:       handleApplyTemplate,
+  update_color:     handleUpdateColor,
+  update_font:      handleUpdateFont,
+  update_spacing:   handleUpdateSpacing,
+  update_layout:    handleUpdateLayout,
+  add_free_element: handleAddFreeElement,
+  apply_template:   handleApplyTemplate,
 };
 
 // ── Session endpoints ─────────────────────────────────────────────────────────
@@ -177,8 +307,29 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
       parts: [{ text: m.content }],
     }));
 
+    // Hybrid RAG: retrieve relevant assets and inject as context
+    const lowerPrompt = prompt.toLowerCase();
+    const categoryFilter = Object.entries(PROMPT_CATEGORY_KEYWORDS).find(([kw]) => lowerPrompt.includes(kw))?.[1];
+    const relevantAssets = await retrieveAssets(prompt, categoryFilter, 5).catch(() => []);
+    const augmentedPrompt =
+      relevantAssets.length > 0
+        ? `${prompt}\n\nAVAILABLE ASSETS (use assetId from these when calling add_free_element):\n${JSON.stringify(
+            relevantAssets.map((a: any) => ({
+              assetId: String(a._id),
+              name: a.name,
+              category: a.category,
+              style: a.style,
+              config: a.jsonConfig,
+            })),
+            null,
+            2,
+          )}`
+        : prompt;
+
+    console.log("AUGMENTED PROMPT", augmentedPrompt)
+
     // Let Gemini pick the right tool, then route to the matching handler
-    const { toolName, args, tokensUsed } = await geminiService.executeChatAction(prompt, history);
+    const { toolName, args, tokensUsed } = await geminiService.executeChatAction(augmentedPrompt, history);
     const handler = ACTION_HANDLERS[toolName] ?? ACTION_HANDLERS.apply_template;
     const result = await handler(args, { prompt, project, video });
 

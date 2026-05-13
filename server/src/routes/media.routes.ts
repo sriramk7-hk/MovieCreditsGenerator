@@ -4,12 +4,15 @@ import { memoryUpload } from '../middleware/memoryUpload';
 import { uploadToR2 } from '../utils/r2Upload';
 import { deleteFromR2 } from '../utils/r2Delete';
 import { MediaModel } from '../models/Media.model';
+import { FreeElementAssetModel } from '../models/FreeElementAsset.model';
+import { generateEmbedding } from '../services/embedding.service';
+import { MediaCategory } from '../constants/mediaCategory';
 
 const router = Router();
 
-async function uploadMedia(req: Request, res: Response) {
+async function uploadMedia(req: Request, res: Response): Promise<void> {
   try {
-    if (!req.file) return res.status(400).json({ error: 'No file provided' });
+    if (!req.file) { res.status(400).json({ error: 'No file provided' }); return; }
 
     const ext = path.extname(req.file.originalname);
     const r2Key = `uploads/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
@@ -17,15 +20,55 @@ async function uploadMedia(req: Request, res: Response) {
 
     const isAnimation = req.file.mimetype === 'image/gif';
 
+    const rawCategory = (req.body as any).category as string | undefined;
+    const category: MediaCategory | undefined = Object.values(MediaCategory).includes(rawCategory as MediaCategory)
+      ? (rawCategory as MediaCategory)
+      : undefined;
+    const style: string | undefined = (req.body as any).style;
+    const tags: string = (req.body as any).tags ?? '';
+
+    const inferredCategory: MediaCategory = category ?? (isAnimation ? MediaCategory.Animation : MediaCategory.Image);
+
     const media = await MediaModel.create({
       url,
       r2Key,
       filename: req.file.originalname,
       type: isAnimation ? 'animation' : 'image',
       source: 'user_upload',
+      category: inferredCategory,
+      tags: tags ? tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [],
       mimeType: req.file.mimetype,
       fileSize: req.file.size,
     });
+
+    // Build description text and generate embedding in background — don't block the response
+    const nameWithoutExt = req.file.originalname.replace(/\.[^.]+$/, '');
+    const descriptionText = [nameWithoutExt, inferredCategory, tags].join(' ').trim();
+
+    generateEmbedding(descriptionText)
+      .then((embedding) =>
+        FreeElementAssetModel.create({
+          mediaId: media._id,
+          name: media.filename,
+          category: inferredCategory,
+          style,
+          description: descriptionText,
+          jsonConfig: {
+            type: isAnimation ? MediaCategory.Animation : MediaCategory.Image,
+            url: media.url,
+            width: 300,
+            height: 200,
+            fixed: false,
+            animationType: isAnimation ? 'fade-in' : 'none',
+            speed: 1,
+            iteration: 1,
+            startTime: 0,
+            durationInSeconds: 5,
+          },
+          embedding,
+        }),
+      )
+      .catch((e: Error) => console.error('[RAG] Failed to index asset:', e.message));
 
     res.status(201).json({ media });
   } catch (err) {
@@ -50,11 +93,11 @@ async function listMedia(req: Request, res: Response) {
   }
 }
 
-async function deleteMedia(req: Request, res: Response) {
+async function deleteMedia(req: Request, res: Response): Promise<void> {
   try {
     const media = await MediaModel.findById(req.params.id);
-    if (!media) return res.status(404).json({ error: 'Not found' });
-    if (media.source !== 'user_upload') return res.status(403).json({ error: 'Cannot delete pre-installed media' });
+    if (!media) { res.status(404).json({ error: 'Not found' }); return; }
+    if (media.source !== 'user_upload') { res.status(403).json({ error: 'Cannot delete pre-installed media' }); return; }
 
     await deleteFromR2(media.r2Key);
     await media.deleteOne();

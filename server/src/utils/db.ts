@@ -1,7 +1,7 @@
 
-
 import mongoose, { ConnectOptions } from 'mongoose';
 import '../models'; // Ensure all models are registered
+import { ensureVectorIndex } from './vectorIndex';
 
 const dbs = {
     mongo: true
@@ -16,7 +16,8 @@ const init = async (cb: InitCallback): Promise<void> => {
     const MONGO_PORT: string = process.env.MONGO_PORT!;
     const MONGO_DB: string = process.env.MONGO_DB!;
 
-    const MONGO_URL = `mongodb://${MONGO_HOST}:${MONGO_PORT}/${MONGO_DB}`;
+    // MONGO_URI (Atlas SRV string) takes precedence over MONGO_HOST/PORT for Vector Search support
+    const MONGO_URL = process.env.MONGO_URI ?? `mongodb://${MONGO_HOST}:${MONGO_PORT}/${MONGO_DB}`;
 
     const options: ConnectOptions = {
         serverSelectionTimeoutMS: 5000,
@@ -24,6 +25,7 @@ const init = async (cb: InitCallback): Promise<void> => {
 
     try {
         await mongoose.connect(MONGO_URL, options);
+        ensureVectorIndex(); // fire-and-forget; Atlas-only feature, safe to skip on local
         process.nextTick(() => {
             cb();
         });

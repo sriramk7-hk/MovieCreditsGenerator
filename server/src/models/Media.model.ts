@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
+import { MediaCategory } from '../constants/mediaCategory';
 
 export interface IMedia {
   url: string;
@@ -6,7 +7,7 @@ export interface IMedia {
   filename: string;
   type: 'image' | 'animation';
   source: 'user_upload' | 'preinstalled';
-  category?: string;
+  category?: MediaCategory;
   tags?: string[];
   mimeType?: string;
   fileSize?: number;
@@ -18,13 +19,13 @@ export interface MediaDocument extends IMedia, Document {}
 
 const MediaSchema = new Schema<MediaDocument>(
   {
-    url: { type: String, required: true },
-    r2Key: { type: String, required: true },
+    url:      { type: String, required: true },
+    r2Key:    { type: String, required: true },
     filename: { type: String, required: true },
-    type: { type: String, enum: ['image', 'animation'], default: 'image' },
-    source: { type: String, enum: ['user_upload', 'preinstalled'], required: true },
-    category: String,
-    tags: [String],
+    type:     { type: String, enum: ['image', 'animation'], default: 'image' },
+    source:   { type: String, enum: ['user_upload', 'preinstalled'], required: true },
+    category: { type: String, enum: Object.values(MediaCategory) },
+    tags:     [String],
     mimeType: String,
     fileSize: Number,
   },
