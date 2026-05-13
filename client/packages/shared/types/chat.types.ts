@@ -2,8 +2,10 @@
 // Import via @shared/types/chat.types on both sides.
 
 export const ChatActionType = {
-  TEMPLATE_CREATED:     'template_created',
+  TEMPLATE_CREATED:      'template_created',
   MODIFICATIONS_UPDATED: 'modifications_updated',
+  OVERRIDES_UPDATED:     'overrides_updated',
+  CREDITS_UPDATED:       'credits_updated',
 } as const;
 
 export type ChatActionType = typeof ChatActionType[keyof typeof ChatActionType];
@@ -20,4 +22,6 @@ export interface ChatActionResult {
   templateId?: string;
   // MODIFICATIONS_UPDATED
   modifications?: Record<string, unknown>;
+  // CREDITS_UPDATED
+  credit?: unknown;
 }

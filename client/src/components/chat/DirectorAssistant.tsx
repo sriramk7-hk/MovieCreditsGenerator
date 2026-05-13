@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../../lib/api';
 import { useTemplateStore } from '../../store/templateStore';
 import { useProjectStore } from '../../store/projectStore';
+import { useCreditsStore } from '../../store/creditsStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -75,6 +76,7 @@ export function DirectorAssistant({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { template, setTemplate, syncCssVars } = useTemplateStore();
   const { setProject, updateTemplateModifications, project } = useProjectStore();
+  const { setSchema } = useCreditsStore();
 
   // Auto-scroll messages
   useEffect(() => {
@@ -182,8 +184,15 @@ export function DirectorAssistant({
         }
 
         if (result.project) setProject(result.project as ProjectSchema);
+      } else if (result.actionType === ChatActionType.OVERRIDES_UPDATED) {
+        // Override mutations don't touch the template — only sync project state
+        if (result.project) setProject(result.project as ProjectSchema);
+      } else if (result.actionType === ChatActionType.CREDITS_UPDATED) {
+        // Credit mutations: sync project state and refresh the credit schema so the preview updates
+        if (result.project) setProject(result.project as ProjectSchema);
+        if (result.credit) setSchema(result.credit as any);
       } else {
-        // Full template created — replace base template and clear any stale css vars
+        // TEMPLATE_CREATED — replace base template and clear any stale css vars
         setTemplate(result.template as any);
         syncCssVars();
         if (result.project) setProject(result.project as ProjectSchema);
@@ -213,7 +222,7 @@ export function DirectorAssistant({
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, sessionId, projectId, videoId, setTemplate, syncCssVars, setProject]);
+  }, [isLoading, sessionId, projectId, videoId, template, project, setTemplate, syncCssVars, updateTemplateModifications, setProject, setSchema]);
 
   const messageCount = messages.filter(m => m.role === 'user').length;
 

@@ -26,6 +26,22 @@ function fontProperties(target: keyof typeof FONT_SIZE_HINT) {
   };
 }
 
+/** Style override properties shared by update_role_style and update_entry_style. */
+const STYLE_OVERRIDE_PROPERTIES = {
+  color:                { type: 'string',  description: 'Text color (hex, e.g. #FF0000)' },
+  fontSize:             { type: 'number',  description: 'Font size in pixels' },
+  fontFamily:           { type: 'string',  description: 'Font family name (e.g. "Roboto")' },
+  fontWeight:           { type: 'number',  description: '100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900' },
+  fontStyle:            { type: 'string',  description: 'normal | italic' },
+  textDecoration:       { type: 'string',  description: 'none | underline | line-through' },
+  textDecorationStyle:  { type: 'string',  description: 'solid | dashed | dotted | wavy | double' },
+  textDecorationColor:  { type: 'string',  description: 'Hex color for the decoration line' },
+  textDecorationThickness: { type: 'number', description: 'Decoration line thickness in pixels' },
+  letterSpacing:        { type: 'number',  description: 'Letter spacing in pixels' },
+  textTransform:        { type: 'string',  description: 'none | uppercase | lowercase | capitalize' },
+  isHighlighted:        { type: 'boolean', description: 'Draw a background highlight behind the text' },
+};
+
 export const TEMPLATE_TOOLS = [
   {
     functionDeclarations: [
@@ -130,6 +146,74 @@ export const TEMPLATE_TOOLS = [
             roleTitlePosition:   { type: 'string', description: '"top" | "left" — "top" places role title above its entries; "left" puts it in a side column' },
             roleTitleColumnWidth:{ type: 'number', description: 'Width % of the left title column when roleTitlePosition is "left" (default 33)' },
           },
+        },
+      },
+
+      // ── Credit mutations ───────────────────────────────────────────────────
+      {
+        name: 'add_credit_role',
+        description:
+          'Add a new role to a department in the credits table. Creates the department if it does not exist. ' +
+          'Use for prompts like "add a Sound Design role", "create a VFX Supervisor role in Post Production".',
+        parameters: {
+          type: 'object',
+          properties: {
+            departmentName: { type: 'string', description: 'Department to add the role to (e.g. "Sound", "Post Production"). Must match or be close to an existing department name, or a new name if creating one.' },
+            roleTitle:      { type: 'string', description: 'Title of the new role (e.g. "Sound Design", "VFX Supervisor")' },
+            layoutType:     { type: 'string', description: '"block" (entries stacked below title) | "inline" (entries on same line as title). Defaults to "block".' },
+          },
+          required: ['departmentName', 'roleTitle'],
+        },
+      },
+      {
+        name: 'add_credit_entry',
+        description:
+          'Add a person (entry) to a role in the credits table. Creates the department and/or role if they do not exist. ' +
+          'Use for prompts like "add Karthik to Cast with character name Guna", ' +
+          '"add Varun to Sound Design", "add Emma Stone as Director".',
+        parameters: {
+          type: 'object',
+          properties: {
+            departmentName: { type: 'string', description: 'Department name (e.g. "Cast", "Sound", "Direction"). Use existing department names from the CREDIT ROLES & ENTRIES context where possible.' },
+            roleTitle:      { type: 'string', description: 'Role title within the department (e.g. "Actor", "Sound Design", "Director"). Use existing role titles from context where possible.' },
+            entryName:      { type: 'string', description: 'Full name of the person to add (e.g. "Karthik", "Christopher Nolan")' },
+            characterName:  { type: 'string', description: 'Character name played by this person (for cast entries only, e.g. "Guna")' },
+          },
+          required: ['departmentName', 'roleTitle', 'entryName'],
+        },
+      },
+
+      // ── Element-level style overrides ─────────────────────────────────────
+      {
+        name: 'update_role_style',
+        description:
+          'Apply a style override to a specific role by its title (e.g. "Director", "Producer"). ' +
+          'Only supply the style fields you want to change — all are optional except roleTitle. ' +
+          'Use for prompts like "make the Director role red", "italicise Producers", ' +
+          '"underline the Editor title".',
+        parameters: {
+          type: 'object',
+          properties: {
+            roleTitle: { type: 'string', description: 'Exact or approximate role title from the credits (e.g. "Director of Photography")' },
+            ...STYLE_OVERRIDE_PROPERTIES,
+          },
+          required: ['roleTitle'],
+        },
+      },
+      {
+        name: 'update_entry_style',
+        description:
+          'Apply a style override to a specific credit entry by the person\'s name (e.g. "Christopher Nolan"). ' +
+          'Only supply the style fields you want to change — all are optional except entryName. ' +
+          'Use for prompts like "highlight John Smith", "make Christopher Nolan gold", ' +
+          '"bold the name Emma Stone".',
+        parameters: {
+          type: 'object',
+          properties: {
+            entryName: { type: 'string', description: 'Exact or approximate name of the person in the credits' },
+            ...STYLE_OVERRIDE_PROPERTIES,
+          },
+          required: ['entryName'],
         },
       },
 

@@ -4,6 +4,7 @@ import { ChatSessionModel } from '../models/ChatSession.model';
 import { ProjectModel } from '../models/Project.model';
 import { TemplateModel } from '../models/Template.model';
 import { FreeElementAssetModel } from '../models/FreeElementAsset.model';
+import { CreditModel } from '../models/Credit.model';
 import { geminiService } from '../services/gemini.service';
 import { retrieveAssets } from '../services/embedding.service';
 import { createError } from '../middleware/error.middleware';
@@ -30,6 +31,8 @@ interface ActionResult {
   templateId?: string;
   // MODIFICATIONS_UPDATED
   modifications?: Record<string, any>;
+  // CREDITS_UPDATED
+  credit?: any;
 }
 
 type ActionHandler = (args: Record<string, any>, ctx: ActionContext) => Promise<ActionResult>;
@@ -151,6 +154,193 @@ async function handleApplyTemplate(
   };
 }
 
+function findOrCreateDept(credit: any, departmentName: string): any {
+  let dept = credit.departments.find(
+    (d: any) => d.name.toLowerCase() === departmentName.toLowerCase(),
+  );
+  if (!dept) {
+    const nextOrder =
+      credit.departments.length > 0
+        ? Math.max(...credit.departments.map((d: any) => d.order)) + 1
+        : 1;
+    credit.departments.push({ name: departmentName, order: nextOrder, roles: [] });
+    dept = credit.departments[credit.departments.length - 1];
+  }
+  return dept;
+}
+
+function findOrCreateRole(dept: any, roleTitle: string, layoutType = 'block'): any {
+  let role = dept.roles.find(
+    (r: any) => r.title.toLowerCase() === roleTitle.toLowerCase(),
+  );
+  if (!role) {
+    const nextOrder =
+      dept.roles.length > 0
+        ? Math.max(...dept.roles.map((r: any) => r.order)) + 1
+        : 1;
+    dept.roles.push({ title: roleTitle, order: nextOrder, layoutType, entries: [] });
+    role = dept.roles[dept.roles.length - 1];
+  }
+  return role;
+}
+
+async function handleAddCreditRole(
+  args: Record<string, any>,
+  { project }: ActionContext,
+): Promise<ActionResult> {
+  const { departmentName, roleTitle, layoutType } = args as {
+    departmentName: string;
+    roleTitle: string;
+    layoutType?: string;
+  };
+
+  const credit = await CreditModel.findById(project.creditId);
+  if (!credit) throw createError('Credit document not found for this project', 404);
+
+  const dept = findOrCreateDept(credit, departmentName);
+  const alreadyExists = dept.roles.some(
+    (r: any) => r.title.toLowerCase() === roleTitle.toLowerCase(),
+  );
+
+  if (!alreadyExists) {
+    findOrCreateRole(dept, roleTitle, layoutType ?? 'block');
+    await credit.save();
+  }
+
+  const message = alreadyExists
+    ? `Role "${roleTitle}" already exists in "${departmentName}"`
+    : `Added role "${roleTitle}" to "${departmentName}"`;
+
+  return {
+    actionType: ChatActionType.CREDITS_UPDATED,
+    modifications: { addedRole: { departmentName, roleTitle } },
+    credit: credit.toObject(),
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
+async function handleAddCreditEntry(
+  args: Record<string, any>,
+  { project }: ActionContext,
+): Promise<ActionResult> {
+  const { departmentName, roleTitle, entryName, characterName } = args as {
+    departmentName: string;
+    roleTitle: string;
+    entryName: string;
+    characterName?: string;
+  };
+
+  const credit = await CreditModel.findById(project.creditId);
+  if (!credit) throw createError('Credit document not found for this project', 404);
+
+  const dept = findOrCreateDept(credit, departmentName);
+  const role = findOrCreateRole(dept, roleTitle);
+
+  const alreadyExists = role.entries.some(
+    (e: any) => e.name.toLowerCase() === entryName.toLowerCase(),
+  );
+  if (!alreadyExists) {
+    const entry: Record<string, any> = { name: entryName, type: 'text' };
+    if (characterName) entry.characterName = characterName;
+    role.entries.push(entry);
+  }
+
+  await credit.save(); // pre-save hook recomputes totalEntries
+
+  const detail = characterName ? ` as "${characterName}"` : '';
+  const message = alreadyExists
+    ? `"${entryName}" already exists in role "${roleTitle}"`
+    : `Added "${entryName}"${detail} to "${roleTitle}" in "${departmentName}"`;
+
+  return {
+    actionType: ChatActionType.CREDITS_UPDATED,
+    modifications: { addedEntry: { departmentName, roleTitle, entryName, characterName } },
+    credit: credit.toObject(),
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
+function upsertOverride(
+  overrides: Array<{ targetId: any; overrides: any }>,
+  targetId: string,
+  patch: Record<string, any>,
+): void {
+  const existing = overrides.find((o) => String(o.targetId) === targetId);
+  if (existing) {
+    Object.assign(existing.overrides, patch);
+  } else {
+    overrides.push({ targetId, overrides: patch });
+  }
+}
+
+async function handleUpdateRoleStyle(
+  args: Record<string, any>,
+  { project, video }: ActionContext,
+): Promise<ActionResult> {
+  const { roleTitle, ...styleFields } = args as { roleTitle: string } & Record<string, any>;
+  const patch = Object.fromEntries(Object.entries(styleFields).filter(([, v]) => v !== undefined));
+
+  const credit = await CreditModel.findById(project.creditId).lean();
+  if (!credit) throw createError('Credit document not found for this project', 404);
+
+  let targetId: string | undefined;
+  for (const dept of credit.departments) {
+    const role = dept.roles.find((r) => r.title.toLowerCase() === roleTitle.toLowerCase());
+    if (role) { targetId = String((role as any)._id); break; }
+  }
+  if (!targetId) throw createError(`Role "${roleTitle}" not found in credits`, 404);
+
+  upsertOverride(video.roleOverrides, targetId, patch);
+  await project.save();
+
+  const changed = Object.keys(patch).join(', ');
+  const message = `Applied style override to role "${roleTitle}": ${changed}`;
+  return {
+    actionType: ChatActionType.OVERRIDES_UPDATED,
+    modifications: { roleOverride: { roleTitle, targetId, ...patch } },
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
+async function handleUpdateEntryStyle(
+  args: Record<string, any>,
+  { project, video }: ActionContext,
+): Promise<ActionResult> {
+  const { entryName, ...styleFields } = args as { entryName: string } & Record<string, any>;
+  const patch = Object.fromEntries(Object.entries(styleFields).filter(([, v]) => v !== undefined));
+
+  const credit = await CreditModel.findById(project.creditId).lean();
+  if (!credit) throw createError('Credit document not found for this project', 404);
+
+  let targetId: string | undefined;
+  outer: for (const dept of credit.departments) {
+    for (const role of dept.roles) {
+      const entry = role.entries.find((e) => e.name.toLowerCase() === entryName.toLowerCase());
+      if (entry) { targetId = String((entry as any)._id); break outer; }
+    }
+  }
+  if (!targetId) throw createError(`Entry "${entryName}" not found in credits`, 404);
+
+  upsertOverride(video.entryOverrides, targetId, patch);
+  await project.save();
+
+  const changed = Object.keys(patch).join(', ');
+  const message = `Applied style override to "${entryName}": ${changed}`;
+  return {
+    actionType: ChatActionType.OVERRIDES_UPDATED,
+    modifications: { entryOverride: { entryName, targetId, ...patch } },
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
 async function handleAddFreeElement(
   args: Record<string, any>,
   { project, video }: ActionContext,
@@ -232,12 +422,16 @@ async function handleUpdateLayout(
 // ── Handler registry — add new tools here ────────────────────────────────────
 
 const ACTION_HANDLERS: Record<string, ActionHandler> = {
-  update_color:     handleUpdateColor,
-  update_font:      handleUpdateFont,
-  update_spacing:   handleUpdateSpacing,
-  update_layout:    handleUpdateLayout,
-  add_free_element: handleAddFreeElement,
-  apply_template:   handleApplyTemplate,
+  update_color:       handleUpdateColor,
+  update_font:        handleUpdateFont,
+  update_spacing:     handleUpdateSpacing,
+  update_layout:      handleUpdateLayout,
+  update_role_style:  handleUpdateRoleStyle,
+  update_entry_style: handleUpdateEntryStyle,
+  add_credit_role:    handleAddCreditRole,
+  add_credit_entry:   handleAddCreditEntry,
+  add_free_element:   handleAddFreeElement,
+  apply_template:     handleApplyTemplate,
 };
 
 // ── Session endpoints ─────────────────────────────────────────────────────────
@@ -311,20 +505,39 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
     const lowerPrompt = prompt.toLowerCase();
     const categoryFilter = Object.entries(PROMPT_CATEGORY_KEYWORDS).find(([kw]) => lowerPrompt.includes(kw))?.[1];
     const relevantAssets = await retrieveAssets(prompt, categoryFilter, 5).catch(() => []);
-    const augmentedPrompt =
-      relevantAssets.length > 0
-        ? `${prompt}\n\nAVAILABLE ASSETS (use assetId from these when calling add_free_element):\n${JSON.stringify(
-            relevantAssets.map((a: any) => ({
-              assetId: String(a._id),
-              name: a.name,
-              category: a.category,
-              style: a.style,
-              config: a.jsonConfig,
-            })),
-            null,
-            2,
-          )}`
-        : prompt;
+    // Load credit index for role/entry style override context
+    const credit = project.creditId
+      ? await CreditModel.findById(project.creditId, { departments: 1 }).lean()
+      : null;
+    const creditContext = credit
+      ? credit.departments.map((d: any) => ({
+          departmentName: d.name,
+          roles: d.roles.map((r: any) => ({
+            roleTitle: r.title,
+            entries:   r.entries.map((e: any) => e.name),
+          })),
+        }))
+      : [];
+
+    let augmentedPrompt = prompt;
+    if (relevantAssets.length > 0) {
+      augmentedPrompt +=
+        `\n\nAVAILABLE ASSETS (use assetId from these when calling add_free_element):\n${JSON.stringify(
+          relevantAssets.map((a: any) => ({
+            assetId: String(a._id),
+            name: a.name,
+            category: a.category,
+            style: a.style,
+            config: a.jsonConfig,
+          })),
+          null,
+          2,
+        )}`;
+    }
+    if (creditContext.length > 0) {
+      augmentedPrompt +=
+        `\n\nCREDIT ROLES & ENTRIES (use exact roleTitle / entryName when calling update_role_style / update_entry_style):\n${JSON.stringify(creditContext, null, 2)}`;
+    }
 
     console.log("AUGMENTED PROMPT", augmentedPrompt)
 
