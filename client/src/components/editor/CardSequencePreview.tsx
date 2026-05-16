@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import type { CardTextElement, FreeElement, VideoSequence } from '@shared/types/project.types';
 import type { TemplateObject } from '@shared/types/template.types';
 import { useCreditsStore } from '../../store/creditsStore';
+import { buildTextEffectStyle } from '@shared/utils/textEffects';
 
 const CANVAS_W = 1920;
 const CANVAS_H = 1080;
@@ -62,7 +63,7 @@ export function CardSequencePreview({
   const textElements: CardTextElement[] = ovr.textElements ?? [];
   const freeElements: FreeElement[] = ovr.freeElements ?? [];
   const bg = ovr.backgroundColor ?? template.colors.background;
-  const animType = ovr.animationType ?? template.layout.animationType ?? 'fade';
+  const animType = ovr.animationType ?? 'fade';
   const { opacity, transform } = cardAnimation(elapsed, seq.durationInSeconds, animType);
 
   // ── Text element drag ─────────────────────────────────────────────────────
@@ -215,13 +216,7 @@ export function CardSequencePreview({
                 top: y,
                 width: el.width,
                 whiteSpace: el.width ? 'pre-wrap' : 'pre',
-                color: el.color ?? template.colors.entryName,
-                fontFamily: el.fontFamily ?? template.fonts.entryName.family,
-                fontSize: el.fontSize ?? template.fonts.entryName.size,
-                fontWeight: el.fontWeight ?? template.fonts.entryName.weight,
-                fontStyle: el.fontStyle ?? 'normal',
-                letterSpacing: el.letterSpacing != null ? `${el.letterSpacing}px` : undefined,
-                textTransform: el.textTransform,
+                ...buildTextEffectStyle({ ...template.fonts.entryName, ...el }, { projectTextColor: template.colors.entryName }),
                 textAlign: el.textAlign ?? 'left',
                 cursor: liveTextPos?.id === el.id ? 'grabbing' : 'grab',
                 userSelect: 'none',

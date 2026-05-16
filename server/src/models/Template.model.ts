@@ -1,24 +1,18 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { TemplateObject } from '../types/template.types';
+import { FontConfigSchema as DefaultFontConfigSchema } from './Project.model';
 
 export interface TemplateDocument extends Omit<TemplateObject, 'id' | '_id'>, Document {}
 
 const FontConfigSchema = new Schema(
   {
-    family: { type: String, required: true },
-    weight: { type: Number, required: true },
-    size: { type: Number, required: true },
-    style: { type: String, enum: ['normal', 'italic'], default: 'normal' },
-    decoration: { type: String, enum: ['none', 'underline', 'line-through'] },
-    decorationStyle: { type: String, enum: ['solid', 'dashed', 'dotted', 'wavy', 'double'] },
-    decorationColor: String,
-    decorationThickness: Number,
-    decorationOffset: Number, 
     googleFontsUrl: String,
     isValidated: { type: Boolean, default: false },
   },
   { _id: false }
 );
+
+FontConfigSchema.add(DefaultFontConfigSchema)
 
 const TemplateModelSchema = new Schema(
   {

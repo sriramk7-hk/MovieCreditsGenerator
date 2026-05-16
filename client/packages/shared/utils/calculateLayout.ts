@@ -71,8 +71,6 @@ export function calculateTotalHeight(
     overrides?.entry,
   );
 
-  console.log("OVERRIDE MAP", overrideMap.role)
-
   // console.log(`[Layout] START — topPadding=${spacing.topPadding} + bottomPadding=${spacing.bottomPadding} = ${total}px`);
   // console.log(`[Layout] spacing: lineHeight=${spacing.lineHeight} entryGap=${spacing.entryGap} roleGap=${spacing.roleGap} deptGap=${spacing.departmentGap}`);
   // console.log(`[Layout] layout: columns=${layout.columns} scrollSpeed=${layout.scrollSpeed} fps=${layout.fps}`);

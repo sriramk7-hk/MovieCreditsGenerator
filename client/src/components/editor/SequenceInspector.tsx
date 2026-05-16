@@ -5,6 +5,7 @@ import { useProjectStore } from '../../store/projectStore';
 import { useCreditsStore } from '../../store/creditsStore';
 import type { CardTextElement, VideoSequence } from '@shared/types/project.types';
 import { Button } from '@/components/ui/button';
+import { TypographySettings } from './settings/TypographySettings';
 
 const ANIM_OPTS = [
   { value: 'fade',  label: 'Fade'  },
@@ -259,75 +260,10 @@ function TextElementInspector({
 
       {/* Color */}
       <div style={sectionStyle}>
-        <ColorRow label="Color" value={el.color} fallback="#ffffff"
-          onChange={(v) => patchEl({ color: v })} />
-      </div>
-
-      {/* Font */}
-      <div style={sectionStyle}>
-        <Label>Font</Label>
-        <input style={inputStyle} value={el.fontFamily ?? ''} placeholder="Font family (e.g. Cinzel)"
-          onChange={(e) => patchEl({ fontFamily: e.target.value || undefined })} />
-        <div style={{ display: 'flex', gap: 6 }}>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <Label>Size</Label>
-            <input style={inputStyle} type="number" min={10} step={2} value={el.fontSize ?? ''}
-              placeholder="px"
-              onChange={(e) => { const v = parseFloat(e.target.value); patchEl({ fontSize: isNaN(v) ? undefined : v }); }} />
-          </div>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <Label>Weight</Label>
-            <select style={{ ...inputStyle, cursor: 'pointer' }} value={el.fontWeight ?? ''}
-              onChange={(e) => patchEl({ fontWeight: e.target.value ? Number(e.target.value) : undefined })}>
-              <option value="">Default</option>
-              {WEIGHT_OPTS.map((w) => <option key={w} value={w}>{w}</option>)}
-            </select>
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          <button
-            onClick={() => patchEl({ fontStyle: el.fontStyle === 'italic' ? undefined : 'italic' })}
-            style={{
-              padding: '4px 10px', fontSize: 11, cursor: 'pointer', fontStyle: 'italic',
-              borderRadius: 'var(--r-sm)',
-              border: `1px solid ${el.fontStyle === 'italic' ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
-              background: el.fontStyle === 'italic' ? 'var(--gold-glow)' : 'transparent',
-              color: el.fontStyle === 'italic' ? 'var(--gold-20)' : 'var(--text-muted)',
-            }}
-          >I</button>
-          {TRANSFORM_OPTS.map((opt) => {
-            const active = el.textTransform === opt.value;
-            return (
-              <button key={opt.value}
-                onClick={() => patchEl({ textTransform: el.textTransform === opt.value ? undefined : opt.value })}
-                style={{
-                  padding: '4px 8px', fontSize: 11, cursor: 'pointer', borderRadius: 'var(--r-sm)',
-                  border: `1px solid ${active ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
-                  background: active ? 'var(--gold-glow)' : 'transparent',
-                  color: active ? 'var(--gold-20)' : 'var(--text-muted)',
-                }}>{opt.label}</button>
-            );
-          })}
-          {ALIGN_OPTS.map((opt) => {
-            const active = el.textAlign === opt.value;
-            return (
-              <button key={opt.value}
-                onClick={() => patchEl({ textAlign: el.textAlign === opt.value ? undefined : opt.value })}
-                style={{
-                  padding: '4px 8px', fontSize: 11, cursor: 'pointer', borderRadius: 'var(--r-sm)',
-                  border: `1px solid ${active ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
-                  background: active ? 'var(--gold-glow)' : 'transparent',
-                  color: active ? 'var(--gold-20)' : 'var(--text-muted)',
-                }}>{opt.label}</button>
-            );
-          })}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <Label>Letter Spacing (px)</Label>
-          <input style={inputStyle} type="number" step={0.5} value={el.letterSpacing ?? ''}
-            placeholder="0"
-            onChange={(e) => { const v = parseFloat(e.target.value); patchEl({ letterSpacing: isNaN(v) ? undefined : v }); }} />
-        </div>
+        <TypographySettings
+          defaultValues={(el as any)}
+          onStyleChange={(patch) => { patchEl(patch) }}
+        />
       </div>
     </>
   );

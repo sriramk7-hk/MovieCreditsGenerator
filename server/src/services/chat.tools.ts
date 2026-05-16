@@ -13,23 +13,8 @@ const FONT_SIZE_HINT: Record<string, string> = {
   characterName:    '30–38',
 };
 
-function fontProperties(target: keyof typeof FONT_SIZE_HINT) {
-  return {
-    family:             { type: 'string', description: 'Google Font name (e.g. "Playfair Display")' },
-    size:               { type: 'number', description: `Font size in pixels for 1080p canvas (${FONT_SIZE_HINT[target]})` },
-    weight:             { type: 'number', description: '100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900' },
-    style:              { type: 'string', description: 'normal | italic' },
-    decoration:         { type: 'string', description: 'none | underline | line-through' },
-    decorationStyle:    { type: 'string', description: 'solid | dashed | dotted | wavy | double' },
-    decorationColor:    { type: 'string', description: 'Hex color for the decoration line' },
-    decorationThickness:{ type: 'number', description: 'Decoration line thickness in pixels' },
-  };
-}
-
-/** Style override properties shared by update_role_style and update_entry_style. */
-const STYLE_OVERRIDE_PROPERTIES = {
+let FONT_PROPERTIES = {
   color:                { type: 'string',  description: 'Text color (hex, e.g. #FF0000)' },
-  fontSize:             { type: 'number',  description: 'Font size in pixels' },
   fontFamily:           { type: 'string',  description: 'Font family name (e.g. "Roboto")' },
   fontWeight:           { type: 'number',  description: '100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900' },
   fontStyle:            { type: 'string',  description: 'normal | italic' },
@@ -41,6 +26,17 @@ const STYLE_OVERRIDE_PROPERTIES = {
   textTransform:        { type: 'string',  description: 'none | uppercase | lowercase | capitalize' },
   isHighlighted:        { type: 'boolean', description: 'Draw a background highlight behind the text' },
 };
+
+let STYLE_OVERRIDE_PROPERTIES: any = FONT_PROPERTIES
+
+function fontProperties(target: keyof typeof FONT_SIZE_HINT) {
+  return {
+    fontSize: { type: 'number', description: `Font size in pixels for 1080p canvas (${FONT_SIZE_HINT[target]})` },
+    ...FONT_PROPERTIES
+  };
+}
+
+STYLE_OVERRIDE_PROPERTIES["fontSize"] = { type: 'number',  description: 'Font size in pixels' };
 
 export const TEMPLATE_TOOLS = [
   {
@@ -93,14 +89,14 @@ export const TEMPLATE_TOOLS = [
                 'Which font slot to update: ' +
                 '"departmentHeader" | "roleTitle" | "entryName" | "characterName"',
             },
-            family:             fontProperties('roleTitle').family,
-            size:               { type: 'number', description: 'Font size in pixels for 1080p (see target ranges: departmentHeader 52–64, roleTitle 38–46, entryName 34–42, characterName 30–38)' },
-            weight:             fontProperties('roleTitle').weight,
-            style:              fontProperties('roleTitle').style,
-            decoration:         fontProperties('roleTitle').decoration,
-            decorationStyle:    fontProperties('roleTitle').decorationStyle,
-            decorationColor:    fontProperties('roleTitle').decorationColor,
-            decorationThickness:fontProperties('roleTitle').decorationThickness,
+            fontFamily:             fontProperties('roleTitle').fontFamily,
+            fontSize:               { type: 'number', description: 'Font size in pixels for 1080p (see target ranges: departmentHeader 52–64, roleTitle 38–46, entryName 34–42, characterName 30–38)' },
+            fontWeight:             fontProperties('roleTitle').fontWeight,
+            fontStyle:              fontProperties('roleTitle').fontStyle,
+            textDecoration:         fontProperties('roleTitle').textDecoration,
+            textDecorationStyle:    fontProperties('roleTitle').textDecorationStyle,
+            textDecorationColor:    fontProperties('roleTitle').textDecorationColor,
+            textDecorationThickness:fontProperties('roleTitle').textDecorationThickness,
           },
           required: ['target'],
         },
@@ -239,6 +235,36 @@ export const TEMPLATE_TOOLS = [
         },
       },
 
+      // ── Advanced text effects ──────────────────────────────────────────────
+      {
+        name: 'apply_text_effect',
+        description:
+          'Apply an advanced visual effect (glow, gradient, drop shadow, stroke/outline) to a specific role title or credit entry name. ' +
+          'Use only ONE effectType per call. ' +
+          'Do NOT combine gradient and stroke on the same target — they conflict at the CSS paint level. ' +
+          'Use for: "make the Director glow gold", "gradient from red to purple on Nolan", "dark outline on Producer", "drop shadow on the Editor".',
+        parameters: {
+          type: 'object',
+          properties: {
+            target:         { type: 'string',  description: '"role" — targets a role title | "entry" — targets a person name' },
+            targetName:     { type: 'string',  description: 'Exact or approximate role title / person name from CREDIT ROLES & ENTRIES context' },
+            effectType:     { type: 'string',  description: '"shadow" | "glow" | "gradient" | "stroke"' },
+            shadowOffsetX:  { type: 'number',  description: 'X offset px (negative = left shadow)' },
+            shadowOffsetY:  { type: 'number',  description: 'Y offset px' },
+            shadowBlur:     { type: 'number',  description: 'Blur radius 0–20 px' },
+            shadowColor:    { type: 'string',  description: 'Shadow hex color' },
+            glowColor:      { type: 'string',  description: 'Glow hex color' },
+            glowSize:       { type: 'number',  description: 'Glow radius 4–32 px' },
+            glowLayers:     { type: 'number',  description: 'Stacked intensity 1–4' },
+            gradientColors: { type: 'array',   items: { type: 'string' }, description: '2–4 ordered hex color stops' },
+            gradientAngle:  { type: 'number',  description: 'Gradient direction in degrees (90 = left→right, 0 = top→bottom)' },
+            strokeWidth:    { type: 'number',  description: 'Outline width 1–8 px' },
+            strokeColor:    { type: 'string',  description: 'Outline hex color' },
+          },
+          required: ['target', 'targetName', 'effectType'],
+        },
+      },
+
       // ── Full template ──────────────────────────────────────────────────────
       {
         name: 'apply_template',
@@ -264,10 +290,10 @@ export const TEMPLATE_TOOLS = [
             fonts: {
               type: 'object',
               properties: {
-                departmentHeader: { type: 'object', properties: fontProperties('departmentHeader'), required: ['family', 'size', 'weight', 'style'] },
-                roleTitle:        { type: 'object', properties: fontProperties('roleTitle'),        required: ['family', 'size', 'weight', 'style'] },
-                entryName:        { type: 'object', properties: fontProperties('entryName'),        required: ['family', 'size', 'weight', 'style'] },
-                characterName:    { type: 'object', properties: fontProperties('characterName'),    required: ['family', 'size', 'weight', 'style'] },
+                departmentHeader: { type: 'object', properties: fontProperties('departmentHeader'), required: ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle'] },
+                roleTitle:        { type: 'object', properties: fontProperties('roleTitle'),        required: ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle'] },
+                entryName:        { type: 'object', properties: fontProperties('entryName'),        required: ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle'] },
+                characterName:    { type: 'object', properties: fontProperties('characterName'),    required: ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle'] },
               },
             },
             spacing: {

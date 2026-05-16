@@ -9,6 +9,7 @@ import {
 } from '@shared/utils/resolveOverride';
 import { offsetTransform, fixedAnchorStyle } from '@shared/utils/positionUtils';
 import { StyleOverride } from '@shared/types/project.types';
+import { buildTextEffectStyle } from '@shared/utils/textEffects';
 
 const FREE_EL_KEYFRAMES = `
   @keyframes sp-spin     { to { transform: rotate(360deg); } }
@@ -267,24 +268,14 @@ export function ScrollPreview({
 
                       // Shared: base title text styles (same fonts/colors for both layouts)
                       const baseTitleStyle: React.CSSProperties = {
-                        color: resolveStyle(roleOverride, 'color', template.colors.roleTitle),
-                        fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)),
-                        fontWeight: fontWeightToNumber(roleOverride?.fontWeight) || template.fonts.roleTitle.weight,
-                        fontStyle: resolveStyle(roleOverride, 'fontStyle', template.fonts.roleTitle.style === 'italic' ? 'italic' : 'normal'),
-                        textDecoration: resolveStyle(roleOverride, 'textDecoration', template.fonts.roleTitle.decoration || 'none') as React.CSSProperties['textDecoration'],
-                        textDecorationStyle: (roleOverride?.textDecorationStyle ?? template.fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
-                        textDecorationColor: roleOverride?.textDecorationColor ?? template.fonts.roleTitle.decorationColor,
-                        textDecorationThickness: roleOverride?.textDecorationThickness ?? template.fonts.roleTitle.decorationThickness,
-                        textUnderlineOffset: roleOverride?.underlineOffset ?? template.fonts.roleTitle.decorationOffset,
-                        fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size),
-                        lineHeight: `${template.spacing.lineHeight}px`,
-                        letterSpacing: roleOverride?.letterSpacing ? `${roleOverride.letterSpacing}px` : 'normal',
-                        textTransform: resolveStyle(roleOverride, 'textTransform', 'none') as React.CSSProperties['textTransform'],
                         pointerEvents: 'auto',
                         cursor: isDraggingThisRole ? 'grabbing' : 'grab',
                         outline: isRoleSelected ? '2px dashed var(--gold-40)' : 'none',
                         outlineOffset: 4,
                         userSelect: 'none',
+                        ...buildTextEffectStyle({ ...template.fonts.roleTitle, ...roleOverride }, {
+                          projectTextColor: template.colors.roleTitle
+                        }),
                       };
 
                       // Shared: per-entry row renderer (alignLeft controls justifyContent)
@@ -303,28 +294,17 @@ export function ScrollPreview({
                         }
 
                         const charStyle: React.CSSProperties = {
-                          color: resolveStyle(entryOverride, 'color', template.colors.characterName || '#cccccc'),
-                          fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.characterName?.family || 'Arial')),
-                          fontSize: template.fonts.characterName?.size || template.fonts.entryName.size,
-                          fontStyle: template.fonts.characterName?.style || 'italic',
-                          fontWeight: template.fonts.characterName?.weight || fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
+                          ...buildTextEffectStyle({ 
+                            ...(template.fonts.characterName || template.fonts.entryName), ...entryOverride 
+                          }, { projectTextColor: template.colors.characterName }),
                         };
 
                         const textNode = (
                           <div style={{
-                            color: resolveStyle(entryOverride, 'color', template.colors.entryName),
-                            fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family)),
-                            fontWeight: fontWeightToNumber(entryOverride?.fontWeight) || template.fonts.entryName.weight,
-                            fontStyle: resolveStyle(entryOverride, 'fontStyle', template.fonts.entryName.style === 'italic' ? 'italic' : 'normal'),
-                            textDecoration: resolveStyle(entryOverride, 'textDecoration', 'none') as React.CSSProperties['textDecoration'],
-                            textDecorationStyle: (entryOverride?.textDecorationStyle ?? template.fonts.entryName.decorationStyle) as React.CSSProperties['textDecorationStyle'],
-                            textDecorationColor: entryOverride?.textDecorationColor ?? template.fonts.entryName.decorationColor,
-                            textDecorationThickness: entryOverride?.textDecorationThickness ?? template.fonts.entryName.decorationThickness,
-                            textUnderlineOffset: entryOverride?.underlineOffset ?? template.fonts.entryName.decorationOffset,
-                            fontSize: resolveStyle(entryOverride, 'fontSize', template.fonts.entryName.size),
                             display: 'flex', alignItems: 'baseline',
                             justifyContent: alignLeft ? 'flex-start' : 'center',
                             gap: 12,
+                            ...buildTextEffectStyle({ ...template.fonts.entryName, ...entryOverride }, { projectTextColor: template.colors.entryName }),
                           }}>
                             {roleCharPos === 'left' && entry.characterName && <span style={charStyle}>{entry.characterName}</span>}
                             <span>{entry.name}</span>
@@ -393,10 +373,10 @@ export function ScrollPreview({
                             {role.entries.map((entry, idx) => renderEntryRow(entry, idx, false))}
                           </div>
                         </>
-                      );
+                      )
                     })()}
                   </div>
-                );
+                )
               })}
             </div>
           </div>
@@ -404,7 +384,8 @@ export function ScrollPreview({
       })}
       <div style={{ height: template.spacing.bottomPadding }} />
     </div>
-  );
+  )
+
 
   // ── Fixed-element overlay (isFixed StyleOverride only) ────────────────────
   const overlayNodes: React.ReactNode[] = [];
@@ -415,7 +396,11 @@ export function ScrollPreview({
     if (deptOverride?.isFixed) {
       overlayNodes.push(
         <div key={`fixed-dept-${deptId}`} style={fixedAnchorStyle(deptOverride)}>
-          <div style={{ color: resolveStyle(deptOverride, 'color', template.colors.departmentHeader), fontFamily: getFontFamily(resolveStyle(deptOverride, 'fontFamily', template.fonts.departmentHeader.family)), fontWeight: fontWeightToNumber(resolveStyle(deptOverride, 'fontWeight', template.fonts.departmentHeader.weight)) ?? undefined, fontStyle: resolveStyle(deptOverride, 'fontStyle', template.fonts.departmentHeader.style === 'italic' ? 'italic' : 'normal'), textDecoration: resolveStyle(deptOverride, 'textDecoration', 'none') as React.CSSProperties['textDecoration'], textDecorationStyle: (deptOverride?.textDecorationStyle ?? template.fonts.departmentHeader.decorationStyle) as React.CSSProperties['textDecorationStyle'], textDecorationColor: deptOverride?.textDecorationColor ?? template.fonts.departmentHeader.decorationColor, textDecorationThickness: deptOverride?.textDecorationThickness ?? template.fonts.departmentHeader.decorationThickness, textUnderlineOffset: deptOverride?.underlineOffset ?? template.fonts.departmentHeader.decorationOffset, fontSize: resolveStyle(deptOverride, 'fontSize', template.fonts.departmentHeader.size) }}>{dept.name}</div>
+          <div style={{ 
+            ...buildTextEffectStyle({ ...template.fonts.departmentHeader,  ...deptOverride }, { projectTextColor: template.colors.departmentHeader }) 
+          }}>
+            {dept.name}
+          </div>
         </div>
       );
     }
@@ -427,7 +412,12 @@ export function ScrollPreview({
       if (roleOverride?.isFixed) {
         overlayNodes.push(
           <div key={`fixed-role-${roleId}`} style={fixedAnchorStyle(roleOverride)}>
-            <div style={{ color: resolveStyle(roleOverride, 'color', template.colors.roleTitle), fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family)), fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', template.fonts.roleTitle.weight)) ?? undefined, fontStyle: resolveStyle(roleOverride, 'fontStyle', template.fonts.roleTitle.style === 'italic' ? 'italic' : 'normal'), textDecoration: resolveStyle(roleOverride, 'textDecoration', 'none') as React.CSSProperties['textDecoration'], textDecorationStyle: (roleOverride?.textDecorationStyle ?? template.fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'], textDecorationColor: roleOverride?.textDecorationColor ?? template.fonts.roleTitle.decorationColor, textDecorationThickness: roleOverride?.textDecorationThickness ?? template.fonts.roleTitle.decorationThickness, textUnderlineOffset: roleOverride?.underlineOffset ?? template.fonts.roleTitle.decorationOffset, fontSize: resolveStyle(roleOverride, 'fontSize', template.fonts.roleTitle.size) }}>{role.title}</div>
+            <div style={{
+
+              ...buildTextEffectStyle({ ...template.fonts.roleTitle,  ...roleOverride }, { projectTextColor: template.colors.roleTitle }) 
+            }}>
+              {role.title}
+            </div>
           </div>
         );
       }
@@ -437,7 +427,12 @@ export function ScrollPreview({
         const entryId = entry._id || entry.id || '';
 
         if (!entryOverride?.isFixed) return;
-        const textNode = <div style={{ color: resolveStyle(entryOverride, 'color', template.colors.entryName), fontFamily: getFontFamily(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family)), fontWeight: fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', template.fonts.entryName.weight)) ?? undefined, fontStyle: resolveStyle(entryOverride, 'fontStyle', template.fonts.entryName.style === 'italic' ? 'italic' : 'normal'), textDecoration: resolveStyle(entryOverride, 'textDecoration', 'none') as React.CSSProperties['textDecoration'], textDecorationStyle: (entryOverride?.textDecorationStyle ?? template.fonts.entryName.decorationStyle) as React.CSSProperties['textDecorationStyle'], textDecorationColor: entryOverride?.textDecorationColor ?? template.fonts.entryName.decorationColor, textDecorationThickness: entryOverride?.textDecorationThickness ?? template.fonts.entryName.decorationThickness, textUnderlineOffset: entryOverride?.underlineOffset ?? template.fonts.entryName.decorationOffset, fontSize: resolveStyle(entryOverride, 'fontSize', template.fonts.entryName.size) }}>{entry.name}</div>;
+        const textNode = <div style={{
+
+                            ...buildTextEffectStyle({ ...template.fonts.entryName,  ...entryOverride }, { projectTextColor: template.colors.entryName }) 
+                          }}>
+                            {entry.name}
+                          </div>;
         overlayNodes.push(
           <div key={`fixed-entry-${entryId}`} style={fixedAnchorStyle(entryOverride)}>
             {entry.type === 'image' && entry.imageUrl

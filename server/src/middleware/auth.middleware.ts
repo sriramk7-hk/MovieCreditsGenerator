@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { PLANS } from '../../../shared/types/app.types';
+import { PLANS } from '../types/app.types';
 import { PRODUCITON } from '../constants/constants';
 
 /**

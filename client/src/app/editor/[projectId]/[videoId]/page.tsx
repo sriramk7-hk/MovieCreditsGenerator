@@ -282,29 +282,6 @@ export default function ScopedEditorPage() {
               totalDuration={layout?.totalDurationSeconds ?? 0}
             />
           )}
-
-          {/* Stats */}
-          {/* {layout && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
-              {[
-                { label: 'Duration', value: `${Math.round(layout.totalDurationSeconds)}s` },
-                { label: 'Total Height', value: `${(layout.totalHeightPx / 1000).toFixed(1)}K px` },
-                { label: 'Scroll Speed', value: `${Math.round(layout.effectivePps)} px/s` },
-                { label: 'Columns', value: `${layout.columns}` },
-              ].map(({ label, value }) => (
-                <div key={label} style={{
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--r-lg)',
-                  padding: '12px 16px',
-                  textAlign: 'center',
-                }}>
-                  <p style={{ fontSize: 18, fontWeight: 600, color: 'var(--gold-20)' }}>{value}</p>
-                  <p style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginTop: 4 }}>{label}</p>
-                </div>
-              ))}
-            </div>
-          )} */}
         </div>
 
         {/* Right: Style Panel */}

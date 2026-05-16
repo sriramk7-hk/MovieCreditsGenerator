@@ -3,22 +3,38 @@ import { ProjectSchema, VideoDeliverable, ElementOverride } from '../types/proje
 
 export interface ProjectDocument extends Omit<ProjectSchema, 'id' | '_id'>, Document { }
 
+export const FontConfigSchema =  new Schema({
+  color: String,
+  fontSize: Number,
+  fontWeight: { type: Number, default: 400, enum: [100, 200, 300, 400, 500, 600, 700, 800, 900] },
+  fontFamily: String,
+  fontStyle: { type: String, enum: ['normal', 'italic'] },
+  textDecoration: { type: String, enum: ['none', 'underline', 'line-through'] },
+  textDecorationStyle: { type: String, enum: ['solid', 'dashed', 'dotted', 'wavy', 'double'] },
+  textDecorationColor: String,
+  textDecorationThickness: Number,
+  underlineOffset: Number,
+  letterSpacing: Number,
+  textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
+  textAlign: { type: String, enum: ['left' , 'center' , 'right'] },
+  isHighlighted: Boolean,
+  textShadowOffsetX: Number,
+  textShadowOffsetY: Number,
+  textShadowBlur:    Number,
+  textShadowColor:   String,
+  strokeWidth: Number,
+  strokeColor: String,
+  gradientColors: [String],
+  gradientAngle:  Number,
+  glowColor:  String,
+  glowSize:   Number,
+  glowLayers: Number,
+})
+
 // The centralized override schema for granular control
 const StyleOverrideSchema = new Schema(
   {
-    color: String,
-    fontSize: Number,
-    fontWeight: { type: Number, default: 400, enum: [100, 200, 300, 400, 500, 600, 700, 800, 900] },
-    fontFamily: String,
-    fontStyle: { type: String, enum: ['normal', 'italic'] },
-    textDecoration: { type: String, enum: ['none', 'underline', 'line-through'] },
-    textDecorationStyle: { type: String, enum: ['solid', 'dashed', 'dotted', 'wavy', 'double'] },
-    textDecorationColor: String,
-    textDecorationThickness: Number,
-    underlineOffset: Number,
-    letterSpacing: Number,
-    textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
-    isHighlighted: Boolean,
+    
     offsetX: { type: Number, default: 0 },
     offsetY: { type: Number, default: 0 },
     zIndex: { type: Number, default: 1 },
@@ -35,6 +51,8 @@ const StyleOverrideSchema = new Schema(
   },
   { _id: false }
 );
+
+StyleOverrideSchema.add(FontConfigSchema)
 
 // Standalone element (image or animated asset) placed freely in the scroll flow
 const FreeElementSchema = new Schema(
@@ -60,22 +78,23 @@ const CardTextElementSchema = new Schema(
   {
     id: { type: String, required: true },
     text: { type: String, default: '' },
-    x: { type: Number, default: 960 },
-    y: { type: Number, default: 540 },
+    x: { type: Number, },
+    y: { type: Number, },
     width: Number,
     roleId: String,
     isRoleTitle: Boolean,
-    color: String,
-    fontFamily: String,
-    fontSize: Number,
-    fontWeight: Number,
-    fontStyle: { type: String, enum: ['normal', 'italic'] },
-    letterSpacing: Number,
-    textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
-    textAlign: { type: String, enum: ['left', 'center', 'right'] },
   },
   { _id: false }
 );
+
+CardTextElementSchema.add(FontConfigSchema)
+
+const SequenceOverridesSchema = new Schema({
+  textElements: [CardTextElementSchema],
+  freeElements: [FreeElementSchema],
+  animationType: String,
+  backgroundColor: String
+})
 
 // Sequence block on the video timeline
 const VideoSequenceSchema = new Schema(
@@ -89,7 +108,7 @@ const VideoSequenceSchema = new Schema(
     durationInSeconds: { type: Number, required: true, min: 0.5 },
     targetEntryId: { type: Schema.Types.ObjectId },
     label: String,
-    sequenceOverrides: { type: Schema.Types.Mixed, default: {} },
+    sequenceOverrides: { type: SequenceOverridesSchema, default: {} },
   },
   { _id: false }
 );

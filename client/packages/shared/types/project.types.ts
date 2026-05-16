@@ -2,7 +2,37 @@ import { TemplateObject } from './template.types';
 
 export type SequenceType = 'card' | 'opening-card' | 'name-card' | 'scroll' | 'end-card';
 
-export interface CardTextElement {
+export const FONT_WEIGHT = [100, 200, 300, 400, 500, 600, 700, 800, 900]
+
+export interface FontConfig {
+  color?: string;
+  fontSize?: number | null | undefined;
+  fontWeight?: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | number;
+  fontFamily?: string | null | undefined;
+  fontStyle?: 'normal' | 'italic';
+  textDecoration?: 'none' | 'underline' | 'line-through';
+  textDecorationStyle?: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double';
+  textDecorationColor?: string;
+  textDecorationThickness?: number;
+  underlineOffset?: number;
+  letterSpacing?: number;
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  textAlign?: 'left' | 'center' | 'right';
+  isHighlighted?: boolean;
+  textShadowOffsetX?: number;
+  textShadowOffsetY?: number;
+  textShadowBlur?: number;
+  textShadowColor?: string;
+  strokeWidth?: number;
+  strokeColor?: string;
+  gradientColors?: string[];
+  gradientAngle?: number;
+  glowColor?: string;
+  glowSize?: number;
+  glowLayers?: number;
+}
+
+export interface CardTextElement extends FontConfig {
   id: string;
   text: string;
   x: number;
@@ -12,14 +42,6 @@ export interface CardTextElement {
   // the renderer resolves role title + entry names from the credit schema.
   roleId?: string;
   isRoleTitle?: boolean;
-  color?: string;
-  fontFamily?: string;
-  fontSize?: number;
-  fontWeight?: number;
-  fontStyle?: 'normal' | 'italic';
-  letterSpacing?: number;
-  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
-  textAlign?: 'left' | 'center' | 'right';
 }
 
 export interface SequenceCardStyle {
@@ -58,20 +80,7 @@ export interface FreeElement {
   durationInSeconds?: number;
 }
 
-export interface StyleOverride {
-  color?: string;
-  fontSize?: number;
-  fontWeight?: number;
-  fontFamily?: string;
-  fontStyle?: 'normal' | 'italic';
-  textDecoration?: 'none' | 'underline' | 'line-through';
-  textDecorationStyle?: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double';
-  textDecorationColor?: string;
-  textDecorationThickness?: number;
-  underlineOffset?: number;
-  letterSpacing?: number;
-  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
-  isHighlighted?: boolean;
+export interface StyleOverride extends FontConfig {
   offsetX?: number;
   offsetY?: number;
   zIndex?: number;

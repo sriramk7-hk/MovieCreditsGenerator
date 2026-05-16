@@ -1,0 +1,34 @@
+.scroll-container {
+  position: relative;
+}
+
+.scroll-wrapper {
+  display: flex;
+  overflow-x: auto;
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
+
+.scroll-wrapper::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, and Opera */
+}
+
+.scroll-container::before,
+.scroll-container::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 20px; /* Width of the fade */
+  pointer-events: none; /* Allows clicking through the fade */
+}
+
+.scroll-container::before {
+  left: 0;
+  background: linear-gradient(to right, var(--bg-elevated), transparent);
+}
+
+.scroll-container::after {
+  right: 0;
+  background: linear-gradient(to left, var(--bg-elevated), transparent);
+}

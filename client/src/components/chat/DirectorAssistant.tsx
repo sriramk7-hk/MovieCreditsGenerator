@@ -15,6 +15,11 @@ import { ChatActionType } from '@shared/types/chat.types';
 import type { ProjectSchema } from '@shared/types/project.types';
 import type { TemplateObject, LayoutResult } from '../../types/template.types';
 
+interface HumanInputOption {
+  label: string;
+  description: string;
+}
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -22,6 +27,11 @@ interface ChatMessage {
   timestamp: Date;
   appliedTemplate?: boolean;
   creditsUsed?: number;
+  humanInputContext?: {
+    reason: string;
+    options: HumanInputOption[];
+    suggestion?: Record<string, unknown>;
+  };
 }
 
 interface SessionMeta {
@@ -159,7 +169,9 @@ export function DirectorAssistant({
         result = await api.ingest.chat(text, projectId, videoId);
       }
 
-      if (result.actionType === ChatActionType.MODIFICATIONS_UPDATED) {
+      if (result.actionType === ChatActionType.HUMAN_INPUT_REQUIRED) {
+        // Execution was blocked — no state changes, just show the options
+      } else if (result.actionType === ChatActionType.MODIFICATIONS_UPDATED) {
         const activeVideo = project?.videos?.find((v: any) => (v._id || v.id) === videoId);
         const existingMods: any = (activeVideo?.templateModifications as any) ?? {};
         const incoming: any = result.modifications ?? {};
@@ -198,15 +210,25 @@ export function DirectorAssistant({
         if (result.project) setProject(result.project as ProjectSchema);
       }
 
+      const isHITL = result.actionType === ChatActionType.HUMAN_INPUT_REQUIRED;
       const assistantMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: result.actionType === ChatActionType.MODIFICATIONS_UPDATED
-          ? `✨ ${result.message}`
-          : `✨ ${result.message}\n\nA new video deliverable has been added to your project with this style.`,
+        content: isHITL
+          ? `⚠️ ${result.message}`
+          : result.actionType === ChatActionType.MODIFICATIONS_UPDATED
+            ? `✨ ${result.message}`
+            : `✨ ${result.message}\n\nA new video deliverable has been added to your project with this style.`,
         timestamp: new Date(),
         appliedTemplate: result.actionType === ChatActionType.TEMPLATE_CREATED,
         creditsUsed: result.creditsUsed ?? 0,
+        humanInputContext: result.humanInputContext
+          ? {
+              reason: result.humanInputContext.reason,
+              options: result.humanInputContext.options,
+              suggestion: result.humanInputContext.suggestion,
+            }
+          : undefined,
       };
       setMessages(prev => [...prev, assistantMsg]);
     } catch (e) {
@@ -332,6 +354,28 @@ export function DirectorAssistant({
                     border: `1px solid ${msg.role === 'user' ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
                   }}>
                     {msg.content}
+                    {msg.humanInputContext && (
+                      <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {msg.humanInputContext.options.map(opt => (
+                          <button
+                            key={opt.label}
+                            onClick={() => sendMessage(opt.label)}
+                            disabled={isLoading}
+                            style={{
+                              padding: '7px 12px', fontSize: 11, textAlign: 'left',
+                              background: 'var(--bg-canvas)', border: '1px solid var(--border-subtle)',
+                              borderRadius: 'var(--r-sm)', cursor: 'pointer', color: 'var(--text-primary)',
+                              opacity: isLoading ? 0.5 : 1,
+                            }}
+                          >
+                            <span style={{ fontWeight: 600, display: 'block' }}>{opt.label}</span>
+                            <span style={{ fontSize: 9, color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
+                              {opt.description}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {msg.appliedTemplate && (
                       <div style={{
                         marginTop: 8, padding: '4px 8px', borderRadius: 'var(--r-sm)',

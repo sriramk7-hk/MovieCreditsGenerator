@@ -7,6 +7,7 @@ import { FontLoader, getFontFamily } from '../components/FontLoader';
 import { ElementOverride } from '@shared/types/project.types';
 import { buildOverrideMap, getOverride, resolveStyle, fontWeightToNumber } from '@shared/utils/resolveOverride';
 import { offsetTransform, fixedAnchorStyle } from '@shared/utils/positionUtils';
+import { buildTextEffectStyle } from '@shared/utils/textEffects';
 
 export interface CreditsRollProps {
   creditId: string;
@@ -43,10 +44,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
 
   const usedFonts = React.useMemo(() => {
     const set = new Set<string>();
-    set.add(fonts.departmentHeader.family);
-    set.add(fonts.roleTitle.family);
-    set.add(fonts.entryName.family);
-    if (fonts.characterName?.family) set.add(fonts.characterName.family);
+    set.add(fonts.departmentHeader.fontFamily || "");
+    set.add(fonts.roleTitle.fontFamily || "");
+    set.add(fonts.entryName.fontFamily || "");
+    if (fonts.characterName?.fontFamily) set.add(fonts.characterName.fontFamily || "");
     overrideMap.department.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
     overrideMap.role.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
     overrideMap.entry.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
@@ -65,16 +66,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
       fixedElements.push(
         <div key={`fixed-dept-${dept._id || dept.id}`} style={fixedAnchorStyle(deptOverride)}>
           <div style={{
-            color: resolveStyle(deptOverride, 'color', colors.departmentHeader),
-            fontFamily: getFontFamily(resolveStyle(deptOverride, 'fontFamily', fonts.departmentHeader.family)),
-            fontSize: resolveStyle(deptOverride, 'fontSize', fonts.departmentHeader.size),
-            fontWeight: fontWeightToNumber(resolveStyle(deptOverride, 'fontWeight', fonts.departmentHeader.weight)) ?? undefined,
-            fontStyle: resolveStyle(deptOverride, 'fontStyle', fonts.departmentHeader.style ?? 'normal'),
-            textDecoration: resolveStyle(deptOverride, 'textDecoration', fonts.departmentHeader.decoration ?? 'none'),
-            textDecorationStyle: (deptOverride?.textDecorationStyle ?? fonts.departmentHeader.decorationStyle) as React.CSSProperties['textDecorationStyle'],
-            textDecorationColor: deptOverride?.textDecorationColor ?? fonts.departmentHeader.decorationColor,
-            textDecorationThickness: deptOverride?.textDecorationThickness ?? fonts.departmentHeader.decorationThickness,
-            textUnderlineOffset: deptOverride?.underlineOffset ?? fonts.departmentHeader.decorationOffset,
+            
+            ...buildTextEffectStyle({ ...fonts.departmentHeader, ...deptOverride }, {
+              projectTextColor: colors.departmentHeader
+            })
           }}>
             {dept.name}
           </div>
@@ -89,16 +84,10 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
         fixedElements.push(
           <div key={`fixed-role-${role._id || role.id}`} style={fixedAnchorStyle(roleOverride)}>
             <div style={{
-              color: resolveStyle(roleOverride, 'color', colors.roleTitle),
-              fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
-              fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
-              fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)) ?? undefined,
-              fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'normal'),
-              textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
-              textDecorationStyle: (roleOverride?.textDecorationStyle ?? fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
-              textDecorationColor: roleOverride?.textDecorationColor ?? fonts.roleTitle.decorationColor,
-              textDecorationThickness: roleOverride?.textDecorationThickness ?? fonts.roleTitle.decorationThickness,
-              textUnderlineOffset: roleOverride?.underlineOffset ?? fonts.roleTitle.decorationOffset,
+
+              ...buildTextEffectStyle({ ...fonts.roleTitle, ...roleOverride }, {
+                projectTextColor: colors.roleTitle
+              })
             }}>
               {role.title}
             </div>
@@ -117,25 +106,11 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
           <div key={`fixed-entry-${entry._id || entry.id}`} style={fixedAnchorStyle(entryOverride)}>
             <CreditEntryComp
               entry={entry}
-              color={resolveStyle(entryOverride, 'color', colors.entryName)}
+              color={colors}
               lineHeight={spacing.lineHeight}
               entryGap={spacing.entryGap}
-              fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-              fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
-              defaultFontSize={fonts.entryName.size}
-              defaultFontStyle={fonts.entryName.style}
-              defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
-              defaultDecorationStyle={fonts.entryName.decorationStyle}
-              defaultDecorationColor={fonts.entryName.decorationColor}
-              defaultDecorationThickness={fonts.entryName.decorationThickness}
-              defaultDecorationOffset={fonts.entryName.decorationOffset}
               overrideStyle={entryOverride}
-              characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
-              characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
-              characterFontSize={fonts.characterName?.size}
-              characterFontStyle={fonts.characterName?.style}
-              characterFontWeight={fonts.characterName?.weight}
-              characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
+              templateFonts={fonts}
               characterPosition={roleCharPos}
               imageStyle={imageStyle}
               wrapperStyle={{ width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%' }}
@@ -174,16 +149,9 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
 
                   // Shared: base title text styles (decoration/font — no layout-specific sizing)
                   const baseTitleStyle: React.CSSProperties = {
-                    color: resolveStyle(roleOverride, 'color', colors.roleTitle),
-                    fontFamily: getFontFamily(resolveStyle(roleOverride, 'fontFamily', fonts.roleTitle.family)),
-                    fontSize: resolveStyle(roleOverride, 'fontSize', fonts.roleTitle.size),
-                    fontStyle: resolveStyle(roleOverride, 'fontStyle', fonts.roleTitle.style ?? 'normal'),
-                    textDecoration: resolveStyle(roleOverride, 'textDecoration', fonts.roleTitle.decoration ?? 'none'),
-                    textDecorationStyle: (roleOverride?.textDecorationStyle ?? fonts.roleTitle.decorationStyle) as React.CSSProperties['textDecorationStyle'],
-                    textDecorationColor: roleOverride?.textDecorationColor ?? fonts.roleTitle.decorationColor,
-                    textDecorationThickness: roleOverride?.textDecorationThickness ?? fonts.roleTitle.decorationThickness,
-                    textUnderlineOffset: roleOverride?.underlineOffset ?? fonts.roleTitle.decorationOffset,
-                    fontWeight: fontWeightToNumber(resolveStyle(roleOverride, 'fontWeight', fonts.roleTitle.weight)) ?? undefined,
+                    ...buildTextEffectStyle({ ...fonts.roleTitle, ...roleOverride }, {
+                      projectTextColor: colors.roleTitle
+                    }),
                   };
 
                   // Shared: render all entry rows for this role
@@ -198,23 +166,11 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                         <React.Fragment key={idx}>
                           <CreditEntryComp
                             entry={entry}
-                            color={resolveStyle(entryOverride, 'color', colors.entryName)}
+                            color={colors}
                             lineHeight={spacing.lineHeight}
                             entryGap={spacing.entryGap}
-                            fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-                            fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
-                            defaultFontSize={fonts.entryName.size}
-                            defaultFontStyle={fonts.entryName.style}
-                            defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
-                            defaultDecorationStyle={fonts.entryName.decorationStyle}
-                            defaultDecorationColor={fonts.entryName.decorationColor}
-                            defaultDecorationThickness={fonts.entryName.decorationThickness}
-                            defaultDecorationOffset={fonts.entryName.decorationOffset}
+                            templateFonts={fonts}
                             overrideStyle={entryOverride}
-                            characterFontSize={fonts.characterName?.size}
-                            characterFontStyle={fonts.characterName?.style}
-                            characterFontWeight={fonts.characterName?.weight}
-                            characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
                             characterPosition={roleCharPos}
                             imageStyle={imageStyle}
                             wrapperStyle={{ width: '100%', margin: '20px 0', marginBottom: 0, ...offsetTransform(entryOverride) }}
@@ -228,25 +184,11 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                       <React.Fragment key={idx}>
                         <CreditEntryComp
                           entry={entry}
-                          color={resolveStyle(entryOverride, 'color', colors.entryName)}
+                          color={colors}
                           lineHeight={spacing.lineHeight}
                           entryGap={spacing.entryGap}
-                          fontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.entryName.family)}
-                          fontWeight={fontWeightToNumber(resolveStyle(entryOverride, 'fontWeight', fonts.entryName.weight)) ?? undefined}
-                          defaultFontSize={fonts.entryName.size}
-                          defaultFontStyle={fonts.entryName.style}
-                          defaultTextDecoration={fonts.entryName.decoration ?? 'none'}
-                          defaultDecorationStyle={fonts.entryName.decorationStyle}
-                          defaultDecorationColor={fonts.entryName.decorationColor}
-                          defaultDecorationThickness={fonts.entryName.decorationThickness}
-                          defaultDecorationOffset={fonts.entryName.decorationOffset}
                           overrideStyle={entryOverride}
-                          characterColor={resolveStyle(entryOverride, 'color', colors.characterName || '#cccccc')}
-                          characterFontFamily={resolveStyle(entryOverride, 'fontFamily', fonts.characterName?.family || 'Arial')}
-                          characterFontSize={fonts.characterName?.size}
-                          characterFontStyle={fonts.characterName?.style}
-                          characterFontWeight={fonts.characterName?.weight}
-                          characterTextDecoration={fonts.characterName?.decoration ?? 'none'}
+                          templateFonts={fonts}
                           characterPosition={roleCharPos}
                           imageStyle={imageStyle}
                           isTitleLeft={isTitleLeft}

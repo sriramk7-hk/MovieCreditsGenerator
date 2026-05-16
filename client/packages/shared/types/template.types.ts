@@ -2,19 +2,7 @@
 //  Shared Template Object Types
 // ============================================================
 
-export interface FontConfig {
-  family: string;
-  size: number;
-  weight: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
-  style: 'normal' | 'italic';
-  decoration?: 'none' | 'underline' | 'line-through';
-  decorationStyle?: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double';
-  decorationColor?: string;
-  decorationThickness?: number;
-  decorationOffset?: number;
-  googleFontsUrl?: string;
-  isValidated?: boolean;
-}
+import { FontConfig } from "./project.types";
 
 export interface ColorPalette {
   background: string;
@@ -99,10 +87,10 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
   genre: 'classic',
   isBuiltIn: true,
   fonts: {
-    departmentHeader: { family: 'Times New Roman', size: 56, weight: 700, style: 'normal' },
-    roleTitle: { family: 'Times New Roman', size: 42, weight: 400, style: 'italic' },
-    entryName: { family: 'Times New Roman', size: 38, weight: 400, style: 'normal' },
-    characterName: { family: 'Times New Roman', size: 34, weight: 400, style: 'italic' },
+    departmentHeader: { fontFamily: 'Times New Roman', fontSize: 56, fontWeight: 700, fontStyle: 'normal' },
+    roleTitle: { fontFamily: 'Times New Roman', fontSize: 42, fontWeight: 400, fontStyle: 'italic' },
+    entryName: { fontFamily: 'Times New Roman', fontSize: 38, fontWeight: 400, fontStyle: 'normal' },
+    characterName: { fontFamily: 'Times New Roman', fontSize: 34, fontWeight: 400, fontStyle: 'italic' },
   },
   colors: {
     background: '#000000',

@@ -6,11 +6,14 @@ import { TemplateModel } from '../models/Template.model';
 import { FreeElementAssetModel } from '../models/FreeElementAsset.model';
 import { CreditModel } from '../models/Credit.model';
 import { geminiService } from '../services/gemini.service';
+import { AgentOrchestrator } from '../services/agent.orchestrator';
 import { retrieveAssets } from '../services/embedding.service';
 import { createError } from '../middleware/error.middleware';
 import { DEFAULT_TEMPLATE } from '../types/template.types';
 import { ChatActionType } from '@shared/types/chat.types';
 import { PROMPT_CATEGORY_KEYWORDS } from '../constants/mediaCategory';
+
+const orchestrator = new AgentOrchestrator(geminiService);
 
 // ── Action handler types ──────────────────────────────────────────────────────
 
@@ -419,6 +422,67 @@ async function handleUpdateLayout(
   };
 }
 
+async function handleApplyTextEffect(
+  args: Record<string, any>,
+  { project, video }: ActionContext,
+): Promise<ActionResult> {
+  const { target, targetName, effectType, ...params } = args as {
+    target: 'role' | 'entry';
+    targetName: string;
+    effectType: 'shadow' | 'glow' | 'gradient' | 'stroke';
+  } & Record<string, any>;
+
+  const patch: Record<string, any> = {};
+  if (effectType === 'shadow') {
+    if (params.shadowOffsetX !== undefined) patch.textShadowOffsetX = params.shadowOffsetX;
+    if (params.shadowOffsetY !== undefined) patch.textShadowOffsetY = params.shadowOffsetY;
+    if (params.shadowBlur    !== undefined) patch.textShadowBlur    = params.shadowBlur;
+    if (params.shadowColor   !== undefined) patch.textShadowColor   = params.shadowColor;
+  } else if (effectType === 'glow') {
+    if (params.glowColor  !== undefined) patch.glowColor  = params.glowColor;
+    if (params.glowSize   !== undefined) patch.glowSize   = params.glowSize;
+    if (params.glowLayers !== undefined) patch.glowLayers = params.glowLayers;
+  } else if (effectType === 'gradient') {
+    if (params.gradientColors !== undefined) patch.gradientColors = params.gradientColors;
+    if (params.gradientAngle  !== undefined) patch.gradientAngle  = params.gradientAngle;
+  } else if (effectType === 'stroke') {
+    if (params.strokeWidth !== undefined) patch.strokeWidth = params.strokeWidth;
+    if (params.strokeColor !== undefined) patch.strokeColor = params.strokeColor;
+  }
+
+  const credit = await CreditModel.findById(project.creditId).lean();
+  if (!credit) throw createError('Credit document not found for this project', 404);
+
+  let targetId: string | undefined;
+  if (target === 'role') {
+    for (const dept of credit.departments) {
+      const role = dept.roles.find((r) => r.title.toLowerCase() === targetName.toLowerCase());
+      if (role) { targetId = String((role as any)._id); break; }
+    }
+    if (!targetId) throw createError(`Role "${targetName}" not found in credits`, 404);
+    upsertOverride(video.roleOverrides, targetId, patch);
+  } else {
+    outer: for (const dept of credit.departments) {
+      for (const role of dept.roles) {
+        const entry = role.entries.find((e) => e.name.toLowerCase() === targetName.toLowerCase());
+        if (entry) { targetId = String((entry as any)._id); break outer; }
+      }
+    }
+    if (!targetId) throw createError(`Entry "${targetName}" not found in credits`, 404);
+    upsertOverride(video.entryOverrides, targetId, patch);
+  }
+
+  await project.save();
+  const message = `Applied ${effectType} effect to "${targetName}"`;
+  return {
+    actionType: ChatActionType.OVERRIDES_UPDATED,
+    modifications: { textEffect: { target, targetName, effectType, ...patch } },
+    project,
+    message,
+    assistantContent: message,
+  };
+}
+
 // ── Handler registry — add new tools here ────────────────────────────────────
 
 const ACTION_HANDLERS: Record<string, ActionHandler> = {
@@ -428,6 +492,7 @@ const ACTION_HANDLERS: Record<string, ActionHandler> = {
   update_layout:      handleUpdateLayout,
   update_role_style:  handleUpdateRoleStyle,
   update_entry_style: handleUpdateEntryStyle,
+  apply_text_effect:  handleApplyTextEffect,
   add_credit_role:    handleAddCreditRole,
   add_credit_entry:   handleAddCreditEntry,
   add_free_element:   handleAddFreeElement,
@@ -519,32 +584,57 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
         }))
       : [];
 
-    let augmentedPrompt = prompt;
-    if (relevantAssets.length > 0) {
-      augmentedPrompt +=
-        `\n\nAVAILABLE ASSETS (use assetId from these when calling add_free_element):\n${JSON.stringify(
-          relevantAssets.map((a: any) => ({
-            assetId: String(a._id),
-            name: a.name,
-            category: a.category,
-            style: a.style,
-            config: a.jsonConfig,
-          })),
-          null,
-          2,
-        )}`;
-    }
-    if (creditContext.length > 0) {
-      augmentedPrompt +=
-        `\n\nCREDIT ROLES & ENTRIES (use exact roleTitle / entryName when calling update_role_style / update_entry_style):\n${JSON.stringify(creditContext, null, 2)}`;
+    // Build context block for the planning agent
+    const contextBlock = [
+      relevantAssets.length > 0
+        ? `AVAILABLE ASSETS (use assetId from these when calling add_free_element):\n${JSON.stringify(
+            relevantAssets.map((a: any) => ({
+              assetId: String(a._id), name: a.name, category: a.category, style: a.style, config: a.jsonConfig,
+            })), null, 2)}`
+        : '',
+      creditContext.length > 0
+        ? `CREDIT ROLES & ENTRIES (use exact roleTitle / entryName when calling update_role_style / update_entry_style / apply_text_effect):\n${JSON.stringify(creditContext, null, 2)}`
+        : '',
+    ].filter(Boolean).join('\n\n');
+
+    // Run the multi-agent orchestrator: plan → validate → execute
+    // Pass the clean user prompt; context is injected via contextBlock separately.
+    const orchestratorResult = await orchestrator.run(
+      prompt,
+      history,
+      contextBlock,
+      { prompt, project, video },
+      ACTION_HANDLERS,
+    );
+
+    // HITL: execution was blocked — persist only the user turn and return options
+    if (orchestratorResult.requiresHumanInput) {
+      const isFirst = session.messages.length === 0;
+      const hitlOp: any = {
+        $push: { messages: { role: 'user', content: prompt, creditsUsed: 0, timestamp: new Date() } },
+        $inc: { totalCreditsUsed: orchestratorResult.totalTokensUsed },
+      };
+      if (isFirst) hitlOp.$set = { title: prompt.substring(0, 50) };
+      await ChatSessionModel.findByIdAndUpdate(sessionId, hitlOp);
+      res.json({
+        success: true,
+        data: {
+          actionType: ChatActionType.HUMAN_INPUT_REQUIRED,
+          message: orchestratorResult.humanInputContext!.reason,
+          humanInputContext: orchestratorResult.humanInputContext,
+          creditsUsed: orchestratorResult.totalTokensUsed,
+        },
+      });
+      return;
     }
 
-    console.log("AUGMENTED PROMPT", augmentedPrompt)
-
-    // Let Gemini pick the right tool, then route to the matching handler
-    const { toolName, args, tokensUsed } = await geminiService.executeChatAction(augmentedPrompt, history);
-    const handler = ACTION_HANDLERS[toolName] ?? ACTION_HANDLERS.apply_template;
-    const result = await handler(args, { prompt, project, video });
+    // Aggregate results from all executed actions
+    const results = orchestratorResult.results as ActionResult[];
+    const last = results[results.length - 1];
+    const allMessages = results.map(r => r.message).join(' ');
+    const allAssistantContent = results.map(r => r.assistantContent).join(' ');
+    const finalResult: ActionResult = { ...last, message: allMessages, assistantContent: allAssistantContent };
+    const tokensUsed = orchestratorResult.totalTokensUsed;
 
     // Persist both turns + update session credit counter
     const isFirstMessage = session.messages.length === 0;
@@ -552,9 +642,9 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
       $push: {
         messages: {
           $each: [
-            { role: 'user',      content: prompt,                creditsUsed: 0,          timestamp: new Date() },
-            { role: 'assistant', content: result.assistantContent, creditsUsed: tokensUsed,
-              ...(result.appliedTemplateId ? { appliedTemplateId: result.appliedTemplateId } : {}),
+            { role: 'user',      content: prompt,                        creditsUsed: 0,          timestamp: new Date() },
+            { role: 'assistant', content: finalResult.assistantContent,  creditsUsed: tokensUsed,
+              ...(finalResult.appliedTemplateId ? { appliedTemplateId: finalResult.appliedTemplateId } : {}),
               timestamp: new Date() },
           ],
         },
@@ -564,7 +654,7 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
     if (isFirstMessage) updateOp.$set = { title: prompt.substring(0, 50) };
     await ChatSessionModel.findByIdAndUpdate(sessionId, updateOp);
 
-    const { assistantContent: _drop, ...responseData } = result;
+    const { assistantContent: _drop, ...responseData } = finalResult;
     res.json({ success: true, data: { ...responseData, creditsUsed: tokensUsed } });
   } catch (error) {
     next(error);

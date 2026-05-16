@@ -6,6 +6,7 @@ export const ChatActionType = {
   MODIFICATIONS_UPDATED: 'modifications_updated',
   OVERRIDES_UPDATED:     'overrides_updated',
   CREDITS_UPDATED:       'credits_updated',
+  HUMAN_INPUT_REQUIRED:  'human_input_required',
 } as const;
 
 export type ChatActionType = typeof ChatActionType[keyof typeof ChatActionType];
@@ -24,4 +25,11 @@ export interface ChatActionResult {
   modifications?: Record<string, unknown>;
   // CREDITS_UPDATED
   credit?: unknown;
+  // HUMAN_INPUT_REQUIRED
+  humanInputContext?: {
+    reason: string;
+    failedAction: { toolName: string; args: Record<string, unknown> };
+    options: Array<{ label: string; description: string }>;
+    suggestion?: Record<string, unknown>;
+  };
 }

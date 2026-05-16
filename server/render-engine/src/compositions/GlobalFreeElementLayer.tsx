@@ -57,6 +57,7 @@ export function GlobalFreeElementLayer({ elements, sequences, scrollSpeed, baseZ
     <>
       {elements.map((el, i) => {
         const layerZ = baseZIndex + (elements.length - i);
+        console.log(layerZ)
         const fromFrame = el.startTime != null ? Math.floor(el.startTime * fps) : null;
         const durFrames = el.durationInSeconds != null ? Math.ceil(el.durationInSeconds * fps) : null;
 

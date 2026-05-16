@@ -152,6 +152,17 @@ export function LivePreview({
     return () => observer.disconnect();
   }, []);
 
+  const handleDropLivePreview = (e: any) => {
+    e.preventDefault();
+    const raw = e.dataTransfer.getData('application/x-media');
+    if (!raw) return;
+    const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
+    const rect = containerRef.current!.getBoundingClientRect();
+    const x = Math.round((e.clientX - rect.left) / scale);
+    const y = Math.round((e.clientY - rect.top) / scale);
+    addFreeElement({ id: Math.random().toString(36).slice(2, 10), url, type, x, y });
+  }
+
   if (!schema || !template) return <div style={{ width: '100%', aspectRatio: '16/9', background: '#000' }} />;
 
   return (
@@ -161,16 +172,7 @@ export function LivePreview({
         ref={containerRef}
         onClick={(e) => { if (e.target === e.currentTarget) { setSelectedFreeElement(null); setSelectedItem(null); } }}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
-        onDrop={(e) => {
-          e.preventDefault();
-          const raw = e.dataTransfer.getData('application/x-media');
-          if (!raw) return;
-          const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
-          const rect = containerRef.current!.getBoundingClientRect();
-          const x = Math.round((e.clientX - rect.left) / scale);
-          const y = Math.round((e.clientY - rect.top) / scale);
-          addFreeElement({ id: Math.random().toString(36).slice(2, 10), url, type, x, y });
-        }}
+        onDrop={handleDropLivePreview}
         style={{
           width: '100%',
           aspectRatio: '16/9',

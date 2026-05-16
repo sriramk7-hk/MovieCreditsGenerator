@@ -4,8 +4,8 @@ import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { CardTextElement, FreeElement, ElementOverride, VideoSequence } from '@shared/types/project.types';
 import { CreditsRoll } from './CreditsRoll';
-import { TitleCardLayout } from './TitleCardLayout';
 import { GlobalFreeElementLayer } from './GlobalFreeElementLayer';
+import { buildTextEffectStyle } from '@shared/utils/textEffects';
 
 export interface SequenceCompositionProps {
   creditId: string;
@@ -59,7 +59,7 @@ function CardSegment({
     freeElements?: FreeElement[];
   };
 
-  const animType = ovr.animationType ?? template.layout.animationType ?? 'fade';
+  const animType = ovr.animationType ?? 'fade';
   let opacity = fade;
   let transform = 'none';
 
@@ -91,13 +91,9 @@ function CardSegment({
                 top: el.y,
                 width: el.width,
                 whiteSpace: el.width ? 'pre-wrap' : 'pre',
-                color: el.color ?? template.colors.entryName,
-                fontFamily: el.fontFamily ?? template.fonts.entryName.family,
-                fontSize: el.fontSize ?? template.fonts.entryName.size,
-                fontWeight: (el.fontWeight ?? template.fonts.entryName.weight) as any,
-                fontStyle: el.fontStyle ?? 'normal',
-                letterSpacing: el.letterSpacing != null ? `${el.letterSpacing}px` : undefined,
-                textTransform: el.textTransform,
+                ...buildTextEffectStyle({ ...template.fonts.entryName, ...el }, {
+                  projectTextColor: template.colors.entryName
+                }),
                 textAlign: el.textAlign ?? 'left',
               }}
             >
@@ -115,29 +111,6 @@ function CardSegment({
       </div>
     </AbsoluteFill>
   );
-}
-
-// ── Legacy synthetic-dept helper (kept for backward-compat card types) ────────
-
-function buildSyntheticDepts(title: string, subtitle: string): Department[] {
-  return [
-    {
-      id: 'seq-dept',
-      _id: 'seq-dept',
-      name: '',
-      order: 0,
-      roles: [
-        {
-          id: 'seq-role',
-          _id: 'seq-role',
-          order: 0,
-          title: subtitle,
-          layoutType: 'block',
-          entries: [{ id: 'seq-entry', _id: 'seq-entry', name: title, type: 'text' }],
-        },
-      ],
-    },
-  ];
 }
 
 // ── renderSegment ─────────────────────────────────────────────────────────────
@@ -179,55 +152,6 @@ function renderSegment(
   if (seg.type === 'card') {
     return <CardSegment seg={seg} segFrames={segFrames} template={template} departments={departments} />;
   }
-
-  // Backward-compat: opening-card, name-card, end-card → TitleCardLayout
-  const ovr = seg.sequenceOverrides ?? {} as any;
-  let title = (ovr.title as string | undefined) ?? seg.label ?? '';
-  let subtitle = (ovr.subtitle as string | undefined) ?? '';
-
-  if (seg.type === 'name-card' && seg.targetEntryId) {
-    outer: for (const dept of departments) {
-      for (const role of dept.roles) {
-        const entry = role.entries.find(e => (e._id || e.id) === seg.targetEntryId);
-        if (entry) { title = entry.name; subtitle = role.title; break outer; }
-      }
-    }
-  }
-
-  const syntheticDepts = buildSyntheticDepts(title, subtitle);
-  const cardTemplate: TemplateObject = {
-    ...template,
-    layout: {
-      ...template.layout,
-      secondsPerCard: seg.durationInSeconds,
-      animationType: (ovr.animationType ?? template.layout.animationType) || 'fade',
-    },
-    colors: {
-      ...template.colors,
-      background: ovr.backgroundColor ?? template.colors.background,
-      entryName: ovr.titleColor ?? template.colors.entryName,
-      roleTitle: ovr.subtitleColor ?? template.colors.roleTitle,
-    },
-    fonts: {
-      ...template.fonts,
-      entryName: {
-        ...template.fonts.entryName,
-        family: ovr.titleFontFamily ?? template.fonts.entryName.family,
-        size: ovr.titleFontSize ?? template.fonts.entryName.size,
-        weight: (ovr.titleFontWeight ?? template.fonts.entryName.weight) as typeof template.fonts.entryName.weight,
-        style: ovr.titleFontStyle ?? template.fonts.entryName.style,
-      },
-      roleTitle: {
-        ...template.fonts.roleTitle,
-        family: ovr.subtitleFontFamily ?? template.fonts.roleTitle.family,
-        size: ovr.subtitleFontSize ?? template.fonts.roleTitle.size,
-        weight: (ovr.subtitleFontWeight ?? template.fonts.roleTitle.weight) as typeof template.fonts.roleTitle.weight,
-        style: ovr.subtitleFontStyle ?? template.fonts.roleTitle.style,
-      },
-    },
-  };
-
-  return <TitleCardLayout departments={syntheticDepts} template={cardTemplate} />;
 }
 
 // ── SequenceComposition ───────────────────────────────────────────────────────

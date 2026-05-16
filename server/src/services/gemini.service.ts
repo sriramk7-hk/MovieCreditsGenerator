@@ -60,9 +60,9 @@ RESOLUTION & FONT SIZES (1920×1080 canvas — always use these ranges):
 - characterName.size: 30–38 (slightly smaller, supporting text)
 
 TEXT DECORATION (optional, use sparingly for stylistic effect):
-- decoration: 'none' | 'underline' | 'line-through'
-- decorationStyle: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double'
-- decorationColor: any hex color (defaults to the font color if omitted)
+- textDecoration: 'none' | 'underline' | 'line-through'
+- textDecorationStyle: 'solid' | 'dashed' | 'dotted' | 'wavy' | 'double'
+- textDecorationColor: any hex color (defaults to the font color if omitted)
 - Only apply decoration when it strongly fits the genre (e.g. wavy underline for horror, solid underline for vintage)
 
 LAYOUT OPTIONS:
@@ -269,6 +269,65 @@ export class GeminiService {
       console.error('Failed to parse consistency warnings JSON:', jsonString);
       return [];
     }
+  }
+
+  /**
+   * Planning agent: given a user prompt, returns an ordered list of tool calls to execute.
+   * Uses plain text generation (no function calling) and parses the JSON array response.
+   * Falls back to executeChatAction (single-tool) if planning fails or returns empty.
+   */
+  async planActions(
+    userPrompt: string,
+    history: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
+    contextBlock: string,
+  ): Promise<{ actions: Array<{ toolName: string; args: Record<string, any> }>; tokensUsed: number }> {
+    const PLANNING_PROMPT = `You are a planning agent for a movie credits editor.
+          Given a user request, return ONLY a JSON array of tool calls to execute IN ORDER — no prose, no explanation.
+          Maximum 5 actions. Do not execute them — only plan.
+
+          Rules:
+          - Return ONLY valid JSON: [{"toolName":"...","args":{...}}, ...]
+          - Available tools: update_color, update_font, update_spacing, update_layout,
+            update_role_style, update_entry_style, apply_text_effect,
+            add_credit_role, add_credit_entry, add_free_element, apply_template
+          - gradient and stroke effectTypes cannot target the same element in one plan
+          - Use targetName values from the CREDIT ROLES & ENTRIES context below`;
+
+    const model = this.getModel();
+    const result = await model.generateContent({
+      contents: [
+        ...history,
+        {
+          role: 'user' as const,
+          parts: [{
+            text: `${PLANNING_PROMPT}\n\n${contextBlock}\n\nUser request: "${userPrompt}"\n\nReturn only the JSON array.`,
+          }],
+        },
+      ],
+    });
+
+    const text = result.response.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]';
+    const tokensUsed = result.response.usageMetadata?.totalTokenCount ?? 0;
+
+    // Extract JSON array — model may wrap it in ```json ... ```
+    const jsonMatch = text.match(/\[[\s\S]*\]/);
+    if (jsonMatch) {
+      try {
+        const actions = JSON.parse(jsonMatch[0]) as Array<{ toolName: string; args: Record<string, any> }>;
+        if (actions.length > 0) return { actions, tokensUsed };
+      } catch {
+        // fall through to single-tool fallback
+      }
+    }
+
+    // Fallback: single-tool path via function calling.
+    // Inject contextBlock into the prompt so the tool-picker has full context.
+    const augmented = contextBlock ? `${userPrompt}\n\n${contextBlock}` : userPrompt;
+    const single = await this.executeChatAction(augmented, history);
+    return {
+      actions: [{ toolName: single.toolName, args: single.args }],
+      tokensUsed: tokensUsed + single.tokensUsed,
+    };
   }
 }
 
