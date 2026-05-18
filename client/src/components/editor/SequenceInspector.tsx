@@ -6,6 +6,7 @@ import { useCreditsStore } from '../../store/creditsStore';
 import type { CardTextElement, VideoSequence } from '@shared/types/project.types';
 import { Button } from '@/components/ui/button';
 import { TypographySettings } from './settings/TypographySettings';
+import { isTextBlock } from '@shared/types/credit.types';
 
 const ANIM_OPTS = [
   { value: 'fade',  label: 'Fade'  },
@@ -174,7 +175,7 @@ function TextElementInspector({
   onRemove: () => void;
 }) {
   const creditsSchema = useCreditsStore((s) => s.schema);
-  const allRoles = creditsSchema?.departments.flatMap(d => d.roles.map(r => ({ id: r._id || r.id, title: r.title }))) ?? [];
+  const allRoles = creditsSchema?.departments.flatMap(d => d.roles.filter(r => !isTextBlock(r)).map(r => ({ id: (r as any)._id || r.id, title: (r as any).title }))) ?? [];
 
   return (
     <>

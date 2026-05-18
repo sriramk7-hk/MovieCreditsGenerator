@@ -36,6 +36,8 @@ export function LivePreview({
   const reorderRole = useCreditsStore((s) => s.reorderRole);
   const setRoleLayout = useCreditsStore((s) => s.setRoleLayout);
   const toggleRoleLayout = useCreditsStore((s) => s.toggleRoleLayout);
+  const addScrollTextBlock = useCreditsStore((s) => s.addScrollTextBlock);
+  const addEntryTextBlock = useCreditsStore((s) => s.addEntryTextBlock);
   const template = customTemplate;
   const layout = customLayout;
 
@@ -278,6 +280,8 @@ export function LivePreview({
                   onRoleReorder={(draggedId, targetId, position) => reorderRole(draggedId, targetId, position)}
                   onRoleMakeInline={(roleId) => setRoleLayout(roleId, 'inline')}
                   onRoleToggleLayout={(roleId) => toggleRoleLayout(roleId)}
+                  onAddScrollTextBlock={addScrollTextBlock}
+                  onAddEntryTextBlock={addEntryTextBlock}
                   selectedCardElementId={selectedCardElementId}
                   onSelectCardElement={(id) => { setSelectedCardElementId(id); if (id) setSelectedFreeElement(null); }}
                   onMoveTextElement={(seqId, elId, x, y) => updateCardTextElement(seqId, elId, { x, y })}

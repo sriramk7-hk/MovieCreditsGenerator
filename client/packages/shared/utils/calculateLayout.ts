@@ -4,7 +4,7 @@
 //  server, and Remotion render-engine contexts.
 // ============================================================
 
-import type { CreditSchema } from '../types/credit.types';
+import { isTextBlock, type CreditSchema } from '../types/credit.types';
 import type { TemplateObject, LayoutResult } from '../types/template.types';
 import type { ElementOverride, VideoSequence } from '../types/project.types';
 import { buildOverrideMap, getOverride } from './resolveOverride';
@@ -80,7 +80,14 @@ export function calculateTotalHeight(
     total += spacing.departmentGap;
     // console.log(`[Layout] DEPT "${dept.name}" — +deptGap(${spacing.departmentGap}) → ${total}px  (roles: ${dept.roles.length})`);
 
-    for (const role of dept.roles) {
+    for (const item of dept.roles) {
+      if (isTextBlock(item)) {
+        // text block: estimate height as font size + top/bottom padding (12px each)
+        const tbFontSize = item.styleOverride?.fontSize ?? spacing.lineHeight * 0.6;
+        total += tbFontSize + 24;
+        continue;
+      }
+      const role = item;
       const beforeRole = total;
       total += spacing.roleGap;
 

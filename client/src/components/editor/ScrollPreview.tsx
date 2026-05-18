@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { CreditSchema } from '../../types/credit.types';
+import { CreditSchema, Role, isTextBlock } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
-import { getFontFamily } from '@/lib/fonts';
 import {
-  OverrideMap, getOverride, resolveStyle, fontWeightToNumber,
+  OverrideMap, getOverride,
 } from '@shared/utils/resolveOverride';
 import { offsetTransform, fixedAnchorStyle } from '@shared/utils/positionUtils';
 import { StyleOverride } from '@shared/types/project.types';
@@ -18,7 +17,74 @@ const FREE_EL_KEYFRAMES = `
   @keyframes sp-role-drop { 0% { background: rgba(255,200,50,0.22); box-shadow: 0 0 0 2px rgba(255,200,50,0.5); } 100% { background: transparent; box-shadow: none; } }
 `;
 
-type SelectedItem = { id: string; type: 'entry' | 'role' | 'dept' } | null;
+type SelectedItem = { id: string; type: 'entry' | 'role' | 'dept' | 'text-block' } | null;
+
+// ── InsertionZone — visible gap between roles when dragging a text block ──────
+function InsertionZone({
+  deptId,
+  afterIndex,
+  isActive,
+  dragActive,
+  minHeight = 0,
+  onDrop,
+  onEnter,
+  onLeave,
+}: {
+  deptId: string;
+  afterIndex: number;
+  isActive: boolean;
+  dragActive: boolean;
+  minHeight?: number;
+  onDrop: (deptId: string, afterIndex: number) => void;
+  onEnter: (zoneId: string) => void;
+  onLeave: () => void;
+}) {
+  const zoneId = `${deptId}::${afterIndex}`;
+  const height = isActive ? 64 : dragActive ? Math.max(minHeight, 44) : Math.max(minHeight, 4);
+  return (
+    <div
+      style={{
+        flex: '1 1 100%',
+        height,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        transition: 'height 0.12s ease, background 0.12s',
+        background: isActive ? 'rgba(255,215,0,0.07)' : dragActive ? 'rgba(255,215,0,0.02)' : 'transparent',
+        border: isActive ? '1px dashed rgba(255,215,0,0.45)' : dragActive ? '1px dashed rgba(255,215,0,0.15)' : '1px dashed transparent',
+        borderRadius: 4,
+        cursor: dragActive ? 'copy' : 'default',
+        pointerEvents: 'auto',
+        boxSizing: 'border-box',
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('application/x-scroll-text-block')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        onEnter(zoneId);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) onLeave();
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onDrop(deptId, afterIndex);
+      }}
+    >
+      {isActive && (
+        <span style={{ fontSize: 9, color: 'rgba(255,215,0,0.7)', letterSpacing: '0.08em', textTransform: 'uppercase', pointerEvents: 'none' }}>
+          + drop text block here
+        </span>
+      )}
+      {!isActive && dragActive && (
+        <span style={{ fontSize: 8, color: 'rgba(255,215,0,0.3)', letterSpacing: '0.06em', textTransform: 'uppercase', pointerEvents: 'none' }}>
+          ↓
+        </span>
+      )}
+    </div>
+  );
+}
 
 interface ScrollPreviewProps {
   schema: CreditSchema;
@@ -34,6 +100,8 @@ interface ScrollPreviewProps {
   onRoleReorder?: (draggedId: string, targetId: string, position: 'before' | 'after') => void;
   onRoleMakeInline?: (roleId: string) => void;
   onRoleToggleLayout?: (roleId: string) => void;
+  onAddScrollTextBlock?: (deptId: string, afterIndex: number) => void;
+  onAddEntryTextBlock?: (roleId: string, afterIndex: number) => void;
 }
 
 export function ScrollPreview({
@@ -50,7 +118,11 @@ export function ScrollPreview({
   onRoleReorder,
   onRoleMakeInline,
   onRoleToggleLayout,
+  onAddScrollTextBlock,
+  onAddEntryTextBlock,
 }: ScrollPreviewProps) {
+  const [textBlockDragActive, setTextBlockDragActive] = useState(false);
+  const [activeInsertionZone, setActiveInsertionZone] = useState<string | null>(null);
 
   // ── Image-entry drag ─────────────────────────────────────────────────────
   const imageDragRef = useRef<{
@@ -205,8 +277,29 @@ export function ScrollPreview({
   }
 
   // ── Scroll content ────────────────────────────────────────────────────────
+  function handleScrollDragOver(e: React.DragEvent) {
+    if (e.dataTransfer.types.includes('application/x-scroll-text-block')) {
+      setTextBlockDragActive(true);
+    }
+  }
+  function handleScrollDragLeave(e: React.DragEvent) {
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setTextBlockDragActive(false);
+      setActiveInsertionZone(null);
+    }
+  }
+  function handleScrollDrop() {
+    setTextBlockDragActive(false);
+    setActiveInsertionZone(null);
+  }
+
   const scrollContent = (
-    <div style={{ position: 'absolute', width: '100%', top: '100%', transform: `translateY(-${currentY}px)`, textAlign: 'center', willChange: 'transform' }}>
+    <div
+      style={{ position: 'absolute', width: '100%', top: '100%', transform: `translateY(-${currentY}px)`, textAlign: 'center', willChange: 'transform' }}
+      onDragOver={handleScrollDragOver}
+      onDragLeave={handleScrollDragLeave}
+      onDrop={handleScrollDrop}
+    >
       <div style={{ height: template.spacing.topPadding }} />
       {schema.departments.map((dept, deptIdx) => {
         const deptOverride = getOverride(overrideMap, 'department', dept._id || dept.id);
@@ -216,7 +309,47 @@ export function ScrollPreview({
           <div key={deptIdx} style={{ position: 'relative', ...offsetTransform(deptOverride) }}>
             <div style={{ height: template.spacing.departmentGap }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
-              {dept.roles.map((role, roleIdx) => {
+              {dept.roles.map((item, itemIdx) => {
+                const dId = dept._id || dept.id || '';
+                const itemId = (item as any)._id || item.id || '';
+                const roleGap = template.spacing.roleGap;
+                // zone before this item: afterIndex = itemIdx - 1
+                const zoneId = `${dId}::${itemIdx - 1}`;
+
+                // ── Text Block ─────────────────────────────────────────────
+                if (isTextBlock(item)) {
+                  const isSelected = selectedItem?.id === itemId && selectedItem?.type === 'text-block';
+                  return (
+                    <React.Fragment key={itemIdx}>
+                      <InsertionZone
+                        deptId={dId} afterIndex={itemIdx - 1}
+                        isActive={textBlockDragActive && activeInsertionZone === zoneId}
+                        dragActive={textBlockDragActive}
+                        minHeight={itemIdx === 0 ? 0 : roleGap}
+                        onDrop={(did, ai) => { onAddScrollTextBlock?.(did, ai); setTextBlockDragActive(false); setActiveInsertionZone(null); }}
+                        onEnter={setActiveInsertionZone}
+                        onLeave={() => setActiveInsertionZone(null)}
+                      />
+                      <div
+                        style={{
+                          flex: '1 1 100%',
+                          padding: '12px 0',
+                          pointerEvents: 'auto',
+                          cursor: 'pointer',
+                          outline: isSelected ? '2px dashed var(--gold-40)' : 'none',
+                          outlineOffset: 4,
+                          ...buildTextEffectStyle(item.styleOverride ?? {}, { projectTextColor: template.colors.entryName }),
+                        }}
+                        onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: itemId, type: 'text-block' }); }}
+                      >
+                        {item.textContent || <span style={{ opacity: 0.35, fontSize: 12, fontStyle: 'italic' }}>(empty text block)</span>}
+                      </div>
+                    </React.Fragment>
+                  );
+                }
+
+                // ── Regular Role ───────────────────────────────────────────
+                const role = item as Role;
                 const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
                 if (roleOverride?.isFixed) return null;
                 const isInline      = role.layoutType === 'inline';
@@ -225,159 +358,201 @@ export function ScrollPreview({
                 const titlePos      = roleOverride?.roleTitlePosition ?? template.layout.roleTitlePosition ?? 'top';
                 const titleColWidth = 50;
 
-
-
                 const roleId = role._id || role.id || '';
                 const isDraggingThisRole = roleDragId === roleId;
                 const isRoleSelectedBorder = selectedItem?.id === roleId && selectedItem?.type === 'role';
                 const dropPos = roleDropTarget?.id === roleId ? roleDropTarget!.position : null;
+
+                // Don't render an InsertionZone between two consecutive inline roles —
+                // it has flex: '1 1 100%' which would force each inline role onto its own row.
+                const prevItem = itemIdx > 0 ? dept.roles[itemIdx - 1] : null;
+                const prevIsInline = prevItem && !isTextBlock(prevItem) && (prevItem as Role).layoutType === 'inline';
+                const showInsertionZone = !(isInline && prevIsInline);
+
                 return (
-                  <div
-                    key={roleIdx}
-                    ref={(el) => { if (el) roleBlockRefs.current.set(roleId, el); else roleBlockRefs.current.delete(roleId); }}
-                    style={{
-                      marginBottom: template.spacing.roleGap,
-                      flex: isInline ? '1 1 0' : '1 1 100%',
-                      padding: isInline ? '0 20px' : 0,
-                      ...offsetTransform(roleOverride),
-                      position: 'relative',
-                      border: `1px dashed ${isDraggingThisRole ? 'transparent' : isRoleSelectedBorder ? 'rgba(255,215,0,0.5)' : 'transparent'}`,
-                      borderRadius: 4,
-                      opacity: isDraggingThisRole ? 0.35 : 1,
-                      transition: 'opacity 0.15s, border-color 0.15s',
-                      animation: justDroppedRoleId === roleId ? 'sp-role-drop 0.4s ease-out' : undefined,
-                    }}
-                  >
-                    {dropPos === 'before' && (
-                      <div style={{ position: 'absolute', top: -2, left: 0, right: 0, height: 3, background: 'var(--gold-40)', borderRadius: 2, zIndex: 50, pointerEvents: 'none' }} />
+                  <React.Fragment key={itemIdx}>
+                    {showInsertionZone && (
+                      <InsertionZone
+                        deptId={dId} afterIndex={itemIdx - 1}
+                        isActive={textBlockDragActive && activeInsertionZone === zoneId}
+                        dragActive={textBlockDragActive}
+                        minHeight={itemIdx === 0 ? 0 : roleGap}
+                        onDrop={(did, ai) => { onAddScrollTextBlock?.(did, ai); setTextBlockDragActive(false); setActiveInsertionZone(null); }}
+                        onEnter={setActiveInsertionZone}
+                        onLeave={() => setActiveInsertionZone(null)}
+                      />
                     )}
-                    {dropPos === 'after' && (
-                      <div style={{ position: 'absolute', bottom: -2, left: 0, right: 0, height: 3, background: 'var(--gold-40)', borderRadius: 2, zIndex: 50, pointerEvents: 'none' }} />
-                    )}
-                    {dropPos === 'inline' && (
-                      <div style={{ position: 'absolute', inset: 0, border: '2px solid var(--gold-40)', borderRadius: 4, background: 'rgba(255,200,50,0.08)', zIndex: 50, pointerEvents: 'none' }} />
-                    )}
-                    {dropPos === 'cross-dept-error' && (
-                      <div style={{ position: 'absolute', inset: 0, border: '2px solid rgba(255,80,80,0.75)', borderRadius: 4, background: 'rgba(255,50,50,0.08)', zIndex: 50, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <span style={{ color: 'rgba(255,120,120,0.95)', fontSize: 11, fontFamily: 'monospace', background: 'rgba(0,0,0,0.65)', padding: '2px 8px', borderRadius: 3 }}>Same dept only</span>
-                      </div>
-                    )}
-                    {(() => {
-                      const isRoleSelected = selectedItem?.id === roleId && selectedItem?.type === 'role';
-                      const colGap = template.spacing.titleEntryGap ?? template.spacing.entryGap;
+                    <div
+                      ref={(el) => { if (el) roleBlockRefs.current.set(roleId, el); else roleBlockRefs.current.delete(roleId); }}
+                      style={{
+                        flex: isInline ? '1 1 0' : '1 1 100%',
+                        padding: isInline ? '0 20px' : 0,
+                        ...offsetTransform(roleOverride),
+                        position: 'relative',
+                        border: `1px dashed ${isDraggingThisRole ? 'transparent' : isRoleSelectedBorder ? 'rgba(255,215,0,0.5)' : 'transparent'}`,
+                        borderRadius: 4,
+                        opacity: isDraggingThisRole ? 0.35 : 1,
+                        transition: 'opacity 0.15s, border-color 0.15s',
+                        animation: justDroppedRoleId === roleId ? 'sp-role-drop 0.4s ease-out' : undefined,
+                      }}
+                    >
+                      {dropPos === 'before' && (
+                        <div style={{ position: 'absolute', top: -2, left: 0, right: 0, height: 3, background: 'var(--gold-40)', borderRadius: 2, zIndex: 50, pointerEvents: 'none' }} />
+                      )}
+                      {dropPos === 'after' && (
+                        <div style={{ position: 'absolute', bottom: -2, left: 0, right: 0, height: 3, background: 'var(--gold-40)', borderRadius: 2, zIndex: 50, pointerEvents: 'none' }} />
+                      )}
+                      {dropPos === 'inline' && (
+                        <div style={{ position: 'absolute', inset: 0, border: '2px solid var(--gold-40)', borderRadius: 4, background: 'rgba(255,200,50,0.08)', zIndex: 50, pointerEvents: 'none' }} />
+                      )}
+                      {dropPos === 'cross-dept-error' && (
+                        <div style={{ position: 'absolute', inset: 0, border: '2px solid rgba(255,80,80,0.75)', borderRadius: 4, background: 'rgba(255,50,50,0.08)', zIndex: 50, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <span style={{ color: 'rgba(255,120,120,0.95)', fontSize: 11, fontFamily: 'monospace', background: 'rgba(0,0,0,0.65)', padding: '2px 8px', borderRadius: 3 }}>Same dept only</span>
+                        </div>
+                      )}
+                      {(() => {
+                        const isRoleSelected = selectedItem?.id === roleId && selectedItem?.type === 'role';
+                        const colGap = template.spacing.titleEntryGap ?? template.spacing.entryGap;
 
-                      // Shared: base title text styles (same fonts/colors for both layouts)
-                      const baseTitleStyle: React.CSSProperties = {
-                        pointerEvents: 'auto',
-                        cursor: isDraggingThisRole ? 'grabbing' : 'grab',
-                        outline: isRoleSelected ? '2px dashed var(--gold-40)' : 'none',
-                        outlineOffset: 4,
-                        userSelect: 'none',
-                        ...buildTextEffectStyle({ ...template.fonts.roleTitle, ...roleOverride }, {
-                          projectTextColor: template.colors.roleTitle
-                        }),
-                      };
+                        const baseTitleStyle: React.CSSProperties = {
+                          pointerEvents: 'auto',
+                          cursor: isDraggingThisRole ? 'grabbing' : 'grab',
+                          outline: isRoleSelected ? '2px dashed var(--gold-40)' : 'none',
+                          outlineOffset: 4,
+                          userSelect: 'none',
+                          ...buildTextEffectStyle({ ...template.fonts.roleTitle, ...roleOverride }, {
+                            projectTextColor: template.colors.roleTitle
+                          }),
+                        };
 
-                      // Shared: per-entry row renderer (alignLeft controls justifyContent)
-                      const renderEntryRow = (entry: typeof role.entries[0], idx: number, alignLeft: boolean) => {
-                        const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
-                        if (entryOverride?.isFixed) return null;
-                        const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
+                        const renderEntryRow = (entry: typeof role.entries[0], idx: number, alignLeft: boolean) => {
+                          // entry-level text block
+                          if (isTextBlock(entry)) {
+                            const blockId = (entry as any)._id || entry.id || '';
+                            const isSelected = selectedItem?.id === blockId && selectedItem?.type === 'text-block';
+                            return (
+                              <div key={idx} style={{ flex: '1 1 100%', padding: '8px 0', pointerEvents: 'auto', cursor: 'pointer', outline: isSelected ? '2px dashed var(--gold-40)' : 'none', outlineOffset: 4, ...buildTextEffectStyle({ ...template.fonts.entryName, ...(entry as any).styleOverride ?? {} }, { projectTextColor: template.colors.entryName }) }}
+                                onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: blockId, type: 'text-block' }); }}>
+                                {(entry as any).textContent || <span style={{ opacity: 0.35, fontStyle: 'italic' }}>(empty text block)</span>}
+                              </div>
+                            );
+                          }
 
-                        if (entry.type === 'image' && entry.imageUrl) {
+                          const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
+                          if (entryOverride?.isFixed) return null;
+                          const realEntries = role.entries.filter(e => !isTextBlock(e));
+                          const realIdx = realEntries.indexOf(entry as any);
+                          const isLastInRow = (realIdx + 1) % roleCols === 0 || (realIdx + 1) === realEntries.length;
+
+                          if ((entry as any).type === 'image' && (entry as any).imageUrl) {
+                            return (
+                              <React.Fragment key={idx}>
+                                {renderImageEntry(entry, entryOverride, template.imageStyle)}
+                                {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
+                              </React.Fragment>
+                            );
+                          }
+
+                          const charStyle: React.CSSProperties = {
+                            ...buildTextEffectStyle({
+                              ...(template.fonts.characterName || template.fonts.entryName), ...entryOverride
+                            }, { projectTextColor: template.colors.characterName }),
+                          };
+
+                          const textNode = (
+                            <div style={{
+                              display: 'flex', alignItems: 'baseline',
+                              justifyContent: alignLeft ? 'flex-start' : 'center',
+                              gap: 12,
+                              ...buildTextEffectStyle({ ...template.fonts.entryName, ...entryOverride }, { projectTextColor: template.colors.entryName }),
+                            }}>
+                              {roleCharPos === 'left' && entry.characterName && <span style={charStyle}>{entry.characterName}</span>}
+                              <span>{entry.name}</span>
+                              {roleCharPos !== 'left' && entry.characterName && <span style={charStyle}>{entry.characterName}</span>}
+                            </div>
+                          );
+
+                          const entryId = entry._id || entry.id || '';
+                          const isEntrySelected = selectedItem?.id === entryId && selectedItem?.type === 'entry';
                           return (
                             <React.Fragment key={idx}>
-                              {renderImageEntry(entry, entryOverride, template.imageStyle)}
+                              <div
+                                style={{ width: roleCols > 1 ? `calc(${100 / roleCols}% - ${template.spacing.entryGap}px)` : '100%', height: template.spacing.lineHeight, lineHeight: `${template.spacing.lineHeight}px`, marginRight: roleCols > 1 && !isLastInRow ? template.spacing.entryGap : 0, pointerEvents: 'auto', cursor: 'pointer', outline: isEntrySelected ? '2px dashed var(--gold-40)' : 'none', outlineOffset: 4, ...offsetTransform(entryOverride) }}
+                                onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: entryId, type: 'entry' }); }}
+                              >
+                                {textNode}
+                              </div>
                               {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
                             </React.Fragment>
                           );
-                        }
-
-                        const charStyle: React.CSSProperties = {
-                          ...buildTextEffectStyle({ 
-                            ...(template.fonts.characterName || template.fonts.entryName), ...entryOverride 
-                          }, { projectTextColor: template.colors.characterName }),
                         };
 
-                        const textNode = (
-                          <div style={{
-                            display: 'flex', alignItems: 'baseline',
-                            justifyContent: alignLeft ? 'flex-start' : 'center',
-                            gap: 12,
-                            ...buildTextEffectStyle({ ...template.fonts.entryName, ...entryOverride }, { projectTextColor: template.colors.entryName }),
-                          }}>
-                            {roleCharPos === 'left' && entry.characterName && <span style={charStyle}>{entry.characterName}</span>}
-                            <span>{entry.name}</span>
-                            {roleCharPos !== 'left' && entry.characterName && <span style={charStyle}>{entry.characterName}</span>}
-                          </div>
-                        );
+                        if (titlePos === 'left') {
+                          return (
+                            <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', width: '100%', textAlign: 'left' }}>
+                              <div style={{ width: `${titleColWidth}%`, flexShrink: 0, paddingRight: colGap, boxSizing: 'border-box' }}>
+                                {role.title ? (
+                                  <div style={{ ...baseTitleStyle, textAlign: 'right' }}
+                                    onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}
+                                    onDoubleClick={(e) => { e.stopPropagation(); onRoleToggleLayout?.(roleId); }}>
+                                    {role.title}
+                                  </div>
+                                ) : (
+                                  <div style={{ height: 18, display: 'flex', justifyContent: 'flex-start', alignItems: 'center', pointerEvents: 'auto', cursor: isDraggingThisRole ? 'grabbing' : 'grab', color: 'rgba(255,215,0,0.35)', fontSize: 10, userSelect: 'none', letterSpacing: 3 }}
+                                    onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}>
+                                    ⠿⠿
+                                  </div>
+                                )}
+                              </div>
+                              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', alignContent: 'flex-start', textAlign: 'left' }}>
+                                {role.entries.map((entry, idx) => renderEntryRow(entry, idx, true))}
+                              </div>
+                            </div>
+                          );
+                        }
 
-                        const entryId = entry._id || entry.id || '';
-                        const isEntrySelected = selectedItem?.id === entryId && selectedItem?.type === 'entry';
                         return (
-                          <React.Fragment key={idx}>
-                            <div
-                              style={{ width: roleCols > 1 ? `calc(${100 / roleCols}% - ${template.spacing.entryGap}px)` : '100%', height: template.spacing.lineHeight, lineHeight: `${template.spacing.lineHeight}px`, marginRight: roleCols > 1 && !isLastInRow ? template.spacing.entryGap : 0, pointerEvents: 'auto', cursor: 'pointer', outline: isEntrySelected ? '2px dashed var(--gold-40)' : 'none', outlineOffset: 4, ...offsetTransform(entryOverride) }}
-                              onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: entryId, type: 'entry' }); }}
-                            >
-                              {textNode}
+                          <>
+                            {role.title ? (
+                              <div style={{ ...baseTitleStyle, height: template.spacing.lineHeight, marginBottom: colGap }}
+                                onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}
+                                onDoubleClick={(e) => { e.stopPropagation(); onRoleToggleLayout?.(roleId); }}>
+                                {role.title}
+                              </div>
+                            ) : (
+                              <div style={{ height: 18, display: 'flex', justifyContent: 'center', alignItems: 'center', pointerEvents: 'auto', cursor: isDraggingThisRole ? 'grabbing' : 'grab', color: 'rgba(255,215,0,0.35)', fontSize: 10, userSelect: 'none', letterSpacing: 3 }}
+                                onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}>
+                                ⠿⠿
+                              </div>
+                            )}
+                            <InsertionZone
+                              deptId={roleId} afterIndex={-1}
+                              isActive={textBlockDragActive && activeInsertionZone === `${roleId}::-1`}
+                              dragActive={textBlockDragActive}
+                              minHeight={0}
+                              onDrop={(_rid, ai) => { onAddEntryTextBlock?.(roleId, ai); setTextBlockDragActive(false); setActiveInsertionZone(null); }}
+                              onEnter={setActiveInsertionZone}
+                              onLeave={() => setActiveInsertionZone(null)}
+                            />
+                            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: roleCols > 1 ? '85%' : '100%', margin: '0 auto' }}>
+                              {role.entries.map((entry, idx) => renderEntryRow(entry, idx, false))}
                             </div>
-                            {isLastInRow && <div style={{ width: '100%', height: template.spacing.entryGap }} />}
-                          </React.Fragment>
+                          </>
                         );
-                      };
-
-                      // ── LEFT LAYOUT ──────────────────────────────────────────────────────
-                      if (titlePos === 'left') {
-                        return (
-                          <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', width: '100%', textAlign: 'left' }}>
-                            {/* Title column */}
-                            <div style={{ width: `${titleColWidth}%`, flexShrink: 0, paddingRight: colGap, boxSizing: 'border-box' }}>
-                              {role.title ? (
-                                <div style={{ ...baseTitleStyle, textAlign: 'right' }}
-                                  onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}
-                                  onDoubleClick={(e) => { e.stopPropagation(); onRoleToggleLayout?.(roleId); }}>
-                                  {role.title}
-                                </div>
-                              ) : (
-                                <div style={{ height: 18, display: 'flex', justifyContent: 'flex-start', alignItems: 'center', pointerEvents: 'auto', cursor: isDraggingThisRole ? 'grabbing' : 'grab', color: 'rgba(255,215,0,0.35)', fontSize: 10, userSelect: 'none', letterSpacing: 3 }}
-                                  onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}>
-                                  ⠿⠿
-                                </div>
-                              )}
-                            </div>
-                            {/* Entries column */}
-                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', alignContent: 'flex-start', textAlign: 'left' }}>
-                              {role.entries.map((entry, idx) => renderEntryRow(entry, idx, true))}
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      // ── TOP LAYOUT ───────────────────────────────────────────────────────
-                      return (
-                        <>
-                          {role.title ? (
-                            <div style={{ ...baseTitleStyle, height: template.spacing.lineHeight, marginBottom: colGap }}
-                              onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}
-                              onDoubleClick={(e) => { e.stopPropagation(); onRoleToggleLayout?.(roleId); }}>
-                              {role.title}
-                            </div>
-                          ) : (
-                            <div style={{ height: 18, display: 'flex', justifyContent: 'center', alignItems: 'center', pointerEvents: 'auto', cursor: isDraggingThisRole ? 'grabbing' : 'grab', color: 'rgba(255,215,0,0.35)', fontSize: 10, userSelect: 'none', letterSpacing: 3 }}
-                              onPointerDown={(e) => handleRoleTitlePointerDown(e, roleId)}>
-                              ⠿⠿
-                            </div>
-                          )}
-                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: roleCols > 1 ? '85%' : '100%', margin: '0 auto' }}>
-                            {role.entries.map((entry, idx) => renderEntryRow(entry, idx, false))}
-                          </div>
-                        </>
-                      )
-                    })()}
-                  </div>
-                )
+                      })()}
+                    </div>
+                  </React.Fragment>
+                );
               })}
+              <InsertionZone
+                deptId={dept._id || dept.id || ''} afterIndex={dept.roles.length - 1}
+                isActive={textBlockDragActive && activeInsertionZone === `${dept._id || dept.id || ''}::${dept.roles.length - 1}`}
+                dragActive={textBlockDragActive}
+                minHeight={dept.roles.length === 0 ? 0 : template.spacing.roleGap}
+                onDrop={(did, ai) => { onAddScrollTextBlock?.(did, ai); setTextBlockDragActive(false); setActiveInsertionZone(null); }}
+                onEnter={setActiveInsertionZone}
+                onLeave={() => setActiveInsertionZone(null)}
+              />
             </div>
           </div>
         );
@@ -405,7 +580,9 @@ export function ScrollPreview({
       );
     }
 
-    dept.roles.forEach((role) => {
+    dept.roles.forEach((item) => {
+      if (isTextBlock(item as any)) return;
+      const role = item as Role;
       const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
       const roleId = role._id || role.id || '';
 
@@ -414,7 +591,7 @@ export function ScrollPreview({
           <div key={`fixed-role-${roleId}`} style={fixedAnchorStyle(roleOverride)}>
             <div style={{
 
-              ...buildTextEffectStyle({ ...template.fonts.roleTitle,  ...roleOverride }, { projectTextColor: template.colors.roleTitle }) 
+              ...buildTextEffectStyle({ ...template.fonts.roleTitle,  ...roleOverride }, { projectTextColor: template.colors.roleTitle })
             }}>
               {role.title}
             </div>
@@ -423,20 +600,22 @@ export function ScrollPreview({
       }
 
       role.entries.forEach((entry) => {
-        const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
-        const entryId = entry._id || entry.id || '';
+        if (isTextBlock(entry as any)) return;
+        const ce = entry as import('../../types/credit.types').CreditEntry;
+        const entryOverride = getOverride(overrideMap, 'entry', ce._id || ce.id);
+        const entryId = ce._id || ce.id || '';
 
         if (!entryOverride?.isFixed) return;
         const textNode = <div style={{
 
                             ...buildTextEffectStyle({ ...template.fonts.entryName,  ...entryOverride }, { projectTextColor: template.colors.entryName }) 
                           }}>
-                            {entry.name}
+                            {ce.name}
                           </div>;
         overlayNodes.push(
           <div key={`fixed-entry-${entryId}`} style={fixedAnchorStyle(entryOverride)}>
-            {entry.type === 'image' && entry.imageUrl
-              ? renderImageEntry(entry, entryOverride, template.imageStyle)
+            {ce.type === 'image' && ce.imageUrl
+              ? renderImageEntry(ce, entryOverride, template.imageStyle)
               : textNode}
           </div>
         );

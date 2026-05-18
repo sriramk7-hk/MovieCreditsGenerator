@@ -33,6 +33,8 @@ interface SequencePreviewProps {
   onMoveFreeElement?: (seqId: string, elId: string, x: number, y: number) => void;
   onResizeFreeElement?: (seqId: string, elId: string, w: number, h: number, x: number, y: number) => void;
   onDropImage?: (seqId: string, url: string, x: number, y: number) => void;
+  onAddScrollTextBlock?: (deptId: string, afterIndex: number) => void;
+  onAddEntryTextBlock?: (roleId: string, afterIndex: number) => void;
 }
 
 interface ComputedSegment {
@@ -66,12 +68,14 @@ export function SequencePreview({
   onRoleReorder,
   onRoleMakeInline,
   onRoleToggleLayout,
+  onAddEntryTextBlock,
   selectedCardElementId,
   onSelectCardElement,
   onMoveTextElement,
   onMoveFreeElement,
   onResizeFreeElement,
   onDropImage,
+  onAddScrollTextBlock,
 }: SequencePreviewProps) {
   const computedSegments = useComputedSegments(sequences);
 
@@ -118,6 +122,8 @@ export function SequencePreview({
         onRoleReorder={onRoleReorder}
         onRoleMakeInline={onRoleMakeInline}
         onRoleToggleLayout={onRoleToggleLayout}
+        onAddScrollTextBlock={onAddScrollTextBlock}
+        onAddEntryTextBlock={onAddEntryTextBlock}
       />
     );
   }

@@ -4,6 +4,7 @@ import { useCreditsStore } from '../../store/creditsStore';
 import { useProjectStore } from '../../store/projectStore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { isTextBlock, type Role } from '@shared/types/credit.types';
 
 export function CreditFlowModal({ onClose }: { onClose: () => void }) {
   const { schema, moveItem, addDepartment, addRole, addEntry } = useCreditsStore();
@@ -64,7 +65,7 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
             </div>
 
             <div className="scroll-area" style={{ display: 'flex', flexWrap: 'wrap', gap: 24, marginTop: 12, maxHeight: dept.roles.length > 3 ? 400 : 'none', overflowY: 'auto', paddingRight: dept.roles.length > 3 ? 12 : 0 }}>
-              {dept.roles.map((role) => (
+              {(dept.roles.filter(r => !isTextBlock(r)) as Role[]).map((role) => (
                 <div
                   key={role._id || role.id}
                   draggable

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
-import { Department } from '@shared/types/credit.types';
+import { Department, isTextBlock } from '@shared/types/credit.types';
 import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
 import { TemplateObject } from '@shared/types/template.types';
 import { FontLoader, getFontFamily } from '../components/FontLoader';
@@ -51,8 +51,14 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
     overrideMap.department.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
     overrideMap.role.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
     overrideMap.entry.forEach((o) => { if (o.fontFamily) set.add(o.fontFamily); });
+    // Collect fonts from inline text blocks (stored on the data, not in overrideMap)
+    departments.forEach(dept =>
+      dept.roles.forEach(item => {
+        if (isTextBlock(item) && item.styleOverride?.fontFamily) set.add(item.styleOverride.fontFamily!);
+      })
+    );
     return Array.from(set);
-  }, [fonts, overrideMap]);
+  }, [fonts, overrideMap, departments]);
 
   const translateY = height - (frame * scrollSpeed) / fps;
   const defaultColumns = columns || layout.columns || 1;
@@ -77,7 +83,9 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
       );
     }
 
-    dept.roles.forEach((role) => {
+    dept.roles.forEach((item) => {
+      if (isTextBlock(item)) return; // text blocks have no fixed-element overrides
+      const role = item;
       const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
 
       if (roleOverride?.isFixed) {
@@ -96,6 +104,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
       }
 
       role.entries.forEach((entry) => {
+        if (isTextBlock(entry as any)) return;
         const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
 
         if (!entryOverride?.isFixed) return;
@@ -136,7 +145,22 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
             <div key={dept._id || dept.id} style={{ position: 'relative', ...offsetTransform(deptOverride) }}>
               <div style={{ height: spacing.departmentGap }} />
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
-                {dept.roles.map((role) => {
+                {dept.roles.map((item) => {
+                  // ── Text Block ─────────────────────────────────────────────
+                  if (isTextBlock(item)) {
+                    return (
+                      <div key={item._id || item.id} style={{
+                        flex: '1 1 100%',
+                        padding: '12px 0',
+                        ...buildTextEffectStyle({ ...fonts.entryName, ...item.styleOverride ?? {} }, { projectTextColor: colors.entryName }),
+                      }}>
+                        {item.textContent}
+                      </div>
+                    );
+                  }
+
+                  // ── Regular Role ───────────────────────────────────────────
+                  const role = item;
                   const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
                   if (roleOverride?.isFixed) return null;
                   const isInline    = role.layoutType === 'inline';
@@ -155,10 +179,20 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                   };
 
                   // Shared: render all entry rows for this role
+                  const realEntries = role.entries.filter((e: any) => !isTextBlock(e));
                   const renderEntries = () => role.entries.map((entry, idx) => {
+                    if (isTextBlock(entry as any)) {
+                      const blk = entry as any;
+                      return (
+                        <div key={idx} style={{ flex: '1 1 100%', padding: '12px 0', ...buildTextEffectStyle({ ...fonts.entryName, ...blk.styleOverride ?? {} }, { projectTextColor: colors.entryName }) }}>
+                          {blk.textContent}
+                        </div>
+                      );
+                    }
                     const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
                     if (entryOverride?.isFixed) return null;
-                    const isLastInRow = (idx + 1) % roleCols === 0 || (idx + 1) === role.entries.length;
+                    const realIdx = realEntries.indexOf(entry as any);
+                    const isLastInRow = (realIdx + 1) % roleCols === 0 || (realIdx + 1) === realEntries.length;
                     const isTitleLeft = titlePos === 'left'
 
                     if (entry.type === 'image' && entry.imageUrl) {

@@ -32,7 +32,7 @@ function resolveTextContent(el: CardTextElement, departments: Department[]): str
     const role = dept.roles.find(r => (r._id || r.id) === el.roleId);
     if (!role) continue;
     if (el.isRoleTitle) return role.title;
-    return role.entries.map(e => e.name).join('\n');
+    return role.entries.filter((e: any) => e.itemType !== 'text-block').map((e: any) => e.name).join('\n');
   }
   return el.text;
 }

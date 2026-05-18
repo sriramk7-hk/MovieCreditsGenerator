@@ -10,10 +10,13 @@ import { generateObjectId } from '@shared/utils/positionUtils';
 const PX_PER_SECOND = 8;
 const MIN_DURATION  = 0.5;
 const LABEL_W       = 60;
-const RULER_H       = 24;
+const RULER_H       = 14;
 const SEQ_TRACK_H   = 52;
 const FREE_TRACK_H  = 36;
 const DROP_ZONE_H   = 28;
+const BODY_MAX_H    = RULER_H + DROP_ZONE_H + SEQ_TRACK_H + 4 * FREE_TRACK_H; // cap before vertical scroll
+const EDGE_ZONE     = 60;   // px from left/right edge to trigger auto-scroll
+const MAX_SCROLL_SPD = 14;  // px per animation frame at full speed
 
 const TYPE_META: Record<SequenceType, { bg: string; border: string; label: string; textColor: string }> = {
   'card':         { bg: 'rgba(255,215,0,0.12)',   border: 'rgba(255,215,0,0.4)',    label: 'Card',    textColor: 'var(--gold-20)' },
@@ -148,6 +151,8 @@ export function TimelineEditor({
   const dragIdRef      = useRef<string | null>(null);
   const dropIdxRef     = useRef<number | null>(null);
   const isResizingRef  = useRef(false);
+  const edgeRafRef     = useRef<number | undefined>(undefined);
+  const edgeMouseXRef  = useRef(0);
 
   const timelineWidth = Math.max(totalDuration * PX_PER_SECOND, 480) + 80;
   const seqsContentWidth = useMemo(
@@ -187,13 +192,37 @@ export function TimelineEditor({
     return Math.max(0, Math.min(totalDuration, (clientX - rect.left + el.scrollLeft) / PX_PER_SECOND));
   }
 
+  // ── Edge auto-scroll (fires during any drag) ──────────────────────────────
+
+  function startEdgeAutoScroll() {
+    stopEdgeAutoScroll();
+    function tick() {
+      const el = scrollRef.current;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        const rel  = edgeMouseXRef.current - rect.left;
+        let spd = 0;
+        if (rel < EDGE_ZONE)              spd = -Math.ceil(MAX_SCROLL_SPD * (1 - rel / EDGE_ZONE));
+        else if (rel > rect.width - EDGE_ZONE) spd = Math.ceil(MAX_SCROLL_SPD * (1 - (rect.width - rel) / EDGE_ZONE));
+        if (spd !== 0) el.scrollLeft = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, el.scrollLeft + spd));
+      }
+      edgeRafRef.current = requestAnimationFrame(tick);
+    }
+    edgeRafRef.current = requestAnimationFrame(tick);
+  }
+
+  function stopEdgeAutoScroll() {
+    if (edgeRafRef.current !== undefined) { cancelAnimationFrame(edgeRafRef.current); edgeRafRef.current = undefined; }
+  }
+
   // ── Playhead drag ─────────────────────────────────────────────────────────
 
   function handlePlayheadMouseDown(e: React.MouseEvent) {
     e.preventDefault(); e.stopPropagation();
     if (isPlaying) setIsPlaying(false);
-    function onMove(ev: MouseEvent) { setElapsed(getSeekTime(ev.clientX)); }
-    function onUp() { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    function onMove(ev: MouseEvent) { edgeMouseXRef.current = ev.clientX; setElapsed(getSeekTime(ev.clientX)); }
+    function onUp() { stopEdgeAutoScroll(); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    startEdgeAutoScroll();
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   }
@@ -208,9 +237,11 @@ export function TimelineEditor({
     const startX = e.clientX;
     const startDur = seq.durationInSeconds;
     function onMove(ev: MouseEvent) {
+      edgeMouseXRef.current = ev.clientX;
       updateSequence(id, { durationInSeconds: Math.max(MIN_DURATION, Math.round((startDur + (ev.clientX - startX) / PX_PER_SECOND) * 2) / 2) });
     }
-    function onUp() { isResizingRef.current = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    function onUp() { isResizingRef.current = false; stopEdgeAutoScroll(); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    startEdgeAutoScroll();
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   }
@@ -224,6 +255,7 @@ export function TimelineEditor({
     const startDur = seq.durationInSeconds;
     const prevStartDur = prevSeq?.durationInSeconds ?? 0;
     function onMove(ev: MouseEvent) {
+      edgeMouseXRef.current = ev.clientX;
       const delta = Math.round(((ev.clientX - startX) / PX_PER_SECOND) * 2) / 2;
       if (prevSeq) {
         const clamped = Math.min(Math.max(delta, -(prevStartDur - MIN_DURATION)), startDur - MIN_DURATION);
@@ -233,7 +265,8 @@ export function TimelineEditor({
         updateSequence(id, { durationInSeconds: Math.max(MIN_DURATION, startDur - delta) });
       }
     }
-    function onUp() { isResizingRef.current = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    function onUp() { isResizingRef.current = false; stopEdgeAutoScroll(); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    startEdgeAutoScroll();
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   }
@@ -248,9 +281,11 @@ export function TimelineEditor({
     const startX = e.clientX;
     const origDur = el.durationInSeconds ?? Math.max(totalDuration - (el.startTime ?? 0), MIN_DURATION);
     function onMove(ev: MouseEvent) {
+      edgeMouseXRef.current = ev.clientX;
       updateFreeElement(id, { durationInSeconds: Math.max(MIN_DURATION, Math.round((origDur + (ev.clientX - startX) / PX_PER_SECOND) * 2) / 2) });
     }
-    function onUp() { isResizingRef.current = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    function onUp() { isResizingRef.current = false; stopEdgeAutoScroll(); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    startEdgeAutoScroll();
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   }
@@ -265,11 +300,13 @@ export function TimelineEditor({
     const origDur = el.durationInSeconds ?? Math.max(totalDuration - origStart, MIN_DURATION);
     const endTime = origStart + origDur;
     function onMove(ev: MouseEvent) {
+      edgeMouseXRef.current = ev.clientX;
       const snapped = Math.round(((ev.clientX - startX) / PX_PER_SECOND) * 2) / 2;
       const newStart = Math.max(0, Math.min(endTime - MIN_DURATION, origStart + snapped));
       updateFreeElement(id, { startTime: newStart, durationInSeconds: Math.max(MIN_DURATION, endTime - newStart) });
     }
-    function onUp() { isResizingRef.current = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    function onUp() { isResizingRef.current = false; stopEdgeAutoScroll(); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    startEdgeAutoScroll();
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   }
@@ -284,13 +321,16 @@ export function TimelineEditor({
     let moved = false;
     function onMove(ev: MouseEvent) {
       moved = true;
+      edgeMouseXRef.current = ev.clientX;
       updateFreeElement(id, { startTime: Math.max(0, origStart + Math.round(((ev.clientX - startX) / PX_PER_SECOND) * 2) / 2) });
     }
     function onUp() {
+      stopEdgeAutoScroll();
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
       if (!moved) { setSelectedSequenceId(null); setSelectedFreeElement(selectedFreeElementId === id ? null : id); }
     }
+    startEdgeAutoScroll();
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   }
@@ -327,7 +367,7 @@ export function TimelineEditor({
       const col = trackLabelsRef.current;
       if (!col) return;
       const rect = col.getBoundingClientRect();
-      const relY = ev.clientY - rect.top - RULER_H;
+      const relY = ev.clientY - rect.top + col.scrollTop - RULER_H;
       let cumY = 0;
       let insertIdx = effectiveLayerOrder.length;
       for (let i = 0; i < effectiveLayerOrder.length; i++) {
@@ -440,11 +480,11 @@ export function TimelineEditor({
       {/* ── Two-column body ───────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', overflow: 'hidden' }}>
 
-        {/* LEFT: fixed label column */}
-        <div ref={trackLabelsRef} style={{ width: LABEL_W, flexShrink: 0, borderRight: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column' }}>
+        {/* LEFT: fixed label column — overflow hidden, scrollTop synced from right */}
+        <div ref={trackLabelsRef} style={{ width: LABEL_W, flexShrink: 0, borderRight: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', overflow: 'hidden', maxHeight: BODY_MAX_H }}>
 
-          {/* ruler spacer */}
-          <div style={{ height: RULER_H, flexShrink: 0, borderBottom: '1px solid var(--border-subtle)' }} />
+          {/* ruler spacer — sticky to match ruler in right column */}
+          <div style={{ height: RULER_H, flexShrink: 0, borderBottom: '1px solid var(--border-subtle)', position: 'sticky', top: 0, background: 'var(--bg-elevated)', zIndex: 5 }} />
 
           {/* drop zone spacer — top of stack */}
           <div style={{ height: DROP_ZONE_H, flexShrink: 0, borderBottom: '1px solid var(--border-subtle)' }} />
@@ -502,13 +542,19 @@ export function TimelineEditor({
 
         </div>
 
-        {/* RIGHT: scrollable content column */}
-        <div ref={scrollRef} style={{ flex: 1, overflowX: 'auto', overflowY: 'hidden', position: 'relative' }}>
+        {/* RIGHT: scrollable content column — horizontal + vertical */}
+        <div
+          ref={scrollRef}
+          style={{ flex: 1, overflowX: 'auto', overflowY: 'auto', position: 'relative', maxHeight: BODY_MAX_H }}
+          onScroll={(e) => {
+            if (trackLabelsRef.current) trackLabelsRef.current.scrollTop = (e.currentTarget).scrollTop;
+          }}
+        >
           <div style={{ width: timelineWidth, position: 'relative' }}>
 
-            {/* Ruler */}
+            {/* Ruler — sticky so it stays visible while scrolling vertically */}
             <div
-              style={{ height: RULER_H, position: 'relative', borderBottom: '1px solid var(--border-subtle)', userSelect: 'none', cursor: 'crosshair' }}
+              style={{ height: RULER_H, position: 'sticky', top: 0, zIndex: 5, background: 'var(--bg-elevated)', borderBottom: '1px solid var(--border-subtle)', userSelect: 'none', cursor: 'crosshair' }}
               onClick={(e) => { setElapsed(getSeekTime(e.clientX)); if (isPlaying) setIsPlaying(false); }}
             >
               {ticks.map(({ time, isMajor }) => (

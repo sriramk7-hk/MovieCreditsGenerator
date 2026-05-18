@@ -48,7 +48,7 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({
 
         sequence.push({
           type: 'entry',
-          title: role.entries.map(e => e.name).join(' & '),
+          title: role.entries.filter((e: any) => e.itemType !== 'text-block').map((e: any) => e.name).join(' & '),
           subtitle: role.title,
           fontList,
           style: {

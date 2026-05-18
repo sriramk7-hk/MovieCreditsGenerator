@@ -51,7 +51,7 @@ export const HorizontalTicker: React.FC<HorizontalTickerProps> = ({
       const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
       fontSet.add(resolveStyle(roleOverride, 'fontFamily', template.fonts.roleTitle.family));
 
-      const entryNames = role.entries.map((entry) => {
+      const entryNames = role.entries.filter((e: any) => e.itemType !== 'text-block').map((entry) => {
         const entryOverride = getOverride(overrideMap, 'entry', entry._id || entry.id);
         fontSet.add(resolveStyle(entryOverride, 'fontFamily', template.fonts.entryName.family));
         return (

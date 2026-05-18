@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { CreditSchema } from '../../types/credit.types';
+import { CreditSchema, isTextBlock, type Role } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
 import { getFontFamily } from '@/lib/fonts';
 
@@ -40,7 +40,9 @@ export function HorizontalTickerPreview({
       //   </span>
       // );
 
-      dept.roles.forEach((role) => {
+      dept.roles.forEach((item) => {
+        if (isTextBlock(item)) return;
+        const role = item as Role;
         const entryNames = role.entries.map((entry) => (
           <span key={entry.id} style={{
             color: template.colors.entryName,

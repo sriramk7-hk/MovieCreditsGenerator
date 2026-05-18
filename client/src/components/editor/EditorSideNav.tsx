@@ -12,6 +12,7 @@ import { useCreditsStore } from '../../store/creditsStore';
 import { useProjectStore } from '../../store/projectStore';
 import { Button } from '@/components/ui/button';
 import { calculateCenteredYPositions } from '@shared/utils/calculateLayout';
+import { isTextBlock, type Role } from '@shared/types/credit.types';
 
 type Tab = 'credits' | 'templates' | 'uploads' | 'elements' | 'tools';
 
@@ -35,7 +36,7 @@ function CardToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
   const [showRolePicker, setShowRolePicker] = useState(false);
 
   const allRoles = schema?.departments.flatMap(d =>
-    d.roles.map(r => ({ id: r._id || r.id || '', title: r.title }))
+    d.roles.filter(r => !isTextBlock(r)).map(r => ({ id: (r as Role)._id || r.id || '', title: (r as Role).title }))
   ) ?? [];
 
   function genId() {
@@ -169,6 +170,57 @@ function CardToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
   );
 }
 
+// ── ScrollToolsPanel ───────────────────────────────────────────────────────────
+
+function ScrollToolsPanel() {
+  const { project, activeVideoId, selectedSequenceId } = useProjectStore();
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+  const activeSeq = activeVideo?.sequences?.find(s => s.id === selectedSequenceId);
+  const isScrollActive = activeSeq?.type === 'scroll';
+
+  const itemStyle: React.CSSProperties = {
+    display: 'flex', alignItems: 'center', gap: 10,
+    padding: '10px 14px',
+    background: 'var(--bg-elevated)',
+    border: '1px solid var(--border-subtle)',
+    borderRadius: 'var(--r-sm)',
+    cursor: 'grab',
+    fontSize: 13,
+    color: 'var(--text-primary)',
+    userSelect: 'none',
+  };
+
+  if (!isScrollActive) {
+    return (
+      <div style={{ padding: '16px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.6 }}>
+        Select a scroll sequence to add text blocks.
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <p style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
+        Scroll Elements
+      </p>
+      <div
+        draggable
+        style={itemStyle}
+        onDragStart={(e) => {
+          e.dataTransfer.setData('application/x-scroll-text-block', JSON.stringify({ type: 'text-block' }));
+          e.dataTransfer.effectAllowed = 'copy';
+        }}
+      >
+        <span style={{ fontSize: 16, color: 'var(--gold-40)' }}>¶</span>
+        <div>
+          <div style={{ fontWeight: 500 }}>Text Block</div>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Drag into scroll preview</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── EditorSideNav ─────────────────────────────────────────────────────────────
 
 export function EditorSideNav() {
@@ -272,7 +324,13 @@ export function EditorSideNav() {
                 {currentTab === 'templates' && <TemplateFinder />}
                 {currentTab === 'uploads' && <UploadsPanel />}
                 {currentTab === 'elements' && <ElementsPanel />}
-                {currentTab === 'tools' && <CardToolsPanel onSwitchTab={setActiveTab} />}
+                {currentTab === 'tools' && (
+                  <>
+                    <CardToolsPanel onSwitchTab={setActiveTab} />
+                    <div style={{ borderTop: '1px solid var(--border-subtle)', margin: '0 16px' }} />
+                    <ScrollToolsPanel />
+                  </>
+                )}
               </div>
             </div>
           </motion.div>

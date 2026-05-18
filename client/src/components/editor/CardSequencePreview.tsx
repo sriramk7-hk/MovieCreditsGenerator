@@ -176,10 +176,10 @@ export function CardSequencePreview({
   function resolveTextContent(el: CardTextElement): string {
     if (!el.roleId || !schema) return el.text;
     for (const dept of schema.departments) {
-      const role = dept.roles.find(r => (r._id || r.id) === el.roleId);
+      const role = dept.roles.find(r => (r as any).itemType !== 'text-block' && ((r as any)._id || r.id) === el.roleId);
       if (!role) continue;
-      if (el.isRoleTitle) return role.title;
-      return role.entries.map(e => e.name).join('\n');
+      if (el.isRoleTitle) return (role as any).title;
+      return (role as any).entries.map((e: any) => e.name).join('\n');
     }
     return el.text;
   }

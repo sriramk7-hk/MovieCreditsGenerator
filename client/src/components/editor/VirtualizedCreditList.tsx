@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
-import type { CreditSchema, Department, Role, CreditEntry } from '../../types/credit.types';
+import type { CreditSchema, Department, Role, CreditEntry, ScrollTextBlock } from '../../types/credit.types';
+import { isTextBlock } from '../../types/credit.types';
 import { useCreditsStore } from '../../store/creditsStore';
 import { Badge } from '@/components/ui/badge';
 import { FadedInput } from '@/components/ui/faded-input';
@@ -13,6 +14,7 @@ import { Plus, X, ChevronDown } from "lucide-react"
 type FlatItem =
   | { type: 'dept'; dept: Department }
   | { type: 'role'; role: Role }
+  | { type: 'text-block'; block: ScrollTextBlock }
   | { type: 'entry'; entry: CreditEntry };
 
 function flattenSchema(schema: CreditSchema, expandedDepts: Set<string>, expandedRoles: Set<string>): FlatItem[] {
@@ -20,18 +22,27 @@ function flattenSchema(schema: CreditSchema, expandedDepts: Set<string>, expande
   for (const dept of schema.departments) {
     items.push({ type: 'dept', dept });
     if (!expandedDepts.has(dept._id || dept.id)) continue;
-    for (const role of dept.roles) {
+    for (const item of dept.roles) {
+      if (isTextBlock(item)) {
+        items.push({ type: 'text-block', block: item });
+        continue;
+      }
+      const role = item as Role;
       items.push({ type: 'role', role });
       if (!expandedRoles.has(role._id || role.id)) continue;
-      for (const entry of role.entries) {
-        items.push({ type: 'entry', entry });
+      for (const e of role.entries) {
+        if (isTextBlock(e as any)) {
+          items.push({ type: 'text-block', block: e as unknown as ScrollTextBlock });
+        } else {
+          items.push({ type: 'entry', entry: e as CreditEntry });
+        }
       }
     }
   }
   return items;
 }
 
-const ITEM_HEIGHTS: Record<FlatItem['type'], number> = { dept: 56, role: 40, entry: 58 };
+const ITEM_HEIGHTS: Record<FlatItem['type'], number> = { dept: 56, role: 40, 'text-block': 40, entry: 58 };
 
 function getItemHeight(type: FlatItem['type']) {
   return ITEM_HEIGHTS[type];
@@ -122,7 +133,7 @@ function DeptRow({ dept, isSelected, isExpanded, hasOverride, onSelect, onAddRol
       />
       {!isExpanded && (
         <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0, marginLeft: 8 }}>
-          {dept.roles.length} {dept.roles.length === 1 ? 'role' : 'roles'}
+          {dept.roles.filter(r => !isTextBlock(r)).length} {dept.roles.filter(r => !isTextBlock(r)).length === 1 ? 'role' : 'roles'}
         </span>
       )}
       <span style={{ marginLeft: isExpanded ? 'auto' : 8, fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>Order {dept.order}</span>
@@ -185,7 +196,7 @@ function RoleRow({ role, isSelected, isExpanded, hasOverride, onSelect, onAddEnt
       >
         <ChevronDown size={12} />
       </button>
-      {role.entries.some(e => e.type === 'image') ? (
+      {role.entries.some(e => !isTextBlock(e as any) && (e as any).type === 'image') ? (
         <span style={{ flex: 1, minWidth: 0, fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic' }}>Image block</span>
       ) : (
         <FadedInput
@@ -198,7 +209,7 @@ function RoleRow({ role, isSelected, isExpanded, hasOverride, onSelect, onAddEnt
         />
       )}
       <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>
-        {role.entries.length} {role.entries.length === 1 ? 'entry' : 'entries'}
+        {role.entries.filter(e => !isTextBlock(e as any)).length} {role.entries.filter(e => !isTextBlock(e as any)).length === 1 ? 'entry' : 'entries'}
       </span>
 
       <div style={{ display: 'flex', gap: 4, marginLeft: 16, alignItems: 'center' }} onClick={e => e.stopPropagation()}>
@@ -206,6 +217,36 @@ function RoleRow({ role, isSelected, isExpanded, hasOverride, onSelect, onAddEnt
         <button onClick={() => onAddEntry(id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', borderRadius: 'var(--r-xs)', color: 'var(--text-primary)', cursor: 'pointer' }}><Plus size={16} /></button>
         <button onClick={() => onDelete(id)} style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer' }}><X size={16} /></button>
       </div>
+    </div>
+  );
+}
+
+function TextBlockRow({ block, isSelected, onSelect, onDelete }: {
+  block: ScrollTextBlock; isSelected: boolean;
+  onSelect: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  const id = block._id || block.id;
+  return (
+    <div
+      onClick={() => onSelect(id)}
+      style={{
+        height: 40, display: 'flex', alignItems: 'center', paddingLeft: 40, paddingRight: 20,
+        borderBottom: '1px solid var(--border-dim)',
+        cursor: 'pointer',
+        background: isSelected ? 'var(--gold-glow)' : 'transparent',
+        borderLeft: isSelected ? '2px solid var(--gold-30)' : '2px solid transparent',
+        transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
+      }}
+    >
+      <span style={{ fontSize: 12, color: 'var(--gold-40)', marginRight: 8, flexShrink: 0 }}>¶</span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--text-secondary)', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {block.textContent || 'Text Block'}
+      </span>
+      <button
+        onClick={(e) => { e.stopPropagation(); onDelete(id); }}
+        style={{ padding: '2px 6px', fontSize: 11, background: 'transparent', border: 'none', color: 'var(--error)', cursor: 'pointer', flexShrink: 0 }}
+      ><X size={14} /></button>
     </div>
   );
 }
@@ -317,6 +358,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
   const deleteRole = useCreditsStore((s) => s.deleteRole);
   const addDepartment = useCreditsStore((s) => s.addDepartment);
   const deleteDepartment = useCreditsStore((s) => s.deleteDepartment);
+  const deleteScrollTextBlock = useCreditsStore((s) => s.deleteScrollTextBlock);
 
   const moveItem = useCreditsStore((s) => s.moveItem);
 
@@ -346,7 +388,7 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
     return !!overridesArray?.find((o: any) => o.targetId === id);
   }, [activeVideo]);
 
-  const handleSelect = (id: string, type: 'entry' | 'role' | 'dept') => {
+  const handleSelect = (id: string, type: 'entry' | 'role' | 'dept' | 'text-block') => {
     if (selectedItem?.id === id && selectedItem?.type === type) {
       setSelectedItem(null);
     } else {
@@ -417,6 +459,14 @@ export function VirtualizedCreditList({ schema }: VirtualizedCreditListProps) {
                       onAddEntry={(roleId) => addEntry(roleId, 'New Name')}
                       onDelete={(roleId) => { if (confirm('Delete this role and all its names?')) deleteRole(roleId); }}
                       onMove={moveItem}
+                    />
+                  )}
+                  {item.type === 'text-block' && (
+                    <TextBlockRow
+                      block={item.block}
+                      isSelected={(item.block._id || item.block.id) === selectedItem?.id && selectedItem?.type === 'text-block'}
+                      onSelect={(id) => handleSelect(id, 'text-block')}
+                      onDelete={(id) => deleteScrollTextBlock(id)}
                     />
                   )}
                   {item.type === 'entry' && (

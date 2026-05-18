@@ -7,6 +7,7 @@ import { ALL_FONT_NAMES } from '@/lib/fonts';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { isTextBlock, type Role, type ScrollTextBlock } from '@shared/types/credit.types';
 
 import { useProjectStore } from '../../store/projectStore';
 
@@ -40,13 +41,26 @@ export function StylePanel() {
     }
     for (const dept of schema.departments) {
       if (selectedItem.type === 'role') {
-        const role = dept.roles.find((r) => (r._id || r.id) === selectedItem.id);
+        const role = dept.roles.filter(r => !isTextBlock(r)).find((r) => (r._id || r.id) === selectedItem.id) as Role | undefined;
         if (role) return { type: 'role' as const, name: role.title, data: role };
       }
       if (selectedItem.type === 'entry') {
-        for (const role of dept.roles) {
-          const entry = role.entries.find((e) => (e._id || e.id) === selectedItem.id);
-          if (entry) return { type: 'entry' as const, name: entry.name, data: entry };
+        for (const item of dept.roles) {
+          if (isTextBlock(item)) continue;
+          const role = item as Role;
+          const entry = role.entries.find((e) => !isTextBlock(e as any) && (e._id || e.id) === selectedItem.id);
+          if (entry) return { type: 'entry' as const, name: (entry as any).name as string, data: entry };
+        }
+      }
+      if (selectedItem.type === 'text-block') {
+        const block = dept.roles.find(r => isTextBlock(r) && (r._id || r.id) === selectedItem.id) as ScrollTextBlock | undefined;
+        if (block) return { type: 'text-block' as const, name: block.textContent.slice(0, 40) || 'Text Block', data: block };
+        // also search within role.entries
+        for (const item of dept.roles) {
+          if (isTextBlock(item)) continue;
+          const role = item as Role;
+          const eb = role.entries.find(e => isTextBlock(e as any) && ((e as any)._id || e.id) === selectedItem.id) as ScrollTextBlock | undefined;
+          if (eb) return { type: 'text-block' as const, name: eb.textContent.slice(0, 40) || 'Text Block', data: eb };
         }
       }
     }
@@ -55,6 +69,9 @@ export function StylePanel() {
 
   const getActiveSelectionOverride = () => {
     if (!activeSelection || !activeVideo) return null;
+    if (activeSelection.type === 'text-block') {
+      return (activeSelection.data as ScrollTextBlock).styleOverride ?? {};
+    }
     const arrayName = `${activeSelection.type}Overrides` as keyof typeof activeVideo;
     const overridesArray = activeVideo[arrayName] as any[];
     return overridesArray?.find((o: any) => o.targetId === (activeSelection.data._id || activeSelection.data.id))?.overrides;
@@ -64,11 +81,23 @@ export function StylePanel() {
 
   const handleOverrideChange = (mods: any) => {
     if (!activeSelection) return;
+    if (activeSelection.type === 'text-block') {
+      const block = activeSelection.data as ScrollTextBlock;
+      useCreditsStore.getState().updateScrollTextBlock(block._id || block.id, {
+        styleOverride: { ...(block.styleOverride ?? {}), ...mods },
+      });
+      return;
+    }
     setElementOverride(activeSelection.type, activeSelection.data._id || activeSelection.data.id, mods);
   };
 
   const handleClearOverride = () => {
     if (!activeSelection) return;
+    if (activeSelection.type === 'text-block') {
+      const block = activeSelection.data as ScrollTextBlock;
+      useCreditsStore.getState().updateScrollTextBlock(block._id || block.id, { styleOverride: undefined });
+      return;
+    }
     clearElementOverride(activeSelection.type, activeSelection.data._id || activeSelection.data.id);
   };
 
@@ -167,6 +196,44 @@ export function StylePanel() {
                 onStyleChange={handleOverrideChange}
             />
 
+
+            {activeSelection.type === 'text-block' && (
+              <div style={{ marginBottom: 16 }}>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Text Content</p>
+                <textarea
+                  rows={3}
+                  value={(activeSelection.data as ScrollTextBlock).textContent}
+                  onChange={(e) => {
+                    const block = activeSelection.data as ScrollTextBlock;
+                    useCreditsStore.getState().updateScrollTextBlock(block._id || block.id, { textContent: e.target.value });
+                  }}
+                  style={{
+                    width: '100%',
+                    background: 'var(--bg-canvas)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--r-xs)',
+                    padding: '8px 10px',
+                    fontSize: 13,
+                    color: 'var(--text-primary)',
+                    fontFamily: 'inherit',
+                    resize: 'vertical',
+                    marginBottom: 12,
+                  }}
+                />
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  style={{ width: '100%', fontSize: 11 }}
+                  onClick={() => {
+                    const block = activeSelection.data as ScrollTextBlock;
+                    useCreditsStore.getState().deleteScrollTextBlock(block._id || block.id);
+                    useCreditsStore.getState().setSelectedItem(null);
+                  }}
+                >
+                  Delete Text Block
+                </Button>
+              </div>
+            )}
 
             {(activeSelection.type === 'department' || activeSelection.type === 'role' || activeSelection.type === 'entry') && (
               <div style={{ marginBottom: 16 }}>

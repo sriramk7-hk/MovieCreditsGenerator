@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { CreditSchema } from '../../types/credit.types';
+import { CreditSchema, isTextBlock, type Role } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
 import { getFontFamily } from '@/lib/fonts';
 import { OverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
@@ -25,7 +25,9 @@ export function KineticPreview({
     const sequence: { type: 'header' | 'entry', title: string, subtitle?: string, style?: any }[] = [];
 
     schema.departments.forEach(dept => {
-      dept.roles.forEach(role => {
+      dept.roles.forEach(item => {
+        if (isTextBlock(item)) return;
+        const role = item as Role;
         const roleOverride = getOverride(overrideMap, 'role', role._id || role.id);
         const firstEntryOverride = role.entries[0] ? getOverride(overrideMap, 'entry', role.entries[0]._id || role.entries[0].id) : undefined;
 
