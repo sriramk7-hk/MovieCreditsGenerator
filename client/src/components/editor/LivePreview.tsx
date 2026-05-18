@@ -8,6 +8,7 @@ import { getFontFamily } from '@/lib/fonts';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { buildOverrideMap, OverrideMap } from '@shared/utils/resolveOverride';
+import { generateObjectId } from '@shared/utils/positionUtils';
 import { SequencePreview } from './SequencePreview';
 import { FreeElementLayer } from './FreeElementLayer';
 
@@ -41,6 +42,7 @@ export function LivePreview({
   const {
     project, activeVideoId,
     setElementOverride, updateFreeElement, addFreeElement, setSelectedFreeElement, selectedFreeElementId,
+    setLayerOrder,
     selectedCardElementId, setSelectedCardElementId,
     updateCardTextElement, updateCardFreeElement, addCardFreeElement,
   } = useProjectStore();
@@ -158,9 +160,36 @@ export function LivePreview({
     if (!raw) return;
     const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
     const rect = containerRef.current!.getBoundingClientRect();
-    const x = Math.round((e.clientX - rect.left) / scale);
-    const y = Math.round((e.clientY - rect.top) / scale);
-    addFreeElement({ id: Math.random().toString(36).slice(2, 10), url, type, x, y });
+    const visualX = Math.round((e.clientX - rect.left) / scale);
+    const visualY = Math.round((e.clientY - rect.top) / scale);
+    const newId = generateObjectId();
+
+    // Use frame-based scroll offset to match the backend GlobalFreeElementLayer exactly.
+    // Backend computes scroll as ((frame - segStartFrame) / fps) * scrollSpeed where
+    // segStartFrame uses Math.ceil rounding — must mirror that here to avoid sub-frame drift.
+    const fps = template?.layout.fps ?? 30;
+    const frameAtElapsed = Math.floor(elapsed * fps);
+    let alignedScrollY = 0;
+    let inScrollSequence = false;
+    let segStartFrame = 0;
+    for (const seq of sequences) {
+      const segFrames = Math.ceil(seq.durationInSeconds * fps);
+      const segEndFrame = segStartFrame + segFrames;
+      if (frameAtElapsed >= segStartFrame && frameAtElapsed < segEndFrame) {
+        if (seq.type === 'scroll') {
+          alignedScrollY = ((frameAtElapsed - segStartFrame) / fps) * (template?.layout.scrollSpeed ?? 0);
+          inScrollSequence = true;
+        }
+        break;
+      }
+      segStartFrame = segEndFrame;
+    }
+
+    const x = visualX;
+    const y = inScrollSequence ? visualY + alignedScrollY : visualY;
+    const fixed = inScrollSequence ? undefined : true;
+    addFreeElement({ id: newId, url, type, x, y, ...(fixed ? { fixed } : {}), startTime: elapsed, durationInSeconds: 5 });
+    setLayerOrder([newId, ...effectiveLayerOrder]);
   }
 
   if (!schema || !template) return <div style={{ width: '100%', aspectRatio: '16/9', background: '#000' }} />;

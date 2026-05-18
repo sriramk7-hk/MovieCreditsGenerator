@@ -162,6 +162,7 @@ export function CardSequencePreview({
   // ── Drop from uploads panel ───────────────────────────────────────────────
   function handleDrop(e: React.DragEvent) {
     e.preventDefault();
+    e.stopPropagation();
     const raw = e.dataTransfer.getData('application/x-media');
     if (!raw || !canvasRef.current) return;
     const { url } = JSON.parse(raw) as { url: string; type: string };

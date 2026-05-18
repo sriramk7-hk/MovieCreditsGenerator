@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../../store/projectStore';
+import { useTemplateStore } from '../../store/templateStore';
+import { useMergedTemplate } from '../../hooks/useMergedTemplate';
 import type { FreeElement, VideoSequence, SequenceType } from '@shared/types/project.types';
 import { generateObjectId } from '@shared/utils/positionUtils';
 
@@ -46,7 +48,7 @@ function getTickConfig(total: number): { major: number; minor: number } {
 
 // ── AddSequenceForm ──────────────────────────────────────────────────────────
 
-function AddSequenceForm({ onClose }: { onClose: () => void }) {
+function AddSequenceForm({ onClose, hasScroll }: { onClose: () => void; hasScroll: boolean }) {
   const [type, setType] = useState<SequenceType>('card');
   const [duration, setDuration] = useState<number>(DEFAULT_DURATIONS['card']);
   const { addSequence } = useProjectStore();
@@ -73,7 +75,7 @@ function AddSequenceForm({ onClose }: { onClose: () => void }) {
       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>Add Sequence</span>
       <select style={inputStyle} value={type} onChange={(e) => handleTypeChange(e.target.value as SequenceType)}>
         <option value="card">Card</option>
-        <option value="scroll">Credits Roll</option>
+        {!hasScroll && <option value="scroll">Credits Roll</option>}
       </select>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Duration (s)</span>
@@ -113,6 +115,8 @@ export function TimelineEditor({
     selectedFreeElementId, setSelectedFreeElement, updateFreeElement, addFreeElement, setLayerOrder,
     project, activeVideoId,
   } = useProjectStore();
+  const { template: baseTemplate } = useTemplateStore();
+  const mergedTemplate = useMergedTemplate(baseTemplate);
 
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
   const freeElements: FreeElement[] = activeVideo?.freeElements ?? [];
@@ -146,6 +150,10 @@ export function TimelineEditor({
   const isResizingRef  = useRef(false);
 
   const timelineWidth = Math.max(totalDuration * PX_PER_SECOND, 480) + 80;
+  const seqsContentWidth = useMemo(
+    () => sequences.reduce((sum, s) => sum + s.durationInSeconds, 0) * PX_PER_SECOND,
+    [sequences],
+  );
   const { major, minor } = useMemo(() => getTickConfig(Math.max(totalDuration, 1)), [totalDuration]);
 
   const ticks = useMemo(() => {
@@ -361,7 +369,33 @@ export function TimelineEditor({
     const rect = el.getBoundingClientRect();
     const startTime = Math.max(0, Math.round(((e.clientX - rect.left + el.scrollLeft) / PX_PER_SECOND) * 2) / 2);
     const newId = generateObjectId();
-    addFreeElement({ id: newId, url, type, x: 760, y: 100, startTime, durationInSeconds: 5 });
+
+    // Compute scroll offset at startTime using frame-based arithmetic (mirrors LivePreview drop handler)
+    const fps = mergedTemplate?.layout.fps ?? 30;
+    const scrollSpeed = mergedTemplate?.layout.scrollSpeed ?? 0;
+    const frameAtStart = Math.floor(startTime * fps);
+    let alignedScrollY = 0;
+    let inScrollSequence = false;
+    let segStartFrame = 0;
+    for (const seq of sequences) {
+      const segFrames = Math.ceil(seq.durationInSeconds * fps);
+      const segEndFrame = segStartFrame + segFrames;
+      if (frameAtStart >= segStartFrame && frameAtStart < segEndFrame) {
+        if (seq.type === 'scroll') {
+          alignedScrollY = ((frameAtStart - segStartFrame) / fps) * scrollSpeed;
+          inScrollSequence = true;
+        }
+        break;
+      }
+      segStartFrame = segEndFrame;
+    }
+
+    const x = 760;
+    const visualY = 540;
+    const y = inScrollSequence ? visualY + alignedScrollY : visualY;
+    const fixed = inScrollSequence ? undefined : true;
+
+    addFreeElement({ id: newId, url, type, x, y, ...(fixed ? { fixed } : {}), startTime, durationInSeconds: 5 });
     // Place new layer at the top (above sequences and all existing layers)
     setLayerOrder([newId, ...effectiveLayerOrder]);
   }
@@ -399,7 +433,7 @@ export function TimelineEditor({
           >
             + Add
           </button>
-          {showAdd && <AddSequenceForm onClose={() => setShowAdd(false)} />}
+          {showAdd && <AddSequenceForm onClose={() => setShowAdd(false)} hasScroll={sequences.some(s => s.type === 'scroll')} />}
         </div>
       </div>
 
@@ -488,11 +522,12 @@ export function TimelineEditor({
             {/* Drop zone — top of stack, new layers land above sequences */}
             <div
               style={{
-                height: DROP_ZONE_H, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                height: DROP_ZONE_H, width: Math.max(seqsContentWidth, 120),
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
                 border: `1px dashed ${isDropTarget ? 'var(--gold-30)' : 'var(--border-subtle)'}`,
                 background: isDropTarget ? 'rgba(255,215,0,0.04)' : 'transparent',
                 transition: 'border-color 0.15s, background 0.15s',
-                margin: '2px 4px', borderRadius: 'var(--r-sm)',
+                margin: '2px 0', borderRadius: 'var(--r-sm)',
               }}
               onDragOver={(e) => { e.preventDefault(); setIsDropTarget(true); }}
               onDragLeave={() => setIsDropTarget(false)}

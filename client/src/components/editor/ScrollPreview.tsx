@@ -238,7 +238,7 @@ export function ScrollPreview({
                     style={{
                       marginBottom: template.spacing.roleGap,
                       flex: isInline ? '1 1 0' : '1 1 100%',
-                      padding: `4px ${isInline ? '20px' : '0px'}`,
+                      padding: isInline ? '0 20px' : 0,
                       ...offsetTransform(roleOverride),
                       position: 'relative',
                       border: `1px dashed ${isDraggingThisRole ? 'transparent' : isRoleSelectedBorder ? 'rgba(255,215,0,0.5)' : 'transparent'}`,

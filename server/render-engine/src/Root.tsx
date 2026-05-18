@@ -24,34 +24,36 @@ const defaultProps: any = {
 
 
 const mergedtemplate = mergeTemplate({
-  "_id": "6a05a8843bfee1a22008e10d",
   "name": "Classic Cinema",
   "description": "Traditional white-on-black cinema credits",
   "genre": "classic",
   "fonts": {
     "departmentHeader": {
+      "isValidated": false,
       "fontSize": 56,
       "fontWeight": 700,
       "fontFamily": "Times New Roman",
       "fontStyle": "normal",
       "gradientColors": [],
-      "_id": "6a05a8843bfee1a22008e10e"
+      "_id": "6a09cf3a04607ae1baf14c23"
     },
     "roleTitle": {
+      "isValidated": false,
       "fontSize": 42,
       "fontWeight": 400,
       "fontFamily": "Times New Roman",
       "fontStyle": "italic",
       "gradientColors": [],
-      "_id": "6a05a8843bfee1a22008e10f"
+      "_id": "6a09cf3a04607ae1baf14c24"
     },
     "entryName": {
+      "isValidated": false,
       "fontSize": 38,
       "fontWeight": 400,
       "fontFamily": "Times New Roman",
       "fontStyle": "normal",
       "gradientColors": [],
-      "_id": "6a05a8843bfee1a22008e110"
+      "_id": "6a09cf3a04607ae1baf14c25"
     },
     "characterName": {
       "isValidated": false,
@@ -60,7 +62,7 @@ const mergedtemplate = mergeTemplate({
       "fontFamily": "Times New Roman",
       "fontStyle": "italic",
       "gradientColors": [],
-      "_id": "6a05a8843bfee1a22008e111"
+      "_id": "6a09cf3a04607ae1baf14c26"
     }
   },
   "colors": {
@@ -95,86 +97,22 @@ const mergedtemplate = mergeTemplate({
     "alignment": "center"
   },
   "isBuiltIn": true,
+  "createdAt": {
+    "$date": "2026-05-17T14:22:50.897Z"
+  },
+  "updatedAt": {
+    "$date": "2026-05-17T14:22:50.897Z"
+  },
   "__v": 0
 } as any, {
-        "fonts": {
-          "departmentHeader": {
-            "isValidated": false,
-            "fontSize": 56,
-            "fontWeight": 700,
-            "fontFamily": "Times New Roman",
-            "fontStyle": "normal",
-            "gradientColors": [],
-            "_id": "6a05a8843bfee1a22008e10e"
-          },
-          "roleTitle": {
-            "isValidated": false,
-            "fontSize": 42,
-            "fontWeight": 400,
-            "fontFamily": "Times New Roman",
-            "fontStyle": "italic",
-            "gradientColors": [],
-            "_id": "6a05a8843bfee1a22008e10f",
-            "letterSpacing": 6,
-            "textTransform": "none",
-            "textShadowOffsetX": -16,
-            "textShadowColor": "#0000ff",
-            "textShadowOffsetY": 7,
-            "textShadowBlur": 6,
-            "strokeWidth": 8,
-            "strokeColor": "#000000"
-          },
-          "entryName": {
-            "isValidated": false,
-            "fontSize": 38,
-            "fontWeight": 800,
-            "fontFamily": "Times New Roman",
-            "fontStyle": "normal",
-            "gradientColors": [],
-            "_id": "6a05a8843bfee1a22008e110",
-            "letterSpacing": 7,
-            "textShadowOffsetY": 9,
-            "textShadowOffsetX": 1,
-            "textShadowColor": "#ff0000",
-            "textShadowBlur": 13,
-            "textTransform": "lowercase",
-            "strokeWidth": 5
-          },
-          "characterName": {
-            "isValidated": false,
-            "fontSize": 59,
-            "fontWeight": 400,
-            "fontFamily": "Times New Roman",
-            "fontStyle": "italic",
-            "gradientColors": [],
-            "_id": "6a05a8843bfee1a22008e111",
-            "letterSpacing": -5
-          }
-        },
-        "layout": {
-          "layoutType": "scroll",
-          "columns": 1,
-          "scrollSpeed": 50,
-          "secondsPerCard": 3,
-          "animationType": "fade",
-          "fps": 30,
-          "splitPosition": "right",
-          "splitRatio": 0.5,
-          "characterPosition": "right",
-          "resolution": {
-            "width": 1920,
-            "height": 1080
-          },
-          "roleTitlePosition": "left"
-        },
         "colors": {
-          "characterName": "#400080"
+          "background": "#804040"
         }
       } as any);
 
 const textProps = {
-  creditId: "6a05ae3d3bfee1a22008e299",
-  templateId: '6a05a8843bfee1a22008e10d',
+  creditId: "6a09cf7a04607ae1baf14c59",
+  templateId: '6a09cf3a04607ae1baf14c22',
   departments: [
     {
       "name": "Direction",
@@ -187,18 +125,15 @@ const textProps = {
           "entries": [
             {
               "name": "Sathishcc",
-              "characterName": "I love directling",
               "type": "text",
               "flagged": false,
-              "_id": {
-                "$oid": "6a05ae51790c6df06d34ad3f"
-              }
+              "_id": "6a09cf8ef5281ecfd4bc80fa"
             }
           ],
-          "_id": "6a05ae51790c6df06d34ad3e"
+          "_id": "6a09cf8ef5281ecfd4bc80f9"
         }
       ],
-      "_id": "6a05ae51790c6df06d34ad3d"
+      "_id": "6a09cf8ef5281ecfd4bc80f8"
     },
     {
       "name": "Writing",
@@ -213,13 +148,13 @@ const textProps = {
               "name": "Srira",
               "type": "text",
               "flagged": false,
-              "_id": "6a05ae51790c6df06d34ad42"
+              "_id": "6a09cf8ef5281ecfd4bc80fd"
             }
           ],
-          "_id": "6a05ae51790c6df06d34ad41"
+          "_id": "6a09cf8ef5281ecfd4bc80fc"
         }
       ],
-      "_id": "6a05ae51790c6df06d34ad40"
+      "_id": "6a09cf8ef5281ecfd4bc80fb"
     },
     {
       "name": "Cast",
@@ -234,38 +169,38 @@ const textProps = {
               "name": "Vicky",
               "type": "text",
               "flagged": false,
-              "_id": "6a05ae51790c6df06d34ad45"
+              "_id": "6a09cf8ef5281ecfd4bc8100"
             },
             {
               "name": "Venky",
               "type": "text",
               "flagged": false,
-              "_id": "6a05ae51790c6df06d34ad46"
+              "_id": "6a09cf8ef5281ecfd4bc8101"
             },
             {
               "name": "Nandy",
               "type": "text",
               "flagged": false,
-              "_id": "6a05ae51790c6df06d34ad47"
+              "_id": "6a09cf8ef5281ecfd4bc8102"
             },
             {
               "name": "Rena",
               "type": "text",
               "flagged": false,
-              "_id": "6a05ae51790c6df06d34ad48"
+              "_id": "6a09cf8ef5281ecfd4bc8103"
             }
           ],
-          "_id": "6a05ae51790c6df06d34ad44"
+          "_id": "6a09cf8ef5281ecfd4bc80ff"
         }
       ],
-      "_id": "6a05ae51790c6df06d34ad43"
+      "_id": "6a09cf8ef5281ecfd4bc80fe"
     },
     {
       "name": "Music",
       "order": 4,
       "roles": [
         {
-          "title": "Composer",
+          "title": "Music",
           "order": 1,
           "layoutType": "block",
           "entries": [
@@ -273,20 +208,20 @@ const textProps = {
               "name": "Soni",
               "type": "text",
               "flagged": false,
-              "_id": "6a05ae51790c6df06d34ad4b"
+              "_id": "6a09cf8ef5281ecfd4bc8106"
             }
           ],
-          "_id": "6a05ae51790c6df06d34ad4a"
+          "_id": "6a09cf8ef5281ecfd4bc8105"
         }
       ],
-      "_id": "6a05ae51790c6df06d34ad49"
+      "_id": "6a09cf8ef5281ecfd4bc8104"
     },
     {
       "name": "Special Thanks",
       "order": 5,
       "roles": [
         {
-          "title": "Thanks To",
+          "title": "Thanks",
           "order": 1,
           "layoutType": "block",
           "entries": [
@@ -294,19 +229,19 @@ const textProps = {
               "name": "Q",
               "type": "text",
               "flagged": false,
-              "_id": "6a05ae51790c6df06d34ad4e"
+              "_id": "6a09cf8ef5281ecfd4bc8109"
             },
             {
               "name": "JJ",
               "type": "text",
               "flagged": false,
-              "_id": "6a05ae51790c6df06d34ad4f"
+              "_id": "6a09cf8ef5281ecfd4bc810a"
             }
           ],
-          "_id": "6a05ae51790c6df06d34ad4d"
+          "_id": "6a09cf8ef5281ecfd4bc8108"
         }
       ],
-      "_id": "6a05ae51790c6df06d34ad4c"
+      "_id": "6a09cf8ef5281ecfd4bc8107"
     }
   ],
   template: mergedtemplate,
@@ -316,113 +251,53 @@ const textProps = {
   fps: 30,
   departmentOverrides: [],
   entryOverrides: [],
-  roleOverrides: [
-    {
-      "targetId": "6a05ae51790c6df06d34ad3e",
-      "overrides": {
-        "offsetX": 0,
-        "offsetY": 0,
-        "zIndex": 1,
-        "position": "left",
-        "isFixed": false,
-        "roleTitlePosition": "top",
-        "fontWeight": 400,
-        "gradientColors": [],
-        "_id": "6a05ce97741cf8bb8387391c"
-      }
-    }
-  ],
+  roleOverrides: [],
   sequences: [
-    {
-      "id": "6a05b3812551a450c574c916",
-      "type": "card",
-      "durationInSeconds": 5,
-      "sequenceOverrides": {
-        "textElements": [
-          {
-            "id": "zy82o76f",
-            "text": "New Text",
-            "x": 737,
-            "y": 450,
-            "color": "#00ff40",
-            "fontSize": 80,
-            "fontWeight": 400,
-            "fontStyle": "italic",
-            "textDecoration": "line-through",
-            "letterSpacing": -3,
-            "textTransform": "lowercase",
-            "textAlign": "center",
-            "textShadowOffsetX": -1,
-            "textShadowOffsetY": -8,
-            "textShadowColor": "#00ff80",
-            "strokeWidth": 2,
-            "gradientColors": [],
-            "_id": "6a05b3bb3bfee1a22008e337"
-          },
-          {
-            "id": "ox8cenpo",
-            "text": " ",
-            "x": 1010,
-            "y": 573,
-            "fontSize": 80,
-            "fontWeight": 400,
-            "textAlign": "center",
-            "gradientColors": [],
-            "_id": "6a05b3bb3bfee1a22008e338"
+        {
+          "id": "be1a4c5a-4962-48ab-832b-3b224b85bca3",
+          "type": "scroll",
+          "durationInSeconds": 50.5,
+          "label": "Credits Roll",
+          "sequenceOverrides": {
+            "textElements": [],
+            "freeElements": [],
+            "_id":"6a09cf7a04607ae1baf14c5e"
           }
-        ],
-        "freeElements": [],
-        "animationType": "slide",
-        "backgroundColor": "#000000",
-        "_id": "6a05b3bb3bfee1a22008e336"
-      }
-    },
-    {
-      "id": "48416576-8dc6-4bed-bab4-ed3c4e776d2a",
-      "type": "scroll",
-      "durationInSeconds": 49.5,
-      "label": "Credits Roll",
-      "sequenceOverrides": {
-        "textElements": [],
-        "freeElements": [],
-        "_id": "6a05ae3d3bfee1a22008e29e"
-      }
-    }
-  ],
+        }
+      ],
   "freeElements": [
-    {
-      "id": "6a05b84dbc5c8426c08d5d77",
-      "type": "animation",
-      "url": "https://pub-4914758e6f2f416ca2ddaf66d7fe6f8b.r2.dev/uploads/1778756814009-ffbyvj.gif",
-      "x": 802,
-      "y": 966,
-      "fixed": false,
-      "animationType": "none",
-      "speed": 45,
-      "iteration": "infinite",
-      "startTime": 5.5,
-      "durationInSeconds": 30
-    },
-    {
-      "id": "6a05b84dbc5c8426c08d5d76",
-      "type": "animation",
-      "url": "https://pub-4914758e6f2f416ca2ddaf66d7fe6f8b.r2.dev/uploads/1778756814009-ffbyvj.gif",
-      "x": 702,
-      "y": 866,
-      "fixed": false,
-      "animationType": "rotate",
-      "speed": 3,
-      "iteration": "infinite",
-      "startTime": 8,
-      "durationInSeconds": 30
-    }
-  ],
+        {
+          "id": "6a0ab7e06847731088298b54",
+          "type": "image",
+          "url": "https://pub-4914758e6f2f416ca2ddaf66d7fe6f8b.r2.dev/uploads/1779027940823-6ct3le.png",
+          "x": 858,
+          "y": 1021,
+          "fixed": false,
+          "animationType": "none",
+          "speed": 45,
+          "iteration": "infinite",
+          "startTime": 0,
+          "durationInSeconds": 50.5
+        },
+        {
+          "id": "6a0ab9edf08d9172245c4b92",
+          "type": "image",
+          "url": "https://pub-4914758e6f2f416ca2ddaf66d7fe6f8b.r2.dev/uploads/1779027940823-6ct3le.png",
+          "x": 859,
+          "y": 1243,
+          "fixed": false,
+          "animationType": "none",
+          "speed": 45,
+          "iteration": "infinite",
+          "startTime": 0,
+          "durationInSeconds": 50
+        }
+      ],
   "layerOrder": [
-    "6a05b84dbc5c8426c08d5d76",
-    "sequences",
-    "6a05b84dbc5c8426c08d5d77",
-  
-  ],
+        "6a0ab7e06847731088298b54",
+        "sequences",
+        "6a0ab9edf08d9172245c4b92"
+      ],
 }
 
 export const RemotionRoot: React.FC = () => {
