@@ -1,31 +1,27 @@
 import { Request, Response, NextFunction } from 'express';
+import { fromNodeHeaders } from 'better-auth/node';
+import { getAuth } from '../lib/auth';
 import { PLANS } from '../types/app.types';
-import { PRODUCITON } from '../constants/constants';
 
-/**
- * Lightweight dev-mode auth middleware.
- * In production, replace with full JWT verification.
- */
-export function authMiddleware(
+export async function authMiddleware(
   req: Request,
   res: Response,
-  next: NextFunction
-): void {
-  // In dev mode: inject a default userId so all routes work without auth headers
-  if (process.env.NODE_ENV !== PRODUCITON) {
-    (req as Request & { userId: string; plan: PLANS }).userId = 'dev-user-001';
-    (req as Request & { userId: string; plan: PLANS }).plan = 'pro';
-    return next();
-  }
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const session = await getAuth().api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
 
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith('Bearer ')) {
+    if (!session?.user) {
+      res.status(401).json({ success: false, error: { message: 'Unauthorized' } });
+      return;
+    }
+
+    (req as any).userId = session.user.id;
+    (req as any).plan = ((session.user as any).plan as PLANS) ?? 'basic';
+    next();
+  } catch {
     res.status(401).json({ success: false, error: { message: 'Unauthorized' } });
-    return;
   }
-
-  // TODO: Verify JWT and extract userId & plan
-  // const token = authHeader.split(' ')[1];
-  // const decoded = jwt.verify(token, process.env.JWT_SECRET!);
-  next();
 }

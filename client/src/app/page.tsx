@@ -4,6 +4,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useSession, signOut } from '@/lib/auth-client';
 
 const FEATURES = [
   { icon: '🧠', title: 'AI Ingestion', desc: 'Upload PDF or Excel. Gemini 1.5 Pro extracts departments, roles, and names into structured JSON.' },
@@ -15,6 +16,7 @@ const FEATURES = [
 
 export default function LandingPage() {
   const router = useRouter();
+  const { data: session } = useSession();
 
   return (
     <main style={{ minHeight: '100vh', background: 'var(--bg-canvas)', paddingBottom: 60 }}>
@@ -44,10 +46,35 @@ export default function LandingPage() {
           </span>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <Badge variant="gold">Pro Plan</Badge>
-          <Button variant="outline" onClick={() => router.push('/projects')} className="ml-4">
-            Go to Workspace
-          </Button>
+          {session?.user && (
+            <Badge variant="gold">{(session.user as any).plan === 'pro' ? 'Pro Plan' : 'Basic Plan'}</Badge>
+          )}
+          {session?.user ? (
+            <>
+              <Button variant="outline" onClick={() => router.push('/projects')} className="ml-4">
+                Go to Workspace
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => signOut().then(() => router.push('/sign-in'))}
+                style={{ marginLeft: 4 }}
+              >
+                Sign Out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={() => router.push('/sign-in')}>
+                Sign In
+              </Button>
+              <Button
+                onClick={() => router.push('/sign-up')}
+                style={{ background: 'linear-gradient(135deg, var(--gold-40), var(--gold-30))', color: 'var(--bg-canvas)', fontWeight: 600 }}
+              >
+                Get Started
+              </Button>
+            </>
+          )}
         </div>
       </nav>
 

@@ -10,6 +10,7 @@ interface ApiResponse<T> {
 
 async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${endpoint}`, {
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     ...options,
   });
@@ -38,6 +39,7 @@ export const api = {
       return new Promise<{ creditId: string; projectId: string; videoId: string; jobId: string }>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', `${BASE_URL}/ingest/upload`);
+        xhr.withCredentials = true;
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
         };

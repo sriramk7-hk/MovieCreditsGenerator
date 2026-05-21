@@ -6,7 +6,7 @@ import pdfParse from 'pdf-parse';
 import * as XLSX from 'xlsx';
 import DB from '../utils/db';
 import { CreditModel, ProjectModel } from '../models';
-import { geminiService } from '../services/gemini.service';
+import { runIngestionAgent } from '../services/agents/ingestion-agent';
 import { ParseJobData, JobStatus, JobType, JobProgressPayload } from '../types/job.types';
 
 const connection = new Redis({
@@ -77,30 +77,30 @@ const worker = new Worker<ParseJobData>(
     await job.updateProgress(progressPayload);
     console.log(`📊 [ParseWorker] Progress: 30%`);
 
-    // 2. Send to Gemini for parsing
+    // 2. Run LangGraph ingestion agent (parse + optional consistency check)
     progressPayload.progress = 40;
     progressPayload.message = 'Sending to AI for cinematic parsing...';
     await job.updateProgress(progressPayload);
     console.log(`📊 [ParseWorker] Progress: 40%`);
 
-    console.log(`🧠 [ParseWorker] Calling Gemini API...`);
-    const creditSchema = await geminiService.parseCreditsFromText(rawText, job.data.fileName.replace(/\.[^/.]+$/, ''));
-    console.log(`✅ [ParseWorker] Gemini parsing complete`);
-    
-    progressPayload.progress = 75;
+    console.log(`🧠 [ParseWorker] Running ingestion agent...`);
+    const { parsedSchema: creditSchema, warnings } = await runIngestionAgent({
+      rawText,
+      creditId,
+      projectId,
+      projectName: job.data.fileName.replace(/\.[^/.]+$/, ''),
+      plan: plan ?? 'free',
+    });
+    console.log(`✅ [ParseWorker] Ingestion agent complete`);
+
+    if (warnings.length > 0) {
+      (creditSchema as any).consistencyWarnings = warnings;
+    }
+
+    progressPayload.progress = 80;
     progressPayload.message = 'AI parsing complete. Structuring departments...';
     await job.updateProgress(progressPayload);
-    console.log(`📊 [ParseWorker] Progress: 75%`);
-
-    // 3. Run consistency check for Pro users
-    if (plan === 'pro') {
-      progressPayload.progress = 80;
-      progressPayload.message = 'Running pro consistency check...';
-      await job.updateProgress(progressPayload);
-      console.log(`📊 [ParseWorker] Progress: 80% (Pro)`);
-      const warnings = await geminiService.runConsistencyCheck(creditSchema);
-      creditSchema.consistencyWarnings = warnings;
-    }
+    console.log(`📊 [ParseWorker] Progress: 80%`);
 
     // 4. Save to MongoDB
     progressPayload.progress = 90;
@@ -116,7 +116,7 @@ const worker = new Worker<ParseJobData>(
     console.log(`✅ [ParseWorker] Credit ${creditId} saved to DB`);
 
     // 5. Update the Project with the AI-parsed movie name
-    const aiProjectName = creditSchema.projectName || 'Untitled Project';
+    const aiProjectName = (creditSchema as any).projectName || 'Untitled Project';
     if (projectId) {
       await ProjectModel.findByIdAndUpdate(projectId, { projectName: aiProjectName });
       console.log(`✅ [ParseWorker] Project ${projectId} name updated to "${aiProjectName}"`);

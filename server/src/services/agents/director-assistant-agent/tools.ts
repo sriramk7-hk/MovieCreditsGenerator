@@ -1,0 +1,307 @@
+import { tool } from '@langchain/core/tools';
+import { z } from 'zod';
+import { validateToolCall } from '../../feasibility.validator';
+import { ChatActionType } from '@shared/types/chat.types';
+import type { ActionContext, ToolResult, HumanInputContext } from './types';
+import {
+  handleUpdateColor, handleUpdateFont, handleUpdateSpacing, handleUpdateLayout,
+  handleApplyTemplate, handleAddCreditRole, handleAddCreditEntry,
+  handleUpdateRoleStyle, handleUpdateEntryStyle, handleApplyTextEffect, handleAddFreeElement,
+} from './handlers';
+
+// Wrap a handler with feasibility validation and JSON serialization.
+// On validation failure returns a HITL result; on handler error surfaces the error message.
+function makeTool<TSchema extends z.ZodObject<any>>(config: {
+  name: string;
+  description: string;
+  schema: TSchema;
+  handler: (args: z.infer<TSchema>, ctx: ActionContext) => Promise<ToolResult>;
+  ctx: ActionContext;
+}) {
+  return tool(
+    async (args: z.infer<typeof config.schema>) => {
+      const validation = validateToolCall(config.name, args as Record<string, any>);
+      if (!validation.feasible) {
+        const humanInputContext: HumanInputContext = {
+          reason: validation.reason ?? 'Validation failed',
+          failedAction: config.name,
+          suggestedFix: validation.suggestion ? JSON.stringify(validation.suggestion) : undefined,
+          options: [
+            { label: 'Apply suggestion', action: 'apply_suggestion' },
+            { label: 'Skip this action', action: 'skip' },
+            { label: 'Cancel',           action: 'cancel' },
+          ],
+        };
+        const result: ToolResult = {
+          success: false,
+          message: validation.reason ?? 'Validation failed',
+          assistantContent: validation.reason ?? 'Validation failed',
+          actionType: ChatActionType.HUMAN_INPUT_REQUIRED,
+          requiresHumanInput: true,
+          humanInputContext,
+        };
+        return JSON.stringify(result);
+      }
+
+      try {
+        const result = await config.handler(args as Record<string, any>, config.ctx);
+        return JSON.stringify(result);
+      } catch (err: any) {
+        const humanInputContext: HumanInputContext = {
+          reason: err.message ?? 'Tool execution failed',
+          failedAction: config.name,
+          options: [
+            { label: 'Try differently', action: 'retry' },
+            { label: 'Skip',            action: 'skip' },
+          ],
+        };
+        const result: ToolResult = {
+          success: false,
+          message: err.message ?? 'Tool execution failed',
+          assistantContent: `Failed to execute ${config.name}: ${err.message}`,
+          actionType: ChatActionType.HUMAN_INPUT_REQUIRED,
+          requiresHumanInput: true,
+          humanInputContext,
+        };
+        return JSON.stringify(result);
+      }
+    },
+    {
+      name: config.name,
+      description: config.description,
+      schema: config.schema,
+    },
+  );
+}
+
+export function buildDirectorTools(ctx: ActionContext) {
+  return [
+    makeTool({
+      name: 'update_color',
+      description:
+        'Update one or more color slots in the credits template. ' +
+        'Targets: background, entryName, characterName, roleTitle, departmentHeader, accent.',
+      schema: z.object({
+        target: z.enum(['background', 'entryName', 'characterName', 'roleTitle', 'departmentHeader', 'accent'])
+          .describe('Color slot to update'),
+        color:  z.string().describe('Hex color code (e.g. #FF0000)'),
+        reason: z.string().optional().describe('Brief cinematic justification for the color choice'),
+      }),
+      handler: handleUpdateColor,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'update_font',
+      description:
+        'Update font properties for one text element in the credits template. ' +
+        'Targets: departmentHeader, roleTitle, entryName, characterName. ' +
+        'Only supply the fields you want to change — omitted fields are preserved.',
+      schema: z.object({
+        target:                 z.enum(['departmentHeader', 'roleTitle', 'entryName', 'characterName']),
+        fontFamily:             z.string().optional(),
+        fontSize:               z.number().optional().describe('Pixels: departmentHeader 52-64, roleTitle 38-46, entryName 34-42, characterName 30-38'),
+        fontWeight:             z.number().optional().describe('100|200|300|400|500|600|700|800|900'),
+        fontStyle:              z.enum(['normal', 'italic']).optional(),
+        textDecoration:         z.enum(['none', 'underline', 'line-through']).optional(),
+        textDecorationStyle:    z.enum(['solid', 'dashed', 'dotted', 'wavy', 'double']).optional(),
+        textDecorationColor:    z.string().optional(),
+        textDecorationThickness:z.number().optional(),
+        color:                  z.string().optional(),
+        letterSpacing:          z.number().optional(),
+      }),
+      handler: handleUpdateFont,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'update_spacing',
+      description:
+        'Update one or more spacing values in the credits template. ' +
+        'Only supply the fields you want to change.',
+      schema: z.object({
+        lineHeight:    z.number().optional().describe('Pixels between name entries (54-72)'),
+        departmentGap: z.number().optional().describe('Blank space before each department header'),
+        roleGap:       z.number().optional().describe('Blank space before each role title (50-80)'),
+        entryGap:      z.number().optional().describe('Pixels between entries within a role (16-28)'),
+        titleEntryGap: z.number().optional().describe('Gap between role title and its entries (20-32)'),
+        topPadding:    z.number().optional().describe('Lead-in before the first credit'),
+        bottomPadding: z.number().optional().describe('Trail-out after the last credit'),
+      }),
+      handler: handleUpdateSpacing,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'update_layout',
+      description:
+        'Update layout and scroll settings in the credits template. ' +
+        'Only supply the fields you want to change.',
+      schema: z.object({
+        columns:              z.number().optional().describe('1 | 2 | 3'),
+        scrollSpeed:          z.number().optional().describe('Pixels per second (50-200)'),
+        fps:                  z.number().optional().describe('30 | 60'),
+        characterPosition:    z.enum(['left', 'right']).optional(),
+        roleTitlePosition:    z.enum(['top', 'left']).optional(),
+        roleTitleColumnWidth: z.number().optional().describe('Width % of left title column (default 33)'),
+      }),
+      handler: handleUpdateLayout,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'add_credit_role',
+      description:
+        'Add a new role to a department in the credits table. Creates the department if it does not exist.',
+      schema: z.object({
+        departmentName: z.string().describe('Department to add the role to'),
+        roleTitle:      z.string().describe('Title of the new role'),
+        layoutType:     z.enum(['block', 'inline']).optional().describe('block = entries stacked; inline = entries on same line'),
+      }),
+      handler: handleAddCreditRole,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'add_credit_entry',
+      description:
+        'Add a person (entry) to a role in the credits table. Creates department and/or role if they do not exist.',
+      schema: z.object({
+        departmentName: z.string(),
+        roleTitle:      z.string(),
+        entryName:      z.string().describe('Full name of the person'),
+        characterName:  z.string().optional().describe('Character name (cast entries only)'),
+      }),
+      handler: handleAddCreditEntry,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'update_role_style',
+      description:
+        'Apply a style override to a specific role by its title. ' +
+        'Only supply the style fields you want to change.',
+      schema: z.object({
+        roleTitle:     z.string().describe('Exact or approximate role title from the credits'),
+        color:         z.string().optional(),
+        fontSize:      z.number().optional(),
+        fontWeight:    z.number().optional(),
+        fontFamily:    z.string().optional(),
+        fontStyle:     z.enum(['normal', 'italic']).optional(),
+        textDecoration:z.enum(['none', 'underline', 'line-through']).optional(),
+        textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+        letterSpacing: z.number().optional(),
+        isHighlighted: z.boolean().optional(),
+      }),
+      handler: handleUpdateRoleStyle,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'update_entry_style',
+      description:
+        'Apply a style override to a specific credit entry by the person\'s name. ' +
+        'Only supply the style fields you want to change.',
+      schema: z.object({
+        entryName:     z.string().describe('Exact or approximate person name from the credits'),
+        color:         z.string().optional(),
+        fontSize:      z.number().optional(),
+        fontWeight:    z.number().optional(),
+        fontFamily:    z.string().optional(),
+        fontStyle:     z.enum(['normal', 'italic']).optional(),
+        textDecoration:z.enum(['none', 'underline', 'line-through']).optional(),
+        textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+        letterSpacing: z.number().optional(),
+        isHighlighted: z.boolean().optional(),
+      }),
+      handler: handleUpdateEntryStyle,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'apply_text_effect',
+      description:
+        'Apply an advanced visual effect (glow, gradient, drop shadow, stroke) to a specific role title or entry name. ' +
+        'Use only ONE effectType per call. Do NOT combine gradient and stroke on the same target.',
+      schema: z.object({
+        target:         z.enum(['role', 'entry']),
+        targetName:     z.string().describe('Exact or approximate role title / person name'),
+        effectType:     z.enum(['shadow', 'glow', 'gradient', 'stroke']),
+        shadowOffsetX:  z.number().optional(),
+        shadowOffsetY:  z.number().optional(),
+        shadowBlur:     z.number().optional().describe('0-20 px'),
+        shadowColor:    z.string().optional(),
+        glowColor:      z.string().optional(),
+        glowSize:       z.number().optional().describe('4-32 px'),
+        glowLayers:     z.number().optional().describe('1-4'),
+        gradientColors: z.array(z.string()).optional().describe('2-4 hex color stops'),
+        gradientAngle:  z.number().optional().describe('degrees'),
+        strokeWidth:    z.number().optional().describe('1-8 px'),
+        strokeColor:    z.string().optional(),
+      }),
+      handler: handleApplyTextEffect,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'add_free_element',
+      description:
+        'Place a retrieved media asset (logo, divider, overlay, animation) onto the credits canvas.',
+      schema: z.object({
+        assetId:           z.string().describe('_id of the FreeElementAsset from AVAILABLE ASSETS context'),
+        x:                 z.number().describe('Horizontal position 0-1920'),
+        y:                 z.number().describe('Vertical position 0-1080'),
+        width:             z.number(),
+        height:            z.number(),
+        fixed:             z.boolean().optional().describe('true = pinned to canvas'),
+        startTime:         z.number().optional(),
+        durationInSeconds: z.number().optional(),
+      }),
+      handler: handleAddFreeElement,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'apply_template',
+      description:
+        'Generate and apply a complete cinematic credits template. Use when the user asks for a full style overhaul.',
+      schema: z.object({
+        name:        z.string().optional(),
+        description: z.string().optional(),
+        genre:       z.string().optional(),
+        colors: z.object({
+          background:       z.string(),
+          entryName:        z.string(),
+          characterName:    z.string(),
+          roleTitle:        z.string(),
+          departmentHeader: z.string(),
+          accent:           z.string().optional(),
+        }).optional(),
+        fonts: z.object({
+          departmentHeader: z.record(z.any()).optional(),
+          roleTitle:        z.record(z.any()).optional(),
+          entryName:        z.record(z.any()).optional(),
+          characterName:    z.record(z.any()).optional(),
+        }).optional(),
+        spacing: z.object({
+          lineHeight:    z.number().optional(),
+          departmentGap: z.number().optional(),
+          roleGap:       z.number().optional(),
+          entryGap:      z.number().optional(),
+          titleEntryGap: z.number().optional(),
+          topPadding:    z.number().optional(),
+          bottomPadding: z.number().optional(),
+        }).optional(),
+        layout: z.object({
+          scrollSpeed:       z.number().optional(),
+          columns:           z.number().optional(),
+          fps:               z.number().optional(),
+          characterPosition: z.string().optional(),
+          roleTitlePosition: z.string().optional(),
+        }).optional(),
+      }),
+      handler: handleApplyTemplate,
+      ctx,
+    }),
+  ];
+}

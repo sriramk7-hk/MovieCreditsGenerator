@@ -1,0 +1,139 @@
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { createReactAgent } = require('@langchain/langgraph/prebuilt') as {
+  createReactAgent: (cfg: { llm: any; tools: any[]; checkpointer?: any; prompt?: string }) => { invoke: (input: any, config?: any) => Promise<{ messages: any[] }> };
+};
+import { ChatGoogle } from '@langchain/google';
+import { MemorySaver } from '@langchain/langgraph';
+import { HumanMessage, ToolMessage } from '@langchain/core/messages';
+import { ProjectModel } from '../../../models/Project.model';
+import { VideoDeliverableZSchema, type ActionContext, type ToolResult } from '../states';
+import { buildDirectorTools } from './tools';
+
+// Module-level singleton — persists conversations keyed by thread_id (sessionId)
+const checkpointer = new MemorySaver();
+
+const DIRECTOR_SYSTEM_PROMPT = `You are a cinematographic design assistant for a movie credits editor.
+
+You help users style, configure, and populate their credits by calling the available tools.
+Always call the most appropriate tool(s) for the user's request.
+When multiple changes are needed, call tools in a logical order (e.g. template first, then overrides).
+After completing all tool calls, respond with a brief, friendly summary of what was done.
+
+All credits render as a vertical scroll on a 1920×1080 canvas.
+
+Tool selection guidance:
+- Use apply_template when the user asks for a complete visual overhaul, a genre-themed look, or says things like "make it look like X", "apply a Y style", "create a template". Always populate colors, fonts, spacing, and layout fully.
+- Use update_color / update_font / update_spacing / update_layout for targeted single-property changes.
+- Use update_role_style / update_entry_style / apply_text_effect for per-element overrides.
+
+Font size guidance:
+- departmentHeader: 52–64px
+- roleTitle: 38–46px
+- entryName: 34–42px
+- characterName: 30–38px
+
+Color guidance:
+- background, entryName, characterName, roleTitle, departmentHeader, accent
+
+Do NOT invent assetIds — only use IDs from the AVAILABLE ASSETS context provided with each message.
+Do NOT invent roleTitle or entryName values — use names from the CREDIT ROLES & ENTRIES context.`;
+
+function extractToolResults(messages: any[]): ToolResult[] {
+  const results: ToolResult[] = [];
+  for (const msg of messages) {
+    if (msg instanceof ToolMessage) {
+      try {
+        const parsed = JSON.parse(msg.content as string);
+        if (parsed && typeof parsed === 'object' && 'success' in parsed) {
+          results.push(parsed as ToolResult);
+        }
+      } catch {
+        // non-JSON tool message — skip
+      }
+    }
+  }
+  return results;
+}
+
+function sumTokens(messages: any[]): number {
+  return messages.reduce((sum: number, m: any) => sum + (m.usage_metadata?.total_tokens ?? 0), 0);
+}
+
+export async function runDirectorAgent(params: {
+  sessionId: string;
+  userPrompt: string;
+  contextBlock: string;
+  projectId: string;
+  videoId: string;
+  creditId?: string;
+  userId?: string;
+}): Promise<{
+  content: string;
+  toolResults: ToolResult[];
+  requiresHumanInput?: boolean;
+  humanInputContext?: ToolResult['humanInputContext'];
+  tokensUsed: number;
+}> {
+  // Load and Zod-validate the current video deliverable so the agent has full project context
+  const projectDoc = await ProjectModel.findById(params.projectId).lean();
+  const rawVideo = (projectDoc?.videos as any[])?.find(
+    (v: any) => (v._id?.toString() || v.id) === params.videoId,
+  );
+  const videoDeliverable = rawVideo ? VideoDeliverableZSchema.safeParse(rawVideo).data : undefined;
+
+  const ctx: ActionContext = {
+    projectId:  params.projectId,
+    videoId:    params.videoId,
+    creditId:   params.creditId,
+    userId:     params.userId,
+    userPrompt: params.userPrompt,
+    videoDeliverable,
+  };
+
+
+  const model = new ChatGoogle({
+    apiKey:      process.env.GEMINI_API_KEY,
+    model:       process.env.GEMINI_MODEL ?? 'gemini-2.0-flash',
+    temperature: 0.3,
+  });
+
+  const tools = buildDirectorTools(ctx);
+
+  const agent = createReactAgent({
+    llm:         model,
+    tools,
+    checkpointer,
+    prompt:      DIRECTOR_SYSTEM_PROMPT,
+  });
+
+  const config = { configurable: { thread_id: params.sessionId } };
+
+  const inputText = params.contextBlock
+    ? `${params.contextBlock}\n\n${params.userPrompt}`
+    : params.userPrompt;
+
+  const result = await agent.invoke(
+    { messages: [new HumanMessage(inputText)] },
+    config,
+  );
+
+  const toolResults = extractToolResults(result.messages);
+  const tokensUsed  = sumTokens(result.messages);
+
+  // Surface HITL if any tool returned requiresHumanInput
+  const hitlResult = toolResults.find((r) => r.requiresHumanInput);
+  if (hitlResult) {
+    return {
+      content: '',
+      toolResults,
+      requiresHumanInput: true,
+      humanInputContext: hitlResult.humanInputContext,
+      tokensUsed,
+    };
+  }
+
+  const lastAI = [...result.messages].reverse().find((m: any) => m._getType?.() === 'ai' || m.constructor?.name === 'AIMessage');
+  const content = lastAI ? String(lastAI.content) : '';
+
+  return { content, toolResults, tokensUsed };
+}

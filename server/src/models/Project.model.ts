@@ -145,6 +145,7 @@ const VideoDeliverableSchema = new Schema({
 
 const ProjectModelSchema = new Schema(
   {
+    userId: { type: String, index: true },
     projectName: { type: String, required: true, trim: true },
     creditId: { type: Schema.Types.ObjectId, ref: 'Credit', required: false },
     isBuiltIn: { type: Boolean, default: false },

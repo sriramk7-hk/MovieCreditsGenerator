@@ -10,17 +10,20 @@
     "start": "node dist/index.js",
     "worker:parse": "tsx watch src/jobs/parse.worker.ts",
     "worker:render": "tsx watch src/jobs/render.worker.ts",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1044.0",
     "@google/genai": "^2.2.0",
     "@google/generative-ai": "^0.21.0",
-    "@langchain/core": "^1.1.46",
-    "@langchain/google": "^0.1.11",
-    "@langchain/langgraph": "^1.3.0",
+    "@langchain/core": "^1.1.47",
+    "@langchain/google": "^0.1.12",
+    "@langchain/google-genai": "^2.1.31",
+    "@langchain/langgraph": "^1.3.1",
     "@remotion/bundler": "^4.0.217",
     "@remotion/renderer": "^4.0.217",
+    "better-auth": "^1.6.11",
     "bullmq": "^5.51.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
@@ -45,6 +48,7 @@
     "@types/node": "^22.0.0",
     "@types/pdf-parse": "^1.1.5",
     "@types/uuid": "^10.0.0",
+    "patch-package": "^8.0.1",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }

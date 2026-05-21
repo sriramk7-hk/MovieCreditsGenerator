@@ -16,6 +16,7 @@ FontConfigSchema.add(DefaultFontConfigSchema)
 
 const TemplateModelSchema = new Schema(
   {
+    userId: { type: String, index: true },
     name: { type: String, required: true, trim: true },
     description: String,
     genre: String,
