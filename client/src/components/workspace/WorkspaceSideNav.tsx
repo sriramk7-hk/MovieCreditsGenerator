@@ -1,21 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ChevronLeft, ChevronRight, FolderOpen, Palette } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
-import { ProjectMenu } from './ProjectMenu';
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
+import { TemplatesModal } from './TemplatesModal';
 import { ProfileSection } from './ProfileSection';
-
-interface Project {
-  _id: string;
-  projectName: string;
-  videos?: { _id: string }[];
-}
-
-interface WorkspaceSideNavProps {
-  projects: Project[];
-  onNewProject: () => void;
-}
 
 function Logo() {
   const router = useRouter();
@@ -30,30 +21,118 @@ function Logo() {
   );
 }
 
-export function WorkspaceSideNav({ projects, onNewProject }: WorkspaceSideNavProps) {
+export function WorkspaceSideNav() {
+  const router = useRouter();
+  const [expanded, setExpanded] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+
   return (
-    <nav
-      className="flex flex-col items-center h-full w-[64px] shrink-0"
-      style={{
-        background: 'var(--bg-overlay)',
-        borderRight: '1px solid var(--border-subtle)',
-        backdropFilter: 'blur(20px)',
-      }}
-    >
-      {/* Logo */}
-      <div className="flex items-center justify-center !pt-4 !pb-3 w-full">
-        <Logo />
-      </div>
+    <>
+      <nav
+        className={`flex flex-col h-full shrink-0 transition-[width] duration-200 overflow-hidden ${
+          expanded ? 'w-[220px]' : 'w-[64px]'
+        }`}
+        style={{
+          background: 'var(--bg-overlay)',
+          borderRight: '1px solid var(--border-subtle)',
+          backdropFilter: 'blur(20px)',
+        }}
+      >
+        {/* Logo + toggle header */}
+        {expanded ? (
+          <div className="flex items-center h-[56px] shrink-0 !px-3 gap-2">
+            <Logo />
+            <span className="text-sm font-semibold text-[var(--text-primary)] truncate flex-1 !ml-1">
+              CineCredit
+            </span>
+            <button
+              onClick={() => setExpanded(false)}
+              className="flex items-center justify-center w-8 h-8 rounded-[var(--r-md)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-all duration-200 shrink-0"
+              title="Collapse sidebar"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center shrink-0 !pt-4 !pb-2 gap-2">
+            <Logo />
+            <button
+              onClick={() => setExpanded(true)}
+              className="flex items-center justify-center w-8 h-8 rounded-[var(--r-md)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-all duration-200"
+              title="Expand sidebar"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+        )}
 
-      <Separator className="w-8 bg-[var(--border-subtle)]" />
+        <Separator
+          className={`bg-[var(--border-subtle)] shrink-0 ${
+            expanded ? '!mx-3' : 'w-8 self-center'
+          }`}
+        />
 
-      {/* Project list — grows to fill space */}
-      <ProjectMenu projects={projects} onNewProject={onNewProject} />
+        {/* Nav items */}
+        <TooltipProvider>
+          <div
+            className={`flex flex-col gap-1 !px-2 flex-1 !py-2 ${
+              expanded ? 'w-full' : 'items-center'
+            }`}
+          >
+            {expanded ? (
+              <>
+                <button
+                  onClick={() => router.push('/projects')}
+                  className="flex items-center gap-3 w-full h-10 !px-3 rounded-[var(--r-md)] border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-all duration-200"
+                >
+                  <FolderOpen className="size-4 shrink-0" />
+                  <span className="text-sm font-medium">Projects</span>
+                </button>
+                <button
+                  onClick={() => setTemplatesOpen(true)}
+                  className="flex items-center gap-3 w-full h-10 !px-3 rounded-[var(--r-md)] border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-all duration-200"
+                >
+                  <Palette className="size-4 shrink-0" />
+                  <span className="text-sm font-medium">Templates</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Tooltip>
+                  <TooltipTrigger
+                    onClick={() => router.push('/projects')}
+                    className="flex items-center justify-center w-11 h-11 rounded-[var(--r-md)] border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] hover:border-[var(--border-subtle)] transition-all duration-200 cursor-pointer bg-transparent"
+                  >
+                    <FolderOpen className="size-5" />
+                  </TooltipTrigger>
+                  <TooltipContent side="right">Projects</TooltipContent>
+                </Tooltip>
 
-      <Separator className="w-8 bg-[var(--border-subtle)]" />
+                <Tooltip>
+                  <TooltipTrigger
+                    onClick={() => setTemplatesOpen(true)}
+                    className="flex items-center justify-center w-11 h-11 rounded-[var(--r-md)] border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] hover:border-[var(--border-subtle)] transition-all duration-200 cursor-pointer bg-transparent"
+                  >
+                    <Palette className="size-5" />
+                  </TooltipTrigger>
+                  <TooltipContent side="right">Templates</TooltipContent>
+                </Tooltip>
+              </>
+            )}
+          </div>
+        </TooltipProvider>
 
-      {/* Profile at the bottom */}
-      <ProfileSection />
-    </nav>
+        <Separator
+          className={`bg-[var(--border-subtle)] shrink-0 ${
+            expanded ? '!mx-3' : 'w-8 self-center'
+          }`}
+        />
+
+        {/* Profile at the bottom */}
+        <ProfileSection expanded={expanded} />
+      </nav>
+
+      <TemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
+    </>
   );
 }

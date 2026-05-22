@@ -86,7 +86,7 @@ export default function ProjectsDashboard() {
   return (
     <div style={{ display: 'flex', height: '100vh', background: 'var(--bg-canvas)', overflow: 'hidden' }}>
       {/* Side Nav */}
-      <WorkspaceSideNav projects={projects} onNewProject={handleNewProject} />
+      <WorkspaceSideNav />
 
       {/* Main content */}
       <main style={{ flex: 1, overflowY: 'auto', padding: '40px 0' }}>
@@ -130,7 +130,7 @@ export default function ProjectsDashboard() {
             <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-secondary)' }}>
               <p>No projects yet. Click <strong style={{ color: 'var(--text-primary)' }}>New Project</strong> to get started.</p>
             </div>
-          ) : (
+          ) : !isUploading ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 24 }}>
               {projects.map((project) => (
                 <div key={project._id} style={{
@@ -167,7 +167,7 @@ export default function ProjectsDashboard() {
                 </div>
               ))}
             </div>
-          )}
+          ) : <></>}
         </div>
       </main>
     </div>

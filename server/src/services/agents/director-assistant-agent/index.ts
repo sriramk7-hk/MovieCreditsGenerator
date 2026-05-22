@@ -117,8 +117,17 @@ export async function runDirectorAgent(params: {
     config,
   );
 
-  const toolResults = extractToolResults(result.messages);
-  const tokensUsed  = sumTokens(result.messages);
+  // Slice to current-turn messages only — MemorySaver accumulates the full thread,
+  // so result.messages contains every prior turn's tool calls too.
+  const lastHumanIdx = result.messages.reduceRight(
+    (found: number, msg: any, idx: number) =>
+      found === -1 && (msg instanceof HumanMessage || msg._getType?.() === 'human') ? idx : found,
+    -1,
+  );
+  const currentTurn = lastHumanIdx >= 0 ? result.messages.slice(lastHumanIdx + 1) : result.messages;
+
+  const toolResults = extractToolResults(currentTurn);
+  const tokensUsed  = sumTokens(currentTurn);
 
   // Surface HITL if any tool returned requiresHumanInput
   const hitlResult = toolResults.find((r) => r.requiresHumanInput);
@@ -132,7 +141,7 @@ export async function runDirectorAgent(params: {
     };
   }
 
-  const lastAI = [...result.messages].reverse().find((m: any) => m._getType?.() === 'ai' || m.constructor?.name === 'AIMessage');
+  const lastAI = [...currentTurn].reverse().find((m: any) => m._getType?.() === 'ai' || m.constructor?.name === 'AIMessage');
   const content = lastAI ? String(lastAI.content) : '';
 
   return { content, toolResults, tokensUsed };
