@@ -19,11 +19,10 @@ interface BuiltInProject extends ProjectSchema {
 
 export function TemplateFinder() {
   const { setTemplate, syncCssVars, template: activeTemplate } = useTemplateStore();
-  const { project, setProject } = useProjectStore();
+  const { project, setBaseTemplate } = useProjectStore();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [builtInProjects, setBuiltInProjects] = React.useState<BuiltInProject[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
-  const [applying, setApplying] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setIsLoading(true);
@@ -42,30 +41,14 @@ export function TemplateFinder() {
     );
   });
 
-  const handleSelect = async (builtInProject: BuiltInProject) => {
+  const handleSelect = (builtInProject: BuiltInProject) => {
     const templateObj = builtInProject.videos[0]?.baseTemplateId;
-    if (!templateObj) return;
+    if (!templateObj || !project) return;
 
+    const templateId = String(templateObj._id || templateObj.id);
     setTemplate(templateObj);
     syncCssVars(templateObj);
-
-    if (!project) return;
-
-    const projectId = project._id || project.id;
-    if (!projectId) return;
-
-    setApplying(builtInProject._id || builtInProject.id || '');
-    try {
-      const result = await api.projects.addVideo(projectId, {
-        videoName: builtInProject.projectName,
-        baseTemplateId: templateObj._id || templateObj.id,
-      });
-      setProject(result.project as ProjectSchema);
-    } catch (e) {
-      console.error('Failed to add video deliverable', e);
-    } finally {
-      setApplying(null);
-    }
+    setBaseTemplate(templateId);
   };
 
   const activeTemplateId = String(activeTemplate?._id || activeTemplate?.id || '');
@@ -102,13 +85,11 @@ export function TemplateFinder() {
                 if (!tmpl) return null;
                 const projectId = builtInProject._id || builtInProject.id || '';
                 const isActive = activeTemplateId === String(tmpl._id || tmpl.id);
-                const isApplying = applying === projectId;
 
                 return (
                   <button
                     key={projectId}
                     onClick={() => handleSelect(builtInProject)}
-                    disabled={isApplying}
                     className={cn(
                       "group relative flex flex-col !space-y-2 !p-4 rounded-xl border transition-all duration-300 text-left active:scale-[0.98] disabled:opacity-60 disabled:cursor-wait",
                       isActive
@@ -124,11 +105,7 @@ export function TemplateFinder() {
                       )}>
                         {builtInProject.projectName}
                       </span>
-                      {isApplying ? (
-                        <div className="w-4 h-4 border-2 border-gold-30 border-t-transparent rounded-full animate-spin" />
-                      ) : isActive ? (
-                        <CheckCircle2 className="w-4 h-4 text-gold-30" />
-                      ) : null}
+                      {isActive && <CheckCircle2 className="w-4 h-4 text-gold-30" />}
                     </div>
 
                     {/* Mini Preview */}
