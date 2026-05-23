@@ -7,7 +7,11 @@
       "Bash(grep -E \"\\\\.\\(ts|js\\)$\")",
       "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\MovieCreditsGenerator\\\\server\\\\src\" -Recurse -Filter \"*.ts\")",
       "Bash(Select-String -Pattern \"socket\\\\.io|ioEvents|renderStatus\")",
-      "Bash(Select-Object -First 20)"
+      "Bash(Select-Object -First 20)",
+      "Bash(Get-ChildItem *)",
+      "Bash(xargs grep -l \"JobType\\\\|JobStatus\")",
+      "Bash(grep -E \"\\\\.\\(ts|tsx\\)$\")",
+      "Bash(xargs grep -l \"Modal\\\\|Dialog\")"
     ]
   },
   "enableAllProjectMcpServers": true,

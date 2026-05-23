@@ -45,6 +45,7 @@ export interface RenderJobData {
   estimatedRenderMinutes?: number;
   totalDurationFrames: number;
   totalHeightPx: number;
+  fps?: number;
 }
 
 // ---- Render Chunk Job (Child) ----

@@ -108,6 +108,13 @@ export interface RenderRecord {
   fileSizeGb: number;
   format: string;
   createdAt: string;
+  codec?: string;
+  width?: number;
+  height?: number;
+  fps?: number;
+  totalFrames?: number;
+  durationSeconds?: number;
+  label?: string;
 }
 
 export interface VideoDeliverable {
@@ -124,7 +131,8 @@ export interface VideoDeliverable {
   // Default when absent: ['sequences', ...freeElementIds] — sequences on top, elements below.
   layerOrder?: string[];
   sequences?: VideoSequence[];
-  renderStatus: 'pending' | 'rendering' | 'completed' | 'failed';
+  renderStatus: 'pending' | 'rendering' | 'completed' | 'failed' | 'archived';
+  currentJobId?: string;
   exportUrl?: string;
   renders?: RenderRecord[];
 }

@@ -128,6 +128,13 @@ const RenderRecordSchema = new Schema(
     url: { type: String, required: true },
     fileSizeGb: { type: Number, required: true },
     format: { type: String, required: true },
+    codec: String,
+    width: Number,
+    height: Number,
+    fps: Number,
+    totalFrames: Number,
+    durationSeconds: Number,
+    label: String,
   },
   { timestamps: true }
 );
@@ -147,9 +154,10 @@ const VideoDeliverableSchema = new Schema({
 
   renderStatus: {
     type: String,
-    enum: ['pending', 'rendering', 'completed', 'failed'],
+    enum: ['pending', 'rendering', 'completed', 'failed', 'archived'],
     default: 'pending'
   },
+  currentJobId: String,
   exportUrl: String,
   renders: { type: [RenderRecordSchema], default: [] },
 });

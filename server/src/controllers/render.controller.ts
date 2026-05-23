@@ -100,8 +100,15 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
         estimatedRenderMinutes: incomingMinutes,
         totalDurationFrames: layout.totalFrames,
         totalHeightPx: layout.totalHeightPx,
+        fps: template.layout.fps,
       },
       authReq.plan
+    );
+
+    // Mark video as rendering and store active job ID for socket subscription
+    await ProjectModel.updateOne(
+      { _id: String(project._id), 'videos._id': video._id },
+      { $set: { 'videos.$.renderStatus': 'rendering', 'videos.$.currentJobId': jobId } },
     );
 
     res.status(202).json({

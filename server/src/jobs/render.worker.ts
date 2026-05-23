@@ -11,7 +11,7 @@ import { uploadToR2 } from '../utils/r2Upload';
 // Explicitly import models to ensure they are registered with Mongoose
 import { CreditModel, TemplateModel, ProjectModel } from '../models';
 
-import { RenderChunkJobData, RenderAssembleJobData, JobStatus } from '../types/job.types';
+import { RenderChunkJobData, RenderAssembleJobData, JobStatus, RenderJobData } from '../types/job.types';
 import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
 import { calculateLayout, calculateSequenceLayout } from '../services/layout.service';
@@ -217,6 +217,17 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
         const mimeType = outputFormat === 'mov' ? 'video/quicktime' : 'video/mp4';
         const r2Url = await uploadToR2(fileBuffer, r2Key, mimeType);
 
+        const fps = job.data.fps ?? 30;
+        const totalFrames = job.data.totalDurationFrames;
+        const durationSeconds = Math.round(totalFrames / fps);
+        const resWidth = job.data.resolution?.width;
+        const resLabel = resWidth >= 3840 ? '4K' : resWidth >= 2560 ? '2.5K' : '1080p';
+        const codecLabel =
+          job.data.codec === 'h264' ? 'H.264' :
+          job.data.codec === 'h265' ? 'H.265' :
+          job.data.codec === 'prores422' ? 'ProRes 422' : 'ProRes 4444';
+        const label = `${resLabel} ${codecLabel}`;
+
         const dbResult = await mongoose.connection.collection('projects').updateOne(
           { _id: new mongoose.Types.ObjectId(projectId) },
           {
@@ -227,12 +238,20 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
                 url: r2Url,
                 fileSizeGb,
                 format: outputFormat,
+                codec: job.data.codec,
+                width: resWidth,
+                height: job.data.resolution?.height,
+                fps,
+                totalFrames,
+                durationSeconds,
+                label,
                 createdAt: new Date(),
               },
             },
             $set: {
               'videos.$[v].exportUrl': r2Url,
               'videos.$[v].renderStatus': 'completed',
+              'videos.$[v].currentJobId': null,
             },
           } as any,
           { arrayFilters: [{ 'v._id': new mongoose.Types.ObjectId(videoId) }] }
@@ -266,6 +285,14 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
       return { creditId, projectId, videoId, outputUrl };
     } catch (err) {
       console.error('Assembly Error:', err);
+      // Clear currentJobId and mark failed so the action sheet reflects the error
+      try {
+        await mongoose.connection.collection('projects').updateOne(
+          { _id: new mongoose.Types.ObjectId(projectId) },
+          { $set: { 'videos.$[v].renderStatus': 'failed', 'videos.$[v].currentJobId': null } } as any,
+          { arrayFilters: [{ 'v._id': new mongoose.Types.ObjectId(videoId) }] }
+        );
+      } catch (_) { /* best-effort */ }
       throw err;
     }
   },

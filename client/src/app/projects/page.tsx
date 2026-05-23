@@ -176,12 +176,20 @@ export default function ProjectsDashboard() {
           ) : !isUploading ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 24 }}>
               {projects.map((project) => (
-                <div key={project._id} style={{
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--r-lg)',
-                  padding: 24,
-                }}>
+                <div
+                  key={project._id}
+                  onClick={() => router.push(`/projects/${project._id}`)}
+                  style={{
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--r-lg)',
+                    padding: 24,
+                    cursor: 'pointer',
+                    transition: 'border-color 0.15s',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--border-medium)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+                >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
                     <h3 style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-primary)' }}>
                       {project.projectName}
@@ -189,23 +197,13 @@ export default function ProjectsDashboard() {
                     <Badge variant="outline">{project.creditId?.totalEntries || 0} names</Badge>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>Deliverables:</p>
-                    {project.videos.map((video: any) => (
-                      <Button
-                        key={video._id}
-                        variant="outline"
-                        onClick={() => router.push(`/editor/${project._id}/${video._id}`)}
-                        style={{ justifyContent: 'space-between', width: '100%' }}
-                      >
-                        <span>🎬 {video.videoName}</span>
-                        <span style={{ color: 'var(--text-secondary)' }}>Edit ➔</span>
-                      </Button>
-                    ))}
-
-                    <Button variant="ghost" style={{ width: '100%', borderStyle: 'dashed', borderWidth: 1, borderColor: 'var(--border-subtle)' }}>
-                      + Add Video Deliverable
-                    </Button>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                      {project.videos?.length ?? 0} deliverable{(project.videos?.length ?? 0) !== 1 ? 's' : ''}
+                    </p>
+                    <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      {project.updatedAt ? `Updated ${new Date(project.updatedAt).toLocaleDateString()}` : ''}
+                    </p>
                   </div>
                 </div>
               ))}

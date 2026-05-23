@@ -73,7 +73,7 @@ export const api = {
 
   projects: {
     list: () => request<{ projects: unknown[] }>('/projects'),
-    get: (id: string) => request<{ data: unknown }>(`/projects/${id}`),
+    get: (id: string) => request<{ project: unknown }>(`/projects/${id}`),
     getBuiltIn: () => request<{ projects: unknown[] }>('/projects/built-in'),
     create: (body: { projectName: string; creditId: string }) => request<{ data: unknown }>('/projects', { method: 'POST', body: JSON.stringify(body) }),
     addVideo: (projectId: string, body: { videoName: string; baseTemplateId: string }) => request<{ project: unknown }>(`/projects/${projectId}/videos`, { method: 'POST', body: JSON.stringify(body) }),
@@ -111,5 +111,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+    deleteRender: (projectId: string, videoId: string, renderId: string) =>
+      request<{ storageUsedGb: number }>(`/render/${projectId}/${videoId}/${renderId}`, { method: 'DELETE' }),
   },
 };
