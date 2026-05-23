@@ -133,8 +133,10 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
     });
 
     // Debit AI credits for this turn
-    if (agentResult.tokensUsed > 0) {
-      await incrementUsage(userId, 'aiCreditsUsed', agentResult.tokensUsed).catch(() => {});
+    if (agentResult.tokensUsed >= 0) {
+      await incrementUsage(userId, 'aiCreditsUsed', agentResult.tokensUsed).catch((e) =>
+        console.error('[chat] aiCreditsUsed increment failed:', e)
+      );
     }
 
     // HITL: execution was blocked — persist only the user turn and return options

@@ -2,9 +2,11 @@ import '../config';
 import { Worker, Job } from 'bullmq';
 import path from 'path';
 import fs from 'fs';
+import mongoose from 'mongoose';
 import DB from '../utils/db';
 import redisClient from '../utils/redis';
-import { incrementUsage } from '../utils/entitlements';
+import { incrementUsage, updateStorageUsed } from '../utils/entitlements';
+import { uploadToR2 } from '../utils/r2Upload';
 
 // Explicitly import models to ensure they are registered with Mongoose
 import { CreditModel, TemplateModel, ProjectModel } from '../models';
@@ -204,8 +206,54 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
 
       await job.updateProgress({ progress: 100, message: '✅ Cinematic credits ready!' });
 
-      // Debit render quota now that the job succeeded
       const { userId, estimatedRenderMinutes } = job.data;
+
+      // Upload assembled render to R2 and persist the record
+      let outputUrl = `/output/${videoId}_final.${outputFormat}`;
+      try {
+        const fileBuffer = fs.readFileSync(finalOutputPath);
+        const fileSizeGb = fileBuffer.length / (1024 ** 3);
+        const r2Key = `renders/${userId ?? 'anon'}/${videoId}/${Date.now()}.${outputFormat}`;
+        const mimeType = outputFormat === 'mov' ? 'video/quicktime' : 'video/mp4';
+        const r2Url = await uploadToR2(fileBuffer, r2Key, mimeType);
+
+        const dbResult = await mongoose.connection.collection('projects').updateOne(
+          { _id: new mongoose.Types.ObjectId(projectId) },
+          {
+            $push: {
+              'videos.$[v].renders': {
+                _id: new mongoose.Types.ObjectId(),
+                r2Key,
+                url: r2Url,
+                fileSizeGb,
+                format: outputFormat,
+                createdAt: new Date(),
+              },
+            },
+            $set: {
+              'videos.$[v].exportUrl': r2Url,
+              'videos.$[v].renderStatus': 'completed',
+            },
+          } as any,
+          { arrayFilters: [{ 'v._id': new mongoose.Types.ObjectId(videoId) }] }
+        );
+
+        if (dbResult.matchedCount === 0) {
+          console.error(`[render.worker] DB update matched 0 docs — projectId=${projectId} videoId=${videoId}`);
+        } else {
+          console.log(`[render.worker] Render record saved: ${r2Key} (${fileSizeGb.toFixed(4)} GB)`);
+        }
+
+        if (userId) await updateStorageUsed(userId, fileSizeGb).catch((e) => console.error('[render.worker] storageUsedGb increment failed:', e));
+
+        // Remove local copy — R2 is now the source of truth
+        fs.unlinkSync(finalOutputPath);
+        outputUrl = r2Url;
+      } catch (uploadErr) {
+        console.error('[render.worker] R2 upload or DB save failed — keeping local file as fallback:', uploadErr);
+      }
+
+      // Debit render quota now that the job succeeded
       if (userId) {
         await Promise.all([
           estimatedRenderMinutes
@@ -215,7 +263,6 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
         ]).catch(() => {});
       }
 
-      const outputUrl = `/output/${videoId}_final.${outputFormat}`;
       return { creditId, projectId, videoId, outputUrl };
     } catch (err) {
       console.error('Assembly Error:', err);

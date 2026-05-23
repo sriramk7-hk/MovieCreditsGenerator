@@ -122,6 +122,16 @@ const ElementOverrideSchema = new Schema(
   { _id: false }
 );
 
+const RenderRecordSchema = new Schema(
+  {
+    r2Key: { type: String, required: true },
+    url: { type: String, required: true },
+    fileSizeGb: { type: Number, required: true },
+    format: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+
 const VideoDeliverableSchema = new Schema({
   videoName: { type: String, required: true },
   baseTemplateId: { type: Schema.Types.ObjectId, ref: 'Template', required: true },
@@ -140,7 +150,8 @@ const VideoDeliverableSchema = new Schema({
     enum: ['pending', 'rendering', 'completed', 'failed'],
     default: 'pending'
   },
-  exportUrl: String
+  exportUrl: String,
+  renders: { type: [RenderRecordSchema], default: [] },
 });
 
 const ProjectModelSchema = new Schema(

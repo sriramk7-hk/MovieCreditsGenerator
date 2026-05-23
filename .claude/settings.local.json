@@ -2,7 +2,12 @@
   "permissions": {
     "allow": [
       "Bash(npx shadcn@latest add dialog avatar tabs --yes)",
-      "PowerShell(cd \"C:\\\\Projects\\\\MovieCreditsGenerator\\\\client\"; $result = npx tsc --noEmit 2>&1; $result | ForEach-Object { if \\($_ -match \"workspace|ProfileModal|ProfileSection|ProjectMenu|WorkspaceSideNav\"\\) { $_ } })"
+      "PowerShell(cd \"C:\\\\Projects\\\\MovieCreditsGenerator\\\\client\"; $result = npx tsc --noEmit 2>&1; $result | ForEach-Object { if \\($_ -match \"workspace|ProfileModal|ProfileSection|ProjectMenu|WorkspaceSideNav\"\\) { $_ } })",
+      "Bash(find server *)",
+      "Bash(grep -E \"\\\\.\\(ts|js\\)$\")",
+      "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\MovieCreditsGenerator\\\\server\\\\src\" -Recurse -Filter \"*.ts\")",
+      "Bash(Select-String -Pattern \"socket\\\\.io|ioEvents|renderStatus\")",
+      "Bash(Select-Object -First 20)"
     ]
   },
   "enableAllProjectMcpServers": true,

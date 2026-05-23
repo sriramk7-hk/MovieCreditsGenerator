@@ -101,6 +101,15 @@ export interface ElementOverride {
   overrides: StyleOverride;
 }
 
+export interface RenderRecord {
+  _id: string;
+  r2Key: string;
+  url: string;
+  fileSizeGb: number;
+  format: string;
+  createdAt: string;
+}
+
 export interface VideoDeliverable {
   id?: string;
   _id?: string;
@@ -117,6 +126,7 @@ export interface VideoDeliverable {
   sequences?: VideoSequence[];
   renderStatus: 'pending' | 'rendering' | 'completed' | 'failed';
   exportUrl?: string;
+  renders?: RenderRecord[];
 }
 
 export interface ProjectSchema {

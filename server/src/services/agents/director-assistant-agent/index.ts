@@ -56,7 +56,14 @@ function extractToolResults(messages: any[]): ToolResult[] {
 }
 
 function sumTokens(messages: any[]): number {
-  return messages.reduce((sum: number, m: any) => sum + (m.usage_metadata?.total_tokens ?? 0), 0);
+  return messages.reduce((sum: number, m: any) => {
+    const meta = m.usage_metadata;
+    if (!meta) return sum;
+    // Gemini returns input_tokens / output_tokens; OpenAI-style returns total_tokens
+    const total = meta.total_tokens
+      ?? ((meta.input_tokens ?? 0) + (meta.output_tokens ?? 0));
+    return sum + total;
+  }, 0);
 }
 
 export async function runDirectorAgent(params: {

@@ -199,6 +199,7 @@ function UsageTab({ user, onViewPlans }: { user: any; onViewPlans: () => void })
 
   const rendersUsed   = (user?.rendersUsed       as number) ?? 0;
   const aiUsed        = (user?.aiCreditsUsed      as number) ?? 0;
+  const storageUsed   = (user?.storageUsedGb      as number) ?? 0;
   const [projectCount, setProjectCount] = React.useState<number>(0);
 
   React.useEffect(() => {
@@ -258,7 +259,7 @@ function UsageTab({ user, onViewPlans }: { user: any; onViewPlans: () => void })
         <div className="flex flex-col gap-2">
           <StatBar label="Projects"            used={projectCount} max={meta.maxProjects}    color="#4ade80" />
           <StatBar label="Renders this month"  used={rendersUsed}  max={meta.monthlyRenders} color="#4ade80" />
-          <StatBar label="Storage used"        used={0}            max={meta.storageLimitGb} color="#4ade80" unit="" />
+          <StatBar label="Storage used"        used={storageUsed}  max={meta.storageLimitGb} color="#4ade80" />
           <StatBar label="AI tokens (Gemini)"  used={aiUsed}       max={meta.monthlyAiCredits} color="var(--gold-30)" unit="k" />
         </div>
       </section>

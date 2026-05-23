@@ -127,7 +127,7 @@ export default function ExportPage() {
               <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
                 <a
                   id="download-output-btn"
-                  href={`http://localhost:5000${renderJob.outputUrl}`}
+                  href={`${renderJob.outputUrl}`}
                   download
                 >
                   <Button variant="gold" size="lg">

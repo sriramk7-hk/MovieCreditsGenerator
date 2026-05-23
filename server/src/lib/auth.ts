@@ -72,6 +72,11 @@ export function initAuth(): void {
           required: false,
           input: false,
         },
+        storageUsedGb: {
+          type: 'number',
+          defaultValue: 0,
+          input: false,
+        },
       },
     },
   });

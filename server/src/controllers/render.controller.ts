@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import mongoose, { Types } from 'mongoose';
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
@@ -9,7 +10,8 @@ import { TemplateObject } from '../types/template.types';
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
 import { v4 as uuidv4 } from 'uuid';
 import { getPlanFeatures } from '../config/plans.config';
-import { getUserUsage } from '../utils/entitlements';
+import { getUserUsage, recalculateStorageUsed } from '../utils/entitlements';
+import { deleteFromR2 } from '../utils/r2Delete';
 
 type AuthRequest = Request & { userId: string; plan: 'free' | 'basic' | 'pro' };
 
@@ -154,6 +156,68 @@ export async function previewLayout(req: Request, res: Response, next: NextFunct
         );
 
     res.json({ success: true, data: layout });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * DELETE /api/render/:projectId/:videoId/:renderId
+ * Delete a specific render record: removes from R2, DB, and decrements storage quota.
+ */
+export async function deleteRender(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const authReq = req as AuthRequest;
+    const projectId = String(req.params.projectId);
+    const videoId = String(req.params.videoId);
+    const renderId = String(req.params.renderId);
+
+    // Ownership check is built into the query via userId
+    const project = await ProjectModel.findOne({ _id: projectId, userId: authReq.userId });
+    if (!project) throw createError('Project not found', 404);
+
+    const video = (project.videos as any).id(videoId);
+    if (!video) throw createError('Video not found', 404);
+
+    const render = (video.renders as any[]).find(
+      (r: any) => r._id.toString() === renderId
+    );
+    if (!render) throw createError('Render record not found', 404);
+
+    const { r2Key } = render;
+
+    // Delete from R2
+    await deleteFromR2(r2Key);
+
+    const col = mongoose.connection.collection('projects');
+
+    // Remove record from the nested renders array
+    await col.updateOne(
+      { _id: new Types.ObjectId(projectId) },
+      { $pull: { 'videos.$[v].renders': { _id: new Types.ObjectId(renderId) } } } as any,
+      { arrayFilters: [{ 'v._id': new Types.ObjectId(videoId) }] }
+    );
+
+    // Update exportUrl to the latest remaining render (or clear it)
+    const updatedDoc = await col.findOne({ _id: new Types.ObjectId(projectId), userId: authReq.userId });
+    if (updatedDoc) {
+      const videos = (updatedDoc.videos as any[]) ?? [];
+      const updatedVideo = videos.find((v: any) => v._id.toString() === videoId);
+      if (updatedVideo) {
+        const renders = (updatedVideo.renders as any[]) ?? [];
+        const latestUrl = renders.length > 0 ? renders[renders.length - 1].url : '';
+        await col.updateOne(
+          { _id: new Types.ObjectId(projectId) },
+          { $set: { 'videos.$[v].exportUrl': latestUrl } } as any,
+          { arrayFilters: [{ 'v._id': new Types.ObjectId(videoId) }] }
+        );
+      }
+    }
+
+    // Full recount for accuracy
+    const storageUsedGb = await recalculateStorageUsed(authReq.userId);
+
+    res.json({ success: true, data: { storageUsedGb } });
   } catch (error) {
     next(error);
   }
