@@ -3,17 +3,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { useSession } from '@/lib/auth-client';
 import { connectSocket, disconnectSocket, joinJobRoom, onJobProgress, onJobCompleted, onJobFailed } from '@/lib/socket';
 import { FileDropzone } from '@/components/upload/FileDropzone';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSideNav } from '@/components/workspace/WorkspaceSideNav';
+import { getPlanConfig } from '@shared/config/plans.config';
 
 export default function ProjectsDashboard() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [projects, setProjects] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [quotaError, setQuotaError] = useState('');
 
   // Upload State
   const [isUploading, setIsUploading] = useState(false);
@@ -80,6 +84,15 @@ export default function ProjectsDashboard() {
   }, [router]);
 
   function handleNewProject() {
+    const plan = (session?.user as any)?.plan ?? 'free';
+    const limit = getPlanConfig(plan).maxProjects;
+    if (projects.length >= limit) {
+      setQuotaError(
+        `You've reached the ${limit}-project limit on your ${plan === 'free' ? 'Free' : plan === 'basic' ? 'Basic' : 'Pro'} plan. Upgrade to Pro for unlimited projects.`,
+      );
+      return;
+    }
+    setQuotaError('');
     setIsUploading(true);
   }
 
@@ -92,12 +105,42 @@ export default function ProjectsDashboard() {
       <main style={{ flex: 1, overflowY: 'auto', padding: '40px 0' }}>
         <div style={{ maxWidth: 1000, margin: '0 auto', padding: '0 32px' }}>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 40 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: quotaError ? 16 : 40 }}>
             <h1 style={{ fontSize: 28, fontWeight: 700, color: 'var(--text-primary)' }}>Workspace</h1>
-            <Button onClick={() => setIsUploading(!isUploading)} variant="gold">
+            <Button
+              onClick={() => {
+                if (isUploading) { setIsUploading(false); setQuotaError(''); }
+                else handleNewProject();
+              }}
+              variant="gold"
+            >
               {isUploading ? 'Cancel' : 'New Project'}
             </Button>
           </div>
+
+          {quotaError && (
+            <div style={{
+              marginBottom: 24,
+              padding: '12px 16px',
+              borderRadius: 'var(--r-md)',
+              background: 'var(--error-bg)',
+              border: '1px solid var(--error)',
+              color: 'var(--error)',
+              fontSize: 13,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+            }}>
+              <span>{quotaError}</span>
+              <button
+                onClick={() => setQuotaError('')}
+                style={{ background: 'none', border: 'none', color: 'var(--error)', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
+              >
+                ×
+              </button>
+            </div>
+          )}
 
           {isUploading && (
             <div style={{

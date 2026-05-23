@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import DB from '../utils/db';
 import redisClient from '../utils/redis';
+import { incrementUsage } from '../utils/entitlements';
 
 // Explicitly import models to ensure they are registered with Mongoose
 import { CreditModel, TemplateModel, ProjectModel } from '../models';
@@ -202,6 +203,17 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
       if (fs.existsSync(listFilePath)) fs.unlinkSync(listFilePath);
 
       await job.updateProgress({ progress: 100, message: '✅ Cinematic credits ready!' });
+
+      // Debit render quota now that the job succeeded
+      const { userId, estimatedRenderMinutes } = job.data;
+      if (userId) {
+        await Promise.all([
+          estimatedRenderMinutes
+            ? incrementUsage(userId, 'renderMinutesUsed', estimatedRenderMinutes)
+            : Promise.resolve(),
+          incrementUsage(userId, 'rendersUsed', 1),
+        ]).catch(() => {});
+      }
 
       const outputUrl = `/output/${videoId}_final.${outputFormat}`;
       return { creditId, projectId, videoId, outputUrl };

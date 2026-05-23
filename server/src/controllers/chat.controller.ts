@@ -8,6 +8,8 @@ import { ChatActionType } from '@shared/types/chat.types';
 import { PROMPT_CATEGORY_KEYWORDS } from '../constants/mediaCategory';
 import { runDirectorAgent } from '../services/agents/director-assistant-agent';
 import type { ToolResult } from '../services/agents/director-assistant-agent/types';
+import { getPlanFeatures } from '../config/plans.config';
+import { getUserUsage, incrementUsage } from '../utils/entitlements';
 
 // ── Session endpoints ─────────────────────────────────────────────────────────
 
@@ -71,6 +73,19 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
     if (!video) throw createError('Video not found', 404);
 
     const userId = (req as any).userId ?? 'dev-user-001';
+    const plan   = (req as any).plan   ?? 'free';
+
+    // AI quota check — enforce monthly token limit
+    const [limits, usage] = await Promise.all([
+      Promise.resolve(getPlanFeatures(plan)),
+      getUserUsage(userId),
+    ]);
+    if (usage.aiCreditsUsed >= limits.monthlyAiCreditsAllowed) {
+      throw createError(
+        `AI credits exhausted. You have used all ${limits.monthlyAiCreditsAllowed.toLocaleString()} tokens for this month.`,
+        429,
+      );
+    }
 
     // Hybrid RAG: retrieve relevant assets and inject as context
     const lowerPrompt   = prompt.toLowerCase();
@@ -116,6 +131,11 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
       creditId:    project.creditId ? String(project.creditId) : undefined,
       userId,
     });
+
+    // Debit AI credits for this turn
+    if (agentResult.tokensUsed > 0) {
+      await incrementUsage(userId, 'aiCreditsUsed', agentResult.tokensUsed).catch(() => {});
+    }
 
     // HITL: execution was blocked — persist only the user turn and return options
     if (agentResult.requiresHumanInput) {

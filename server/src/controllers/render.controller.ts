@@ -8,8 +8,10 @@ import { createError } from '../middleware/error.middleware';
 import { TemplateObject } from '../types/template.types';
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
 import { v4 as uuidv4 } from 'uuid';
+import { getPlanFeatures } from '../config/plans.config';
+import { getUserUsage } from '../utils/entitlements';
 
-type AuthRequest = Request & { userId: string; plan: 'basic' | 'pro' };
+type AuthRequest = Request & { userId: string; plan: 'free' | 'basic' | 'pro' };
 
 /**
  * POST /api/render/start
@@ -29,8 +31,8 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
 
     if (!projectId || !videoId) throw createError('projectId and videoId are required', 400);
 
-    // Plan validation
-    if (authReq.plan === 'basic' && (codec === 'prores422' || codec === 'prores4444')) {
+    // Plan validation — ProRes requires Pro
+    if (authReq.plan !== 'pro' && (codec === 'prores422' || codec === 'prores4444')) {
       throw createError('ProRes codecs require a Pro plan', 403);
     }
 
@@ -63,9 +65,23 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
           }
         );
 
-    const resolution = authReq.plan === 'basic'
-      ? { width: 1920 as const, height: 1080 as const }
-      : template.layout.resolution;
+    const resolution = authReq.plan === 'pro'
+      ? template.layout.resolution
+      : { width: 1920 as const, height: 1080 as const };
+
+    // Quota check — pre-flight before queueing
+    const incomingMinutes = layout.totalDurationSeconds / 60;
+    const [limits, usage] = await Promise.all([
+      Promise.resolve(getPlanFeatures(authReq.plan)),
+      getUserUsage(authReq.userId),
+    ]);
+    if (usage.renderMinutesUsed + incomingMinutes > limits.monthlyRenderMinutesAllowed) {
+      const remaining = Math.max(0, limits.monthlyRenderMinutesAllowed - usage.renderMinutesUsed).toFixed(1);
+      throw createError(
+        `Render quota exceeded. This job needs ${incomingMinutes.toFixed(1)} min but you only have ${remaining} min remaining this month.`,
+        403,
+      );
+    }
 
     const jobId = await enqueueRenderJob(
       {
@@ -79,6 +95,7 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
         audioUrl,
         userId: authReq.userId,
         plan: authReq.plan,
+        estimatedRenderMinutes: incomingMinutes,
         totalDurationFrames: layout.totalFrames,
         totalHeightPx: layout.totalHeightPx,
       },

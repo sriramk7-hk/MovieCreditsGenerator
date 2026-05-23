@@ -19,7 +19,7 @@ export async function authMiddleware(
     }
 
     (req as any).userId = session.user.id;
-    (req as any).plan = ((session.user as any).plan as PLANS) ?? 'basic';
+    (req as any).plan = ((session.user as any).plan as PLANS) ?? 'free';
     next();
   } catch {
     res.status(401).json({ success: false, error: { message: 'Unauthorized' } });

@@ -29,7 +29,47 @@ export function initAuth(): void {
       additionalFields: {
         plan: {
           type: 'string',
-          defaultValue: 'basic',
+          defaultValue: 'free',
+          input: false,
+        },
+        stripeCustomerId: {
+          type: 'string',
+          required: false,
+          input: false,
+        },
+        stripeSubscriptionId: {
+          type: 'string',
+          required: false,
+          input: false,
+        },
+        activeStripePriceId: {
+          type: 'string',
+          required: false,
+          input: false,
+        },
+        subscriptionStatus: {
+          type: 'string',
+          defaultValue: 'trialing',
+          input: false,
+        },
+        rendersUsed: {
+          type: 'number',
+          defaultValue: 0,
+          input: false,
+        },
+        renderMinutesUsed: {
+          type: 'number',
+          defaultValue: 0,
+          input: false,
+        },
+        aiCreditsUsed: {
+          type: 'number',
+          defaultValue: 0,
+          input: false,
+        },
+        currentPeriodEnd: {
+          type: 'number',
+          required: false,
           input: false,
         },
       },

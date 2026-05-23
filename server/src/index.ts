@@ -13,6 +13,7 @@ import { InitializeServer } from './utils/util';
 import DB from './utils/db';
 import { init as initSocket } from './utils/socket';
 import { initAuth, getAuth } from './lib/auth';
+// import { handleWebhook } from './controllers/billing.controller'; // Uncomment when Stripe keys are configured
 import morgan from 'morgan';
 
 // ---- App Setup ----
@@ -31,6 +32,9 @@ const io = initSocket(httpServer);
 
 // ---- Middleware ----
 app.use(morgan('dev'));
+
+// Stripe webhook — must be registered BEFORE express.json() to receive the raw body
+// app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), handleWebhook);
 
 // CORS — allow the client origin with credentials so Better-Auth cookies work
 const corsOrigin: string = CLIENT_URL;

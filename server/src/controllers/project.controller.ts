@@ -5,11 +5,27 @@ import { TemplateModel } from '../models/Template.model';
 import { createError } from '../middleware/error.middleware';
 import { DEFAULT_TEMPLATE } from '../types/template.types';
 import { v4 as uuidv4 } from 'uuid';
+import { getPlanFeatures } from '../config/plans.config';
+
+type AuthRequest = Request & { userId: string; plan: 'free' | 'basic' | 'pro' };
 
 export async function createProject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    const authReq = req as AuthRequest;
     const { projectName, creditId } = req.body;
     if (!projectName || !creditId) throw createError('projectName and creditId are required', 400);
+
+    // Project quota check
+    const limits = getPlanFeatures(authReq.plan ?? 'free');
+    if (limits.maxProjects < 999) {
+      const existingCount = await ProjectModel.countDocuments({ userId: authReq.userId });
+      if (existingCount >= limits.maxProjects) {
+        throw createError(
+          `Project limit reached. Your ${limits.planName} plan allows up to ${limits.maxProjects} projects. Upgrade to Pro for unlimited projects.`,
+          403,
+        );
+      }
+    }
 
     const credit = await CreditModel.findById(creditId);
     if (!credit) throw createError('Credit not found', 404);

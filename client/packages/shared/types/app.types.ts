@@ -1,1 +1,1 @@
-export type PLANS = 'basic' | 'pro' | 'enterprise';
+export type PLANS = 'free' | 'basic' | 'pro' | 'enterprise';

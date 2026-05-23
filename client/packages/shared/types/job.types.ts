@@ -24,7 +24,7 @@ export interface ParseJobData {
   fileType: 'pdf' | 'excel' | 'csv' | 'json';
   filePath: string;      // local temp path for file
   userId: string;
-  plan: 'basic' | 'pro';
+  plan: 'free' | 'basic' | 'pro';
 }
 
 // ---- Render Job ----
@@ -41,7 +41,8 @@ export interface RenderJobData {
   };
   audioUrl?: string;
   userId: string;
-  plan: 'basic' | 'pro';
+  plan: 'free' | 'basic' | 'pro';
+  estimatedRenderMinutes?: number;
   totalDurationFrames: number;
   totalHeightPx: number;
 }

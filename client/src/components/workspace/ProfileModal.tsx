@@ -1,19 +1,23 @@
 'use client';
 
 import React from 'react';
-import { LogOut, Settings, BarChart2, User, CreditCard, Bell } from 'lucide-react';
+import {
+  LogOut, Settings, BarChart2, Users, Bell, CreditCard,
+  Film, SlidersHorizontal, ChevronRight, Trash2,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from '@/lib/auth-client';
+import { api } from '@/lib/api';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogClose,
 } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { PLANS_CONFIG, getPlanConfig } from '@shared/config/plans.config';
 
 interface ProfileModalProps {
   open: boolean;
@@ -21,118 +25,264 @@ interface ProfileModalProps {
 }
 
 function getInitials(name?: string, email?: string): string {
-  if (name) {
-    return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-  }
+  if (name) return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
   if (email) return email[0].toUpperCase();
   return 'U';
 }
 
-function SettingsTab({ user }: { user: any }) {
+// ── Inline toggle (no dep) ────────────────────────────────────────────────────
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200"
+      style={{ background: checked ? 'var(--gold-30)' : 'var(--bg-canvas)' }}
+    >
+      <span
+        className="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200"
+        style={{ margin: 2, transform: checked ? 'translateX(20px)' : 'translateX(0)' }}
+      />
+    </button>
+  );
+}
+
+// ── Stat bar row ──────────────────────────────────────────────────────────────
+function StatBar({
+  label, used, max, unit = '', color = '#4ade80',
+}: { label: string; used: number; max: number; unit?: string; color?: string }) {
+  const unlimited = max >= 999;
+  const pct = unlimited ? 0 : Math.min(100, (used / max) * 100);
+  const barColor = pct > 80 ? 'var(--error)' : color;
+  const usedFmt = unit === 'k' ? `${(used / 1000).toFixed(used >= 1000 ? 0 : 1)}k` : String(used);
+  const maxFmt  = unit === 'k' ? `${(max  / 1000).toFixed(max  >= 1000 ? 0 : 1)}k` : String(max);
+
+  return (
+    <div className="flex flex-col gap-2 !p-4 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-[var(--text-secondary)]">{label}</span>
+        <span className="text-sm font-medium" style={{ color: pct > 60 ? color : 'var(--text-primary)' }}>
+          {usedFmt}
+          <span className="text-[var(--text-muted)] font-normal"> / {unlimited ? '∞' : maxFmt}</span>
+        </span>
+      </div>
+      {!unlimited && (
+        <div className="w-full h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+          <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: barColor }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Plan meta — derived directly from the shared config (single source of truth) ─
+function getPlanMeta(plan: string) {
+  const c = getPlanConfig(plan);
+  return {
+    label:           `${c.planName} Plan`,
+    badge:           c.badge,
+    desc:            c.desc,
+    maxProjects:     c.maxProjects,
+    monthlyRenders:  c.monthlyRendersAllowed,
+    storageLimitGb:  c.storageLimitGb,
+    monthlyAiCredits: c.monthlyAiCreditsAllowed,
+    priceLabel:      c.pricePerMonth ? `${c.pricePerMonth}/mo` : '',
+  };
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+
+function SettingsTab({ user, onSignOut }: { user: any; onSignOut: () => void }) {
+  const [emailNotifs, setEmailNotifs] = React.useState(true);
+  const plan = user?.plan ?? 'free';
+  const planLabel = getPlanMeta(plan).label;
+
   return (
     <div className="flex flex-col gap-6">
-      {/* Profile info */}
+      {/* PROFILE */}
       <section>
-        <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider !mb-3">
+        <h3 className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] !mb-3">
           Profile
         </h3>
-        <div className="flex items-center gap-4 !p-4 rounded-[var(--r-lg)] bg-[var(--bg-card)] border border-[var(--border-subtle)]">
+        <div className="flex items-center gap-4 !p-4 rounded-[var(--r-lg)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
           <Avatar size="lg">
             <AvatarImage src={user?.image} />
-            <AvatarFallback
-              className="bg-gradient-to-br from-[var(--gold-40)] to-[var(--gold-50)] text-[#07070F] font-semibold"
-            >
+            <AvatarFallback className="bg-gradient-to-br from-[var(--gold-40)] to-[var(--gold-50)] text-[#07070F] text-base font-bold">
               {getInitials(user?.name, user?.email)}
             </AvatarFallback>
           </Avatar>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold text-[var(--text-primary)]">
+          <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+            <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
               {user?.name || 'Anonymous'}
             </span>
-            <span className="text-xs text-[var(--text-secondary)]">{user?.email}</span>
+            <span className="text-xs text-[var(--text-secondary)] truncate">{user?.email}</span>
           </div>
+          <button className="shrink-0 !px-3 !py-1.5 text-xs font-medium rounded-[var(--r-md)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-all">
+            Edit
+          </button>
         </div>
       </section>
 
-      {/* Preferences */}
+      {/* PREFERENCES */}
       <section>
-        <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">
+        <h3 className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] !mb-3">
           Preferences
         </h3>
         <div className="flex flex-col gap-2">
-          {[
-            { icon: Bell, label: 'Email notifications', sublabel: 'Render complete, project updates' },
-            { icon: CreditCard, label: 'Billing & Plan', sublabel: user?.plan === 'pro' ? 'Pro Plan' : 'Basic Plan' },
-          ].map(({ icon: Icon, label, sublabel }) => (
-            <button
-              key={label}
-              className="flex items-center gap-3 w-full !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-card)] transition-all text-left cursor-pointer"
-            >
-              <Icon className="size-4 text-[var(--text-muted)] shrink-0" />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-sm text-[var(--text-primary)]">{label}</span>
-                <span className="text-xs text-[var(--text-secondary)]">{sublabel}</span>
-              </div>
-            </button>
-          ))}
+          {/* Email notifications */}
+          {/* <div className="flex items-center gap-3 !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+            <Bell className="size-4 text-[var(--text-muted)] shrink-0" />
+            <div className="flex flex-col gap-0.5 flex-1">
+              <span className="text-sm text-[var(--text-primary)]">Email notifications</span>
+              <span className="text-xs text-[var(--text-secondary)]">Render complete, project updates</span>
+            </div>
+            <Toggle checked={emailNotifs} onChange={setEmailNotifs} />
+          </div> */}
+
+          {/* Billing & Plan */}
+          <button className="flex items-center gap-3 w-full !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-card)] transition-all text-left cursor-pointer">
+            <CreditCard className="size-4 text-[var(--text-muted)] shrink-0" />
+            <div className="flex flex-col gap-0.5 flex-1">
+              <span className="text-sm text-[var(--text-primary)]">Billing & Plan</span>
+              <span className="text-xs text-[var(--text-secondary)]">{planLabel}</span>
+            </div>
+            <ChevronRight className="size-4 text-[var(--text-muted)]" />
+          </button>
+
+          {/* Default template */}
+          {/* <button className="flex items-center gap-3 w-full !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-card)] transition-all text-left cursor-pointer">
+            <Film className="size-4 text-[var(--text-muted)] shrink-0" />
+            <div className="flex flex-col gap-0.5 flex-1">
+              <span className="text-sm text-[var(--text-primary)]">Default template</span>
+              <span className="text-xs text-[var(--text-secondary)]">Classic Cinema</span>
+            </div>
+            <ChevronRight className="size-4 text-[var(--text-muted)]" />
+          </button> */}
+
+          {/* Default render preset */}
+          {/* <button className="flex items-center gap-3 w-full !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-card)] transition-all text-left cursor-pointer">
+            <SlidersHorizontal className="size-4 text-[var(--text-muted)] shrink-0" />
+            <div className="flex flex-col gap-0.5 flex-1">
+              <span className="text-sm text-[var(--text-primary)]">Default render preset</span>
+              <span className="text-xs text-[var(--text-secondary)]">1080p · H.265 · 30fps</span>
+            </div>
+            <ChevronRight className="size-4 text-[var(--text-muted)]" />
+          </button> */}
+        </div>
+      </section>
+
+      {/* DANGER ZONE */}
+      <section>
+        <h3 className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] !mb-3">
+          Danger Zone
+        </h3>
+        <div className="flex items-center gap-3 !p-4 rounded-[var(--r-lg)] bg-[var(--bg-elevated)] border border-[var(--error)]/20">
+          <Trash2 className="size-4 text-[var(--error)] shrink-0" />
+          <div className="flex flex-col gap-0.5 flex-1">
+            <span className="text-sm font-medium text-[var(--error)]">Delete account</span>
+            <span className="text-xs text-[var(--text-secondary)]">Permanently remove your projects and renders.</span>
+          </div>
+          <button className="shrink-0 !px-3 !py-1.5 text-xs font-semibold rounded-[var(--r-md)] border border-[var(--error)] text-[var(--error)] hover:bg-[var(--error)]/10 transition-all">
+            Delete…
+          </button>
         </div>
       </section>
     </div>
   );
 }
 
-function UsageTab({ user }: { user: any }) {
-  const isPro = user?.plan === 'pro';
-  const usageStats = [
-    { label: 'Projects', value: '—', max: isPro ? 'Unlimited' : '5' },
-    { label: 'Renders this month', value: '—', max: isPro ? 'Unlimited' : '10' },
-    { label: 'Storage used', value: '—', max: isPro ? '50 GB' : '2 GB' },
+function UsageTab({ user, onViewPlans }: { user: any; onViewPlans: () => void }) {
+  const plan = (user?.plan as string) ?? 'free';
+  const isPro = plan === 'pro';
+  const meta = getPlanMeta(plan);
+
+  const rendersUsed   = (user?.rendersUsed       as number) ?? 0;
+  const aiUsed        = (user?.aiCreditsUsed      as number) ?? 0;
+  const [projectCount, setProjectCount] = React.useState<number>(0);
+
+  React.useEffect(() => {
+    api.projects.list()
+      .then((d: any) => setProjectCount((d.projects as unknown[]).length))
+      .catch(() => {});
+  }, []);
+
+  const MOCK_INVOICES = [
+    { month: 'May 2026', tier: meta.badge, amount: '$0.00' },
+    { month: 'Apr 2026', tier: meta.badge, amount: '$0.00' },
+    { month: 'Mar 2026', tier: meta.badge, amount: '$0.00' },
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Plan */}
+    <div className="flex flex-col gap-5">
+      {/* CURRENT PLAN */}
       <section>
-        <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">
+        <h3 className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] !mb-3">
           Current Plan
         </h3>
-        <div className="!p-4 rounded-[var(--r-lg)] bg-[var(--bg-card)] border border-[var(--border-subtle)]">
-          <div className="flex items-center justify-between !mb-2">
-            <span className="text-sm font-semibold text-[var(--text-primary)]">
-              {isPro ? 'Pro Plan' : 'Basic Plan'}
+        <div className="!p-4 rounded-[var(--r-lg)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+          <div className="flex items-start justify-between !mb-2">
+            <span className="text-base font-bold text-[var(--text-primary)]">{meta.label}</span>
+            <span
+              className="text-[9px] font-bold tracking-widest !px-2 !py-1 rounded-full border"
+              style={{
+                color: isPro ? 'var(--gold-30)' : 'var(--text-muted)',
+                borderColor: isPro ? 'var(--gold-30)' : 'var(--border-default)',
+                background: isPro ? 'var(--gold-glow)' : 'transparent',
+              }}
+            >
+              {meta.badge}
             </span>
-            <Badge variant={isPro ? 'gold' : 'outline'}>
-              {isPro ? 'Active' : 'Free Tier'}
-            </Badge>
           </div>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {isPro
-              ? 'Full access to all features, unlimited renders and projects.'
-              : 'Limited to 5 projects and 10 renders per month.'}
-          </p>
+          <p className="text-xs text-[var(--text-secondary)] !mb-3">{meta.desc}</p>
           {!isPro && (
-            <button className="!mt-3 w-full !py-2 text-xs font-semibold rounded-[var(--r-sm)] bg-gradient-to-br from-[var(--gold-30)] to-[var(--gold-40)] text-[#07070F] hover:from-[var(--gold-20)] hover:to-[var(--gold-30)] transition-all">
-              Upgrade to Pro
+            <button
+              onClick={onViewPlans}
+              className="w-full !py-2.5 text-sm font-semibold rounded-[var(--r-md)] transition-all hover:opacity-90 active:scale-[0.98]"
+              style={{
+                background: 'linear-gradient(135deg, var(--gold-40), var(--gold-30))',
+                color: '#07070F',
+              }}
+            >
+              View Plans · Upgrade
             </button>
           )}
         </div>
       </section>
 
-      {/* Stats */}
+      {/* USAGE THIS MONTH */}
       <section>
-        <h3 className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider !mb-3">
+        <h3 className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] !mb-3">
           Usage This Month
         </h3>
         <div className="flex flex-col gap-2">
-          {usageStats.map(({ label, value, max }) => (
+          <StatBar label="Projects"            used={projectCount} max={meta.maxProjects}    color="#4ade80" />
+          <StatBar label="Renders this month"  used={rendersUsed}  max={meta.monthlyRenders} color="#4ade80" />
+          <StatBar label="Storage used"        used={0}            max={meta.storageLimitGb} color="#4ade80" unit="" />
+          <StatBar label="AI tokens (Gemini)"  used={aiUsed}       max={meta.monthlyAiCredits} color="var(--gold-30)" unit="k" />
+        </div>
+      </section>
+
+      {/* RECENT INVOICES */}
+      <section>
+        <h3 className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] !mb-3">
+          Recent Invoices
+        </h3>
+        <div className="rounded-[var(--r-lg)] border border-[var(--border-subtle)] overflow-hidden">
+          {MOCK_INVOICES.map((inv, i) => (
             <div
-              key={label}
-              className="flex items-center justify-between !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]"
+              key={inv.month}
+              className="flex items-center justify-between !px-4 !py-3 text-sm"
+              style={{
+                borderBottom: i < MOCK_INVOICES.length - 1 ? '1px solid var(--border-subtle)' : 'none',
+                background: 'var(--bg-elevated)',
+              }}
             >
-              <span className="text-sm text-[var(--text-secondary)]">{label}</span>
-              <span className="text-sm font-medium text-[var(--text-primary)]">
-                {value} <span className="text-[var(--text-muted)] font-normal">/ {max}</span>
-              </span>
+              <span className="text-[var(--text-primary)] font-medium">{inv.month}</span>
+              <div className="flex items-center gap-4">
+                <span className="text-xs text-[var(--text-muted)] capitalize">{inv.tier.toLowerCase().replace('_', ' ')}</span>
+                <span className="text-sm font-semibold text-[var(--text-primary)]">{inv.amount}</span>
+              </div>
             </div>
           ))}
         </div>
@@ -140,6 +290,20 @@ function UsageTab({ user }: { user: any }) {
     </div>
   );
 }
+
+function TeamTab() {
+  return (
+    <div className="flex flex-col items-center justify-center !py-16 gap-3">
+      <Users className="size-10 text-[var(--text-muted)] opacity-40" />
+      <p className="text-sm font-medium text-[var(--text-secondary)]">Team collaboration</p>
+      <p className="text-xs text-[var(--text-muted)] text-center max-w-[220px]">
+        Invite team members to collaborate on projects. Available on Pro plan.
+      </p>
+    </div>
+  );
+}
+
+// ── Main modal ────────────────────────────────────────────────────────────────
 
 export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
   const router = useRouter();
@@ -154,51 +318,64 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[480px]">
-        <DialogHeader className='!p-6'>
+      <DialogContent className="max-w-[600px] !p-0 overflow-hidden">
+        {/* Header */}
+        <DialogHeader className="flex-row items-center justify-between !px-6 !py-4 border-b border-[var(--border-subtle)] !space-y-0">
           <div className="flex items-center gap-2">
-            <User className="size-4 text-[var(--text-muted)]" />
-            <DialogTitle>Account</DialogTitle>
+            <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: 'var(--bg-elevated)' }}>
+              <span className="text-[var(--text-secondary)]" style={{ fontSize: 14 }}>⊙</span>
+            </div>
+            <DialogTitle className="text-base font-bold text-[var(--text-primary)]">Account</DialogTitle>
           </div>
           <button
             onClick={handleSignOut}
-            className="flex items-center gap-1.5 !px-3 !py-1.5 rounded-[var(--r-sm)] text-xs font-semibold text-[var(--error)] border border-[var(--error)] bg-[var(--error-bg)] hover:bg-red-500/20 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 !px-3 !py-1.5 rounded-[var(--r-sm)] text-xs font-semibold transition-all cursor-pointer"
+            style={{
+              color: 'var(--error)',
+              border: '1px solid var(--error)',
+              background: 'var(--error-bg)',
+            }}
           >
             <LogOut className="size-3.5" />
             Logout
           </button>
         </DialogHeader>
 
-        <div className="!px-6 !pt-4 !pb-6">
-          <Tabs defaultValue="settings">
-            <TabsList
-              variant="line"
-              className="w-full !mb-5 border-b border-[var(--border-subtle)] rounded-none !pb-0 h-auto gap-0"
-            >
+        <Tabs defaultValue="settings" className="flex flex-col">
+          {/* Tab bar */}
+          <TabsList
+            variant="line"
+            className="flex border-b border-[var(--border-subtle)] rounded-none !pb-0 h-auto gap-0 !px-6"
+          >
+            {[
+              { value: 'settings', icon: Settings,  label: 'Settings' },
+              { value: 'usage',    icon: BarChart2,  label: 'Usage' },
+              { value: 'team',     icon: Users,      label: 'Team' },
+            ].map(({ value, icon: Icon, label }) => (
               <TabsTrigger
-                value="settings"
-                className="flex items-center gap-1.5 !pb-2.5 !px-1 !mr-4 text-xs rounded-none border-b-2 border-transparent data-active:border-[var(--gold-30)] data-active:text-[var(--gold-30)]"
+                key={value}
+                value={value}
+                className="flex items-center gap-1.5 !pb-3 !pt-3 !px-1 !mr-6 text-xs font-medium rounded-none border-b-2 border-transparent data-active:border-[var(--gold-30)] data-active:text-[var(--gold-30)] text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
               >
-                <Settings className="size-3.5" />
-                Settings
+                <Icon className="size-3.5" />
+                {label}
               </TabsTrigger>
-              <TabsTrigger
-                value="usage"
-                className="flex items-center gap-1.5 !pb-2.5 !px-1 text-xs rounded-none border-b-2 border-transparent data-active:border-[var(--gold-30)] data-active:text-[var(--gold-30)]"
-              >
-                <BarChart2 className="size-3.5" />
-                Usage
-              </TabsTrigger>
-            </TabsList>
+            ))}
+          </TabsList>
 
-            <TabsContent value="settings">
-              <SettingsTab user={user} />
+          {/* Tab content — scrollable */}
+          <div className="overflow-y-auto" style={{ maxHeight: 'calc(80vh - 120px)' }}>
+            <TabsContent value="settings" className="!m-0 !px-6 !py-5">
+              <SettingsTab user={user} onSignOut={handleSignOut} />
             </TabsContent>
-            <TabsContent value="usage">
-              <UsageTab user={user} />
+            <TabsContent value="usage" className="!m-0 !px-6 !py-5">
+              <UsageTab user={user} onViewPlans={() => { onOpenChange(false); router.push('/plans'); }} />
             </TabsContent>
-          </Tabs>
-        </div>
+            <TabsContent value="team" className="!m-0 !px-6 !py-5">
+              <TeamTab />
+            </TabsContent>
+          </div>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

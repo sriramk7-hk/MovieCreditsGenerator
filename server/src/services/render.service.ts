@@ -47,8 +47,8 @@ export const renderAssembleQueue = new Queue<RenderAssembleJobData>('render-asse
 export const flowProducer = new FlowProducer({ connection: redis });
 
 // ---- Enqueue Helpers ----
-export async function enqueueParseJob(data: ParseJobData, plan: 'basic' | 'pro'): Promise<string> {
-  const priority = plan === 'pro' ? 1 : 10;
+export async function enqueueParseJob(data: ParseJobData, plan: 'free' | 'basic' | 'pro'): Promise<string> {
+  const priority = plan === 'pro' ? 1 : plan === 'basic' ? 10 : 20;
   const job = await parseQueue.add(`parse:${data.creditId}`, data, { priority });
   return job.id ?? data.creditId;
 }
@@ -56,7 +56,7 @@ export async function enqueueParseJob(data: ParseJobData, plan: 'basic' | 'pro')
 /**
  * Enqueue a rendering flow using BullMQ Parent-Child relationships.
  */
-export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro'): Promise<string> {
+export async function enqueueRenderJob(data: RenderJobData, plan: 'free' | 'basic' | 'pro'): Promise<string> {
   const { projectId, videoId, creditId, templateId } = data;
 
   // 1. Fetch data for layout calculation
@@ -121,7 +121,7 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'basic' | 'pro
         parentId,
       } as RenderChunkJobData,
       opts: {
-        priority: plan === 'pro' ? 1 : 10,
+        priority: plan === 'pro' ? 1 : plan === 'basic' ? 10 : 20,
         removeOnComplete: true,
       }
     });

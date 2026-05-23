@@ -11,7 +11,7 @@ import { createError } from '../middleware/error.middleware';
 import mockCredits from '../data/mock-credits.json';
 import { DEFAULT_TEMPLATE } from '../types/template.types';
 
-type AuthRequest = Request & { userId: string; plan: 'basic' | 'pro' };
+type AuthRequest = Request & { userId: string; plan: 'free' | 'basic' | 'pro' };
 
 /**
  * POST /api/ingest/upload
