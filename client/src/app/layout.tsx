@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
-  title: 'CineCredit — AI-Powered Movie Credits Generator',
+  title: 'CrewList — AI-Powered Movie Credits Generator',
   description: 'Generate stunning, perfectly formatted movie credits in minutes. AI-powered ingestion, real-time virtualized editor, and distributed video rendering.',
   keywords: ['movie credits', 'film credits', 'AI credits generator', 'Remotion', 'post-production'],
   openGraph: {
-    title: 'CineCredit — AI-Powered Movie Credits Generator',
+    title: 'CrewList — AI-Powered Movie Credits Generator',
     description: 'From crew list to cinema-ready credits in minutes.',
     type: 'website',
   },

@@ -46,6 +46,14 @@ export const renderAssembleQueue = new Queue<RenderAssembleJobData>('render-asse
 // ---- Flow Producer ----
 export const flowProducer = new FlowProducer({ connection: redis });
 
+// Prevent unhandled 'error' events from crashing the process on Redis disconnects.
+// BullMQ creates an internal connection per Queue/FlowProducer; each can emit errors
+// independently of the shared redisClient in utils/redis.ts.
+parseQueue.on('error', (err) => console.error('❌ [parseQueue] error:', err.message));
+renderChunkQueue.on('error', (err) => console.error('❌ [renderChunkQueue] error:', err.message));
+renderAssembleQueue.on('error', (err) => console.error('❌ [renderAssembleQueue] error:', err.message));
+flowProducer.on('error', (err) => console.error('❌ [flowProducer] error:', err.message));
+
 // ---- Enqueue Helpers ----
 export async function enqueueParseJob(data: ParseJobData, plan: 'free' | 'basic' | 'pro'): Promise<string> {
   const priority = plan === 'pro' ? 1 : plan === 'basic' ? 10 : 20;

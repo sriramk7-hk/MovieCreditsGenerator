@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/sign-in', '/sign-up', '/', '/_next', '/favicon.ico'];
+const PUBLIC_PATHS = ['/sign-in', '/sign-up', '/', '/_next', '/favicon.ico', '/assets'];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -24,5 +24,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|assets/).*)'],
 };

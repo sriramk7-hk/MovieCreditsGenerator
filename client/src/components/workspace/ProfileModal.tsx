@@ -2,7 +2,7 @@
 
 import React from 'react';
 import {
-  LogOut, Settings, BarChart2, Users, Bell, CreditCard,
+  LogOut, Settings, BarChart2, Bell, CreditCard,
   Film, SlidersHorizontal, ChevronRight, Trash2,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -55,8 +55,12 @@ function StatBar({
   const unlimited = max >= 999;
   const pct = unlimited ? 0 : Math.min(100, (used / max) * 100);
   const barColor = pct > 80 ? 'var(--error)' : color;
-  const usedFmt = unit === 'k' ? `${(used / 1000).toFixed(used >= 1000 ? 0 : 1)}k` : String(used);
-  const maxFmt  = unit === 'k' ? `${(max  / 1000).toFixed(max  >= 1000 ? 0 : 1)}k` : String(max);
+  const fmtVal = (v: number) =>
+    unit === 'k'  ? `${(v / 1000).toFixed(v >= 1000 ? 0 : 1)}k`
+    : unit === 'GB' ? `${v.toFixed(2)} GB`
+    : String(v);
+  const usedFmt = fmtVal(used);
+  const maxFmt  = unit === 'GB' ? `${max} GB` : unit === 'k' ? `${(max / 1000).toFixed(max >= 1000 ? 0 : 1)}k` : String(max);
 
   return (
     <div className="flex flex-col gap-2 !p-4 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
@@ -259,7 +263,7 @@ function UsageTab({ user, onViewPlans }: { user: any; onViewPlans: () => void })
         <div className="flex flex-col gap-2">
           <StatBar label="Projects"            used={projectCount} max={meta.maxProjects}    color="#4ade80" />
           <StatBar label="Renders this month"  used={rendersUsed}  max={meta.monthlyRenders} color="#4ade80" />
-          <StatBar label="Storage used"        used={storageUsed}  max={meta.storageLimitGb} color="#4ade80" />
+          <StatBar label="Storage used"        used={storageUsed}  max={meta.storageLimitGb} color="#4ade80" unit="GB" />
           <StatBar label="AI tokens (Gemini)"  used={aiUsed}       max={meta.monthlyAiCredits} color="var(--gold-30)" unit="k" />
         </div>
       </section>
@@ -351,12 +355,11 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
             {[
               { value: 'settings', icon: Settings,  label: 'Settings' },
               { value: 'usage',    icon: BarChart2,  label: 'Usage' },
-              { value: 'team',     icon: Users,      label: 'Team' },
             ].map(({ value, icon: Icon, label }) => (
               <TabsTrigger
                 key={value}
                 value={value}
-                className="flex items-center gap-1.5 !pb-3 !pt-3 !px-1 !mr-6 text-xs font-medium rounded-none border-b-2 border-transparent data-active:border-[var(--gold-30)] data-active:text-[var(--gold-30)] text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
+                className="flex items-center gap-1.5 !pb-3 !pt-3 !px-1 !mr-6 text-xs font-medium rounded-none after:!bg-[var(--gold-30)] data-active:text-[var(--gold-30)] dark:data-active:!border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
               >
                 <Icon className="size-3.5" />
                 {label}
@@ -371,9 +374,6 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
             </TabsContent>
             <TabsContent value="usage" className="!m-0 !px-6 !py-5">
               <UsageTab user={user} onViewPlans={() => { onOpenChange(false); router.push('/plans'); }} />
-            </TabsContent>
-            <TabsContent value="team" className="!m-0 !px-6 !py-5">
-              <TeamTab />
             </TabsContent>
           </div>
         </Tabs>

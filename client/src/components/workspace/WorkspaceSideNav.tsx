@@ -13,10 +13,10 @@ function Logo() {
   return (
     <button
       onClick={() => router.push('/projects')}
-      className="flex items-center justify-center w-10 h-10 rounded-[var(--r-md)] bg-gradient-to-br from-[var(--gold-40)] to-[var(--gold-50)] text-[#07070F] text-lg shrink-0 hover:from-[var(--gold-30)] hover:to-[var(--gold-40)] transition-all duration-200 cursor-pointer"
-      title="CineCredit — Workspace"
+      className="flex items-center justify-center w-10 h-10 rounded-[var(--r-md)] shrink-0 cursor-pointer overflow-hidden"
+      title="CrewList — Workspace"
     >
-      🎬
+      <img src="/assets/crewlist-logo.png" alt="CrewList" style={{ width: 36, height: 36, objectFit: 'contain' }} />
     </button>
   );
 }
@@ -46,7 +46,7 @@ export function WorkspaceSideNav() {
           <div className="flex items-center h-[56px] shrink-0 !px-3 gap-2">
             <Logo />
             <span className="text-sm font-semibold text-[var(--text-primary)] truncate flex-1 !ml-1">
-              CineCredit
+              CrewList
             </span>
             <button
               onClick={() => setExpanded(false)}
