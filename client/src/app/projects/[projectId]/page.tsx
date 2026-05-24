@@ -9,6 +9,7 @@ import { DeliverableThumbnail } from '@/components/workspace/DeliverableThumbnai
 import { DeliverableActionSheet } from '@/components/workspace/DeliverableActionSheet';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
+import { InlineEdit } from '@/components/ui/inline-edit';
 import { getPlanConfig } from '@shared/config/plans.config';
 import type { ProjectSchema, VideoDeliverable, RenderRecord } from '@shared/types/project.types';
 
@@ -118,11 +119,13 @@ function DeliverableRow({
   video,
   isSelected,
   onClick,
+  onRenameVideo,
 }: {
   project: ProjectSchema;
   video: VideoDeliverable;
   isSelected: boolean;
   onClick: () => void;
+  onRenameVideo: (videoId: string, newName: string) => Promise<void>;
 }) {
   const last = lastRenderOf(video);
   const renders = video.renders ?? [];
@@ -161,10 +164,13 @@ function DeliverableRow({
       />
 
       {/* Name */}
-      <div style={{ flex: 2, minWidth: 0 }}>
-        <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-          {video.videoName}
-        </p>
+      <div style={{ flex: 2, minWidth: 0 }} onClick={(e) => e.stopPropagation()}>
+        <InlineEdit
+          value={video.videoName}
+          onSave={(name) => onRenameVideo((video._id ?? video.id) as string, name)}
+          style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', width: '100%' }}
+          inputStyle={{ fontSize: 14, fontWeight: 600 }}
+        />
         <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>
           {updatedAt ? `Updated ${timeAgo(updatedAt)}` : 'Not yet rendered'}
         </p>
@@ -242,6 +248,21 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ proje
     }
   }, [projectId]);
 
+  const handleRenameProject = useCallback(async (newName: string) => {
+    await api.projects.rename(projectId, newName);
+    setProject((prev) => prev ? { ...prev, projectName: newName } : prev);
+  }, [projectId]);
+
+  const handleRenameVideo = useCallback(async (videoId: string, newName: string) => {
+    await api.projects.updateVideo(projectId, videoId, { videoName: newName });
+    setProject((prev) => prev ? {
+      ...prev,
+      videos: prev.videos.map((v) =>
+        (v._id ?? v.id) === videoId ? { ...v, videoName: newName } : v,
+      ),
+    } : prev);
+  }, [projectId]);
+
   useEffect(() => { fetchProject(); }, [fetchProject]);
 
   if (isLoading) {
@@ -316,7 +337,11 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ proje
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <h1 style={{ fontSize: 36, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-                {project.projectName}
+                <InlineEdit
+                  value={project.projectName}
+                  onSave={handleRenameProject}
+                  inputStyle={{ fontSize: 36, fontWeight: 700, letterSpacing: '-0.02em' }}
+                />
               </h1>
               {totalEntries > 0 && (
                 <span style={{
@@ -440,6 +465,7 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ proje
                           video={video}
                           isSelected={selectedVideoId === vid}
                           onClick={() => setSelectedVideoId(selectedVideoId === vid ? null : vid)}
+                          onRenameVideo={handleRenameVideo}
                         />
                       );
                     })

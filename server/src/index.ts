@@ -12,6 +12,8 @@ import { errorHandler } from './middleware/error.middleware';
 import { InitializeServer } from './utils/util';
 import DB from './utils/db';
 import { init as initSocket } from './utils/socket';
+import { attachQueueEvents } from './utils/queue';
+import { JobType } from './types/job.types';
 import { initAuth, getAuth } from './lib/auth';
 // import { handleWebhook } from './controllers/billing.controller'; // Uncomment when Stripe keys are configured
 import morgan from 'morgan';
@@ -29,6 +31,10 @@ console.log('[boot] BETTER_AUTH_SECRET set =', !!process.env.BETTER_AUTH_SECRET)
 console.log('[boot] NODE_ENV =', process.env.NODE_ENV);
 
 const io = initSocket(httpServer);
+
+// Bridge BullMQ job events → Socket.io rooms
+attachQueueEvents('render-chunks', JobType.RENDER);
+attachQueueEvents('render-assemble', JobType.RENDER);
 
 // ---- Middleware ----
 app.use(morgan('dev'));

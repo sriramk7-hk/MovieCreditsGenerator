@@ -130,6 +130,25 @@ export async function addVideo(req: Request, res: Response, next: NextFunction):
   }
 }
 
+export async function updateProject(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { projectId } = req.params;
+    const { projectName } = req.body as { projectName?: string };
+    if (!projectName?.trim()) throw createError('projectName is required', 400);
+
+    const project = await ProjectModel.findByIdAndUpdate(
+      projectId,
+      { $set: { projectName: projectName.trim() } },
+      { new: true },
+    );
+    if (!project) throw createError('Project not found', 404);
+
+    res.json({ success: true, data: { project } });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function updateVideo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { projectId, videoId } = req.params;

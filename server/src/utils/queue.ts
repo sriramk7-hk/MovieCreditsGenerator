@@ -2,15 +2,18 @@ import { JobProgressPayload, JobStatus, JobType } from '../types/job.types';
 import { QueueEvents } from 'bullmq';
 import redis from '../utils/redis';
 import { io } from './socket';
+import { setJobProgress } from './progressStore';
 
 // ---- BullMQ QueueEvents → Socket.io bridge ----
 function attachQueueEvents(queueName: string, jobType: JobType): void {
     const queueEvents = new QueueEvents(queueName, { connection: redis });
-    console.log(`🔍 [QueueEvents] Attaching listeners to ${queueName} for job type ${jobType}`);
+    console.log(`🔍 [QueueEvents] Attaching listeners to ${queueName}`);
+
     queueEvents.on('progress', ({ jobId, data }) => {
-        console.log(`📊 [QueueEvents] Job ${jobId} progress:`, data);
-        const progress = typeof data === 'number' ? data : (data as { progress: number }).progress ?? 0;
-        const message = typeof data === 'object' ? (data as { message?: string }).message ?? 'Processing...' : 'Processing...';
+        const raw = data as any;
+        const progress: number = typeof raw === 'number' ? raw : (raw?.progress ?? 0);
+        const message: string = typeof raw === 'object' ? (raw?.message ?? '') : '';
+        const parentId: string | undefined = typeof raw === 'object' ? raw?.parentId : undefined;
 
         const payload: JobProgressPayload = {
             jobId,
@@ -20,29 +23,54 @@ function attachQueueEvents(queueName: string, jobType: JobType): void {
             message,
         };
 
-        // Emit to the job's own room
+        // Forward to the chunk job's own room
         io.to(`job:${jobId}`).emit('job:progress', payload);
 
-        // If it's a chunk with a parent, also emit to the parent's room
-        if (typeof data === 'object' && (data as any).parentId) {
-            io.to(`job:${(data as any).parentId}`).emit('job:progress', {
-                ...payload,
-                jobId: (data as any).parentId // Spoof the jobId so the frontend is happy
+        // Forward to the parent assembler's room (the ID the client subscribed to)
+        if (parentId) {
+            const parentPayload = { ...payload, jobId: parentId };
+            io.to(`job:${parentId}`).emit('job:progress', parentPayload);
+
+            // Persist for reconnecting clients
+            setJobProgress(parentId, {
+                progress,
+                message,
+                status: 'active',
+                updatedAt: Date.now(),
             });
         }
+
+        setJobProgress(jobId, {
+            progress,
+            message,
+            status: 'active',
+            updatedAt: Date.now(),
+        });
     });
 
     queueEvents.on('completed', ({ jobId, returnvalue }) => {
-        const result = typeof returnvalue === 'string' ? JSON.parse(returnvalue) : returnvalue;
+        const result = typeof returnvalue === 'string'
+            ? (() => { try { return JSON.parse(returnvalue); } catch { return {}; } })()
+            : (returnvalue ?? {});
+
         const payload: JobProgressPayload = {
             jobId,
             jobType,
             status: JobStatus.COMPLETED,
             progress: 100,
             message: 'Completed',
-            outputUrl: result?.outputUrl,
+            outputUrl: (result as any)?.outputUrl,
         };
+
         io.to(`job:${jobId}`).emit('job:completed', payload);
+
+        setJobProgress(jobId, {
+            progress: 100,
+            message: 'Completed',
+            status: 'completed',
+            outputUrl: (result as any)?.outputUrl,
+            updatedAt: Date.now(),
+        });
     });
 
     queueEvents.on('failed', ({ jobId, failedReason }) => {
@@ -54,8 +82,17 @@ function attachQueueEvents(queueName: string, jobType: JobType): void {
             message: 'Failed',
             error: failedReason,
         };
+
         io.to(`job:${jobId}`).emit('job:failed', payload);
+
+        setJobProgress(jobId, {
+            progress: 0,
+            message: failedReason ?? 'Failed',
+            status: 'failed',
+            error: failedReason,
+            updatedAt: Date.now(),
+        });
     });
 }
 
-export { attachQueueEvents }
+export { attachQueueEvents };

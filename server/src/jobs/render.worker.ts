@@ -65,7 +65,8 @@ const chunkWorker = new Worker<RenderChunkJobData>(
   async (job: Job<RenderChunkJobData>) => {
     const {
       projectId, videoId, creditId, templateId, outputFormat, codec,
-      startFrame, endFrame, chunkIndex, totalChunks, parentId
+      startFrame, endFrame, chunkIndex, totalChunks, parentId,
+      totalDurationFrames,
     } = job.data;
 
     console.log(`👷 [ChunkWorker] Processing chunk ${chunkIndex + 1}/${totalChunks} for job ${job.id}`);
@@ -111,13 +112,13 @@ const chunkWorker = new Worker<RenderChunkJobData>(
 
     const chunkPath = path.join(outputDir, `${videoId}_chunk_${chunkIndex}.${outputFormat}`);
 
-    const baseProgress = 15;
-    const chunkShare = 75 / totalChunks;
-
+    // Announce chunk start (5% setup + proportional chunk offset)
+    const totalFrames = totalDurationFrames ?? (endFrame + 1);
+    const initialPct = Math.round(5 + 90 * (startFrame / totalFrames));
     await job.updateProgress({
-      progress: Math.round(baseProgress + (chunkIndex * chunkShare)),
-      message: `🎥 Rendering chunk ${chunkIndex + 1}/${totalChunks} (frames ${startFrame}–${endFrame})...`,
-      parentId, // Pass parentId so the socket bridge can forward it
+      progress: initialPct,
+      message: `🎥 Rendering chunk ${chunkIndex + 1}/${totalChunks} (frames ${startFrame}–${endFrame})…`,
+      parentId,
     });
 
     const compositionId = 'SequenceTimeline';
@@ -147,6 +148,9 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     // Force system FFmpeg
     process.env.REMOTION_FFMPEG_PATH = 'C:\\Users\\srira\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.1-full_build\\bin\\ffmpeg.exe';
 
+    // Throttle: emit at most once every 1.5 s to avoid flooding Redis
+    let lastEmitAt = 0;
+
     await renderMedia({
       composition,
       serveUrl: currentBundle,
@@ -156,6 +160,22 @@ const chunkWorker = new Worker<RenderChunkJobData>(
       pixelFormat: codec === 'prores4444' ? 'yuva444p10le' : 'yuv420p',
       browserExecutable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
       chromiumOptions: { disableWebSecurity: true },
+      onProgress: ({ renderedFrames }) => {
+        const now = Date.now();
+        if (now - lastEmitAt < 1500) return;
+        lastEmitAt = now;
+
+        // Map absolute frame position to 5–95 % overall
+        const absoluteFrame = startFrame + renderedFrames;
+        const pct = Math.min(95, Math.round(5 + 90 * (absoluteFrame / totalFrames)));
+        const framesInChunk = endFrame - startFrame + 1;
+
+        job.updateProgress({
+          progress: pct,
+          message: `🎥 Chunk ${chunkIndex + 1}/${totalChunks} · ${renderedFrames}/${framesInChunk} frames`,
+          parentId,
+        }).catch(() => { /* fire-and-forget */ });
+      },
     });
 
     return { chunkPath, chunkIndex };

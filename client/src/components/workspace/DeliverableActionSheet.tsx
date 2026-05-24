@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ProjectSchema, VideoDeliverable, RenderRecord } from '@shared/types/project.types';
 import { useRenderJob } from '@/hooks/useRenderJob';
 import { api } from '@/lib/api';
 import { RenderPreviewModal } from './RenderPreviewModal';
 import { Button } from '@/components/ui/button';
+import { InlineEdit } from '@/components/ui/inline-edit';
 
 interface Props {
   project: ProjectSchema;
@@ -64,13 +65,15 @@ function StatusBadge({ status }: { status: VideoDeliverable['renderStatus'] }) {
 }
 
 function RenderHistoryItem({
-  render, version, total, onPlay,
+  render, version, total, onPlay, onLabelSave,
 }: {
   render: RenderRecord; version: number; total: number; onPlay: () => void;
+  onLabelSave: (newLabel: string) => Promise<void>;
 }) {
   const res = resLabel(render.width);
   const codec = codecDisplay(render.codec);
   const specLine = [res, codec].filter(Boolean).join(' ');
+  const displayLabel = render.label || specLine || '—';
 
   return (
     <div style={{
@@ -97,9 +100,12 @@ function RenderHistoryItem({
           <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4ade80', flexShrink: 0 }} />
           <span style={{ fontSize: 11, color: '#4ade80' }}>done</span>
         </div>
-        <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {render.label || specLine || '—'}
-        </p>
+        <InlineEdit
+          value={displayLabel}
+          onSave={onLabelSave}
+          style={{ fontSize: 11, color: 'var(--text-secondary)', display: 'flex', maxWidth: '100%' }}
+          inputStyle={{ fontSize: 11 }}
+        />
       </div>
 
       {/* Duration + size */}
@@ -137,9 +143,23 @@ function RenderHistoryItem({
 
 export function DeliverableActionSheet({ project, video, onClose, onProjectRefresh }: Props) {
   const router = useRouter();
-  const renders = (video.renders ?? []).slice().sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+
+  // Local renders state for optimistic label updates
+  const [localRenders, setLocalRenders] = useState<RenderRecord[]>(
+    (video.renders ?? []).slice().sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    ),
   );
+
+  useEffect(() => {
+    setLocalRenders(
+      (video.renders ?? []).slice().sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      ),
+    );
+  }, [video.renders]);
+
+  const renders = localRenders;
   const lastRender = renders[0];
 
   const jobState = useRenderJob(
@@ -161,6 +181,18 @@ export function DeliverableActionSheet({ project, video, onClose, onProjectRefre
     if (c) specParts.push(c);
     if (lastRender.durationSeconds != null) specParts.push(formatDuration(lastRender.durationSeconds));
     if (lastRender.totalFrames) specParts.push(`${lastRender.totalFrames.toLocaleString()} frames`);
+  }
+
+  async function handleRenameVideo(newName: string) {
+    await api.projects.updateVideo(projectId, videoId, { videoName: newName });
+    onProjectRefresh();
+  }
+
+  async function handleUpdateRenderLabel(renderId: string, newLabel: string) {
+    await api.render.updateLabel(projectId, videoId, renderId, newLabel);
+    setLocalRenders((prev) =>
+      prev.map((r) => (r._id === renderId ? { ...r, label: newLabel } : r)),
+    );
   }
 
   async function handleDuplicate() {
@@ -208,9 +240,12 @@ export function DeliverableActionSheet({ project, video, onClose, onProjectRefre
               Deliverable
             </p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
-                {video.videoName}
-              </span>
+              <InlineEdit
+                value={video.videoName}
+                onSave={handleRenameVideo}
+                style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', display: 'flex' }}
+                inputStyle={{ fontSize: 18, fontWeight: 700 }}
+              />
               <StatusBadge status={video.renderStatus} />
             </div>
           </div>
@@ -352,6 +387,7 @@ export function DeliverableActionSheet({ project, video, onClose, onProjectRefre
                   version={version}
                   total={renders.length}
                   onPlay={() => setPreviewRender({ render, version })}
+                  onLabelSave={(label) => handleUpdateRenderLabel(render._id, label)}
                 />
               );
             })

@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import type { JobProgressPayload } from '../types/job.types';
 import { connectSocket, joinJobRoom, onJobProgress, onJobCompleted, onJobFailed } from '../lib/socket';
+import { api } from '../lib/api';
 
 interface RenderJobState {
   progress: number;
@@ -19,27 +20,39 @@ export function useRenderJob(jobId: string | null): RenderJobState {
     message: '',
   });
 
-  const unsubscribers = useRef<Array<() => void>>([]);
-
   useEffect(() => {
     if (!jobId) return;
 
+    // 1. Immediately fetch the current progress so the UI isn't blank
+    //    while waiting for the next socket event.
+    api.render.getProgress(jobId)
+      .then((data) => {
+        if (data.status === 'completed') {
+          setState({ progress: 100, status: 'completed', message: 'Render complete!', outputUrl: data.outputUrl });
+        } else if (data.status === 'failed') {
+          setState({ progress: 0, status: 'failed', message: 'Render failed', error: data.message });
+        } else if (data.status === 'active' && data.progress > 0) {
+          setState({ progress: data.progress, status: 'active', message: data.message });
+        }
+      })
+      .catch(() => { /* best-effort — socket will catch up */ });
+
+    // 2. Subscribe to live updates via Socket.io
     connectSocket();
     joinJobRoom(jobId);
 
     const offProgress = onJobProgress((payload: JobProgressPayload) => {
       if (payload.jobId !== jobId) return;
-      setState({ progress: payload.progress, status: 'active', message: payload.message });
+      setState((prev) => {
+        // Never regress progress
+        if (payload.progress < prev.progress && prev.status === 'active') return prev;
+        return { progress: payload.progress, status: 'active', message: payload.message };
+      });
     });
 
     const offCompleted = onJobCompleted((payload: JobProgressPayload) => {
       if (payload.jobId !== jobId) return;
-      setState({
-        progress: 100,
-        status: 'completed',
-        message: 'Render complete!',
-        outputUrl: payload.outputUrl,
-      });
+      setState({ progress: 100, status: 'completed', message: 'Render complete!', outputUrl: payload.outputUrl });
     });
 
     const offFailed = onJobFailed((payload: JobProgressPayload) => {

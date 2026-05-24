@@ -11,7 +11,11 @@
       "Bash(Get-ChildItem *)",
       "Bash(xargs grep -l \"JobType\\\\|JobStatus\")",
       "Bash(grep -E \"\\\\.\\(ts|tsx\\)$\")",
-      "Bash(xargs grep -l \"Modal\\\\|Dialog\")"
+      "Bash(xargs grep -l \"Modal\\\\|Dialog\")",
+      "Bash(Select-Object Name, FullName)",
+      "Bash(npx tsc *)",
+      "Bash(Select-Object FullName)",
+      "Bash(Sort-Object FullName)"
     ]
   },
   "enableAllProjectMcpServers": true,

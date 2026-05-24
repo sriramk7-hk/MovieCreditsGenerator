@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, FolderOpen, Palette } from 'lucide-react';
+import { useRouter, usePathname } from 'next/navigation';
+import { ChevronLeft, ChevronRight, FolderOpen, Palette, TrendingUp } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { TemplatesModal } from './TemplatesModal';
@@ -23,8 +23,11 @@ function Logo() {
 
 export function WorkspaceSideNav() {
   const router = useRouter();
+  const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+
+  const isActive = (path: string) => pathname?.startsWith(path) ?? false;
 
   return (
     <>
@@ -83,7 +86,11 @@ export function WorkspaceSideNav() {
               <>
                 <button
                   onClick={() => router.push('/projects')}
-                  className="flex items-center gap-3 w-full h-10 !px-3 rounded-[var(--r-md)] border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-all duration-200"
+                  className={`flex items-center gap-3 w-full h-10 !px-3 rounded-[var(--r-md)] border transition-all duration-200 ${
+                    isActive('/projects')
+                      ? 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
                   <FolderOpen className="size-4 shrink-0" />
                   <span className="text-sm font-medium">Projects</span>
@@ -95,13 +102,28 @@ export function WorkspaceSideNav() {
                   <Palette className="size-4 shrink-0" />
                   <span className="text-sm font-medium">Templates</span>
                 </button>
+                <button
+                  onClick={() => router.push('/renders')}
+                  className={`flex items-center gap-3 w-full h-10 !px-3 rounded-[var(--r-md)] border transition-all duration-200 ${
+                    isActive('/renders')
+                      ? 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <TrendingUp className="size-4 shrink-0" />
+                  <span className="text-sm font-medium">Renders</span>
+                </button>
               </>
             ) : (
               <>
                 <Tooltip>
                   <TooltipTrigger
                     onClick={() => router.push('/projects')}
-                    className="flex items-center justify-center w-11 h-11 rounded-[var(--r-md)] border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] hover:border-[var(--border-subtle)] transition-all duration-200 cursor-pointer bg-transparent"
+                    className={`flex items-center justify-center w-11 h-11 rounded-[var(--r-md)] border transition-all duration-200 cursor-pointer bg-transparent ${
+                      isActive('/projects')
+                        ? 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] hover:border-[var(--border-subtle)]'
+                    }`}
                   >
                     <FolderOpen className="size-5" />
                   </TooltipTrigger>
@@ -116,6 +138,20 @@ export function WorkspaceSideNav() {
                     <Palette className="size-5" />
                   </TooltipTrigger>
                   <TooltipContent side="right">Templates</TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger
+                    onClick={() => router.push('/renders')}
+                    className={`flex items-center justify-center w-11 h-11 rounded-[var(--r-md)] border transition-all duration-200 cursor-pointer bg-transparent ${
+                      isActive('/renders')
+                        ? 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] hover:border-[var(--border-subtle)]'
+                    }`}
+                  >
+                    <TrendingUp className="size-5" />
+                  </TooltipTrigger>
+                  <TooltipContent side="right">Renders</TooltipContent>
                 </Tooltip>
               </>
             )}

@@ -12,6 +12,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { getPlanFeatures } from '../config/plans.config';
 import { getUserUsage, recalculateStorageUsed } from '../utils/entitlements';
 import { deleteFromR2 } from '../utils/r2Delete';
+import { getJobProgress } from '../utils/progressStore';
+import { renderAssembleQueue } from '../services/render.service';
 
 type AuthRequest = Request & { userId: string; plan: 'free' | 'basic' | 'pro' };
 
@@ -163,6 +165,91 @@ export async function previewLayout(req: Request, res: Response, next: NextFunct
         );
 
     res.json({ success: true, data: layout });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/render/progress/:jobId
+ * Returns the latest known progress for a render job.
+ * Works via the in-memory store (populated by QueueEvents) and falls back
+ * to querying BullMQ directly for the assembler job state.
+ */
+export async function getRenderProgress(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const jobId = String(req.params.jobId);
+
+    // 1. Check the in-memory progress store (fast path, populated by QueueEvents)
+    const cached = getJobProgress(jobId);
+    if (cached) {
+      res.json({ success: true, data: { jobId, ...cached } });
+      return;
+    }
+
+    // 2. Fall back to querying BullMQ directly (e.g., just after server restart)
+    const job = await renderAssembleQueue.getJob(jobId);
+    if (!job) {
+      res.json({ success: true, data: { jobId, status: 'unknown', progress: 0, message: '' } });
+      return;
+    }
+
+    const state = await job.getState();
+
+    if (state === 'completed') {
+      const rv = typeof job.returnvalue === 'string'
+        ? (() => { try { return JSON.parse(job.returnvalue); } catch { return {}; } })()
+        : (job.returnvalue ?? {});
+      res.json({
+        success: true,
+        data: { jobId, status: 'completed', progress: 100, message: 'Completed', outputUrl: (rv as any)?.outputUrl },
+      });
+      return;
+    }
+
+    if (state === 'failed') {
+      res.json({
+        success: true,
+        data: { jobId, status: 'failed', progress: 0, message: job.failedReason ?? 'Failed' },
+      });
+      return;
+    }
+
+    // active / waiting / delayed
+    const raw = job.progress as any;
+    const progress = typeof raw === 'number' ? raw : (raw?.progress ?? 0);
+    const message  = typeof raw === 'object' ? (raw?.message ?? '') : '';
+    res.json({ success: true, data: { jobId, status: 'active', progress, message } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * PATCH /api/render/:projectId/:videoId/:renderId
+ * Update the label of a render record.
+ */
+export async function updateRenderLabel(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const authReq = req as AuthRequest;
+    const { projectId, videoId, renderId } = req.params;
+    const { label } = req.body as { label?: string };
+
+    if (label === undefined) throw createError('label is required', 400);
+
+    const project = await ProjectModel.findOne({ _id: projectId, userId: authReq.userId });
+    if (!project) throw createError('Project not found', 404);
+
+    const video = (project.videos as any).id(videoId);
+    if (!video) throw createError('Video not found', 404);
+
+    const render = (video.renders as any[]).find((r: any) => r._id.toString() === renderId);
+    if (!render) throw createError('Render record not found', 404);
+
+    render.label = label.trim();
+    await project.save();
+
+    res.json({ success: true, data: { label: render.label } });
   } catch (error) {
     next(error);
   }

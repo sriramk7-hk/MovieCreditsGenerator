@@ -76,6 +76,8 @@ export const api = {
     get: (id: string) => request<{ project: unknown }>(`/projects/${id}`),
     getBuiltIn: () => request<{ projects: unknown[] }>('/projects/built-in'),
     create: (body: { projectName: string; creditId: string }) => request<{ data: unknown }>('/projects', { method: 'POST', body: JSON.stringify(body) }),
+    rename: (projectId: string, projectName: string) =>
+      request<{ project: unknown }>(`/projects/${projectId}`, { method: 'PATCH', body: JSON.stringify({ projectName }) }),
     addVideo: (projectId: string, body: { videoName: string; baseTemplateId: string }) => request<{ project: unknown }>(`/projects/${projectId}/videos`, { method: 'POST', body: JSON.stringify(body) }),
     updateVideo: (projectId: string, videoId: string, body: Record<string, unknown>) => request<{ data: unknown }>(`/projects/${projectId}/videos/${videoId}`, { method: 'PUT', body: JSON.stringify(body) }),
   },
@@ -111,6 +113,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+    getProgress: (jobId: string) =>
+      request<{ jobId: string; status: string; progress: number; message: string; outputUrl?: string }>(`/render/progress/${jobId}`),
+    updateLabel: (projectId: string, videoId: string, renderId: string, label: string) =>
+      request<{ label: string }>(`/render/${projectId}/${videoId}/${renderId}`, { method: 'PATCH', body: JSON.stringify({ label }) }),
     deleteRender: (projectId: string, videoId: string, renderId: string) =>
       request<{ storageUsedGb: number }>(`/render/${projectId}/${videoId}/${renderId}`, { method: 'DELETE' }),
   },
