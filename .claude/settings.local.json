@@ -15,7 +15,8 @@
       "Bash(Select-Object Name, FullName)",
       "Bash(npx tsc *)",
       "Bash(Select-Object FullName)",
-      "Bash(Sort-Object FullName)"
+      "Bash(Sort-Object FullName)",
+      "Bash(Select-Object -First 5)"
     ]
   },
   "enableAllProjectMcpServers": true,

@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import mongoose from 'mongoose';
 import DB from '../utils/db';
-import redisClient from '../utils/redis';
+import { redisConnectionOptions } from '../utils/redis';
 import { incrementUsage, updateStorageUsed } from '../utils/entitlements';
 import { uploadToR2 } from '../utils/r2Upload';
 
@@ -181,7 +181,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     return { chunkPath, chunkIndex };
   },
   {
-    connection: redisClient,
+    connection: redisConnectionOptions,
     concurrency: 2, // Distributed flows allow higher concurrency!
     lockDuration: 300000
   }
@@ -316,7 +316,7 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
       throw err;
     }
   },
-  { connection: redisClient, concurrency: 1 }
+  { connection: redisConnectionOptions, concurrency: 1 }
 );
 
 // ---- Event Listeners ----

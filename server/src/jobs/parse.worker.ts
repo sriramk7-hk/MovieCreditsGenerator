@@ -1,19 +1,12 @@
 import '../config';
 import { Worker, Job } from 'bullmq';
-import { Redis } from 'ioredis';
 import fs from 'fs';
 import pdfParse from 'pdf-parse';
 import * as XLSX from 'xlsx';
 import DB from '../utils/db';
 import { runIngestionAgent } from '../services/agents/ingestion-agent';
 import { ParseJobData, ParseResult } from '../types/job.types';
-
-const connection = new Redis({
-  host: process.env.REDIS_HOST ?? 'localhost',
-  port: Number(process.env.REDIS_PORT ?? 6379),
-  password: process.env.REDIS_PASSWORD,
-  maxRetriesPerRequest: null,
-});
+import { redisConnectionOptions } from '../utils/redis';
 
 async function extractText(filePath: string, fileType: ParseJobData['fileType']): Promise<string> {
   if (fileType === 'pdf') {
@@ -82,7 +75,7 @@ const worker = new Worker<ParseJobData>(
 
     return result;
   },
-  { connection, concurrency: 2 }
+  { connection: redisConnectionOptions, concurrency: 2 }
 );
 
 worker.on('completed', (job) => {

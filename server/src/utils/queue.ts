@@ -1,12 +1,12 @@
 import { JobProgressPayload, JobStatus, JobType } from '../types/job.types';
 import { QueueEvents } from 'bullmq';
-import redis from '../utils/redis';
+import { redisConnectionOptions } from '../utils/redis';
 import { io } from './socket';
 import { setJobProgress } from './progressStore';
 
 // ---- BullMQ QueueEvents → Socket.io bridge ----
 function attachQueueEvents(queueName: string, jobType: JobType): void {
-    const queueEvents = new QueueEvents(queueName, { connection: redis });
+    const queueEvents = new QueueEvents(queueName, { connection: redisConnectionOptions });
     console.log(`🔍 [QueueEvents] Attaching listeners to ${queueName}`);
 
     queueEvents.on('progress', ({ jobId, data }) => {

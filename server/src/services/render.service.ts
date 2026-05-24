@@ -1,5 +1,5 @@
 import { Queue, FlowProducer } from 'bullmq';
-import redis from '../utils/redis';
+import { redisConnectionOptions } from '../utils/redis';
 import {
   ParseJobData,
   RenderJobData,
@@ -15,7 +15,7 @@ import { calculateLayout, calculateSequenceLayout } from './layout.service';
 
 // ---- BullMQ Queues ----
 export const parseQueue = new Queue<ParseJobData>('parse', {
-  connection: redis,
+  connection: redisConnectionOptions,
   defaultJobOptions: {
     attempts: 3,
     backoff: { type: 'exponential', delay: 2000 },
@@ -25,7 +25,7 @@ export const parseQueue = new Queue<ParseJobData>('parse', {
 });
 
 export const renderChunkQueue = new Queue<RenderChunkJobData>('render-chunks', {
-  connection: redis,
+  connection: redisConnectionOptions,
   defaultJobOptions: {
     attempts: 2,
     backoff: { type: 'fixed', delay: 5000 },
@@ -35,7 +35,7 @@ export const renderChunkQueue = new Queue<RenderChunkJobData>('render-chunks', {
 });
 
 export const renderAssembleQueue = new Queue<RenderAssembleJobData>('render-assemble', {
-  connection: redis,
+  connection: redisConnectionOptions,
   defaultJobOptions: {
     attempts: 1, // Only try once, if it fails something is wrong with FFmpeg
     removeOnComplete: { count: 20 },
@@ -44,7 +44,7 @@ export const renderAssembleQueue = new Queue<RenderAssembleJobData>('render-asse
 });
 
 // ---- Flow Producer ----
-export const flowProducer = new FlowProducer({ connection: redis });
+export const flowProducer = new FlowProducer({ connection: redisConnectionOptions });
 
 // Prevent unhandled 'error' events from crashing the process on Redis disconnects.
 // BullMQ creates an internal connection per Queue/FlowProducer; each can emit errors

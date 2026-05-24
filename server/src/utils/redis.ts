@@ -1,12 +1,14 @@
 
 import { Redis } from 'ioredis';
 
-
-
-export const redisClient = new Redis({
+export const redisConnectionOptions = {
     host: process.env.REDIS_HOST ?? 'localhost',
     port: Number(process.env.REDIS_PORT ?? 6379),
     password: process.env.REDIS_PASSWORD,
+};
+
+export const redisClient = new Redis({
+    ...redisConnectionOptions,
     maxRetriesPerRequest: null, // Required by BullMQ
 });
 

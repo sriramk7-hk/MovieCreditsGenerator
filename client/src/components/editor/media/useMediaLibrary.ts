@@ -26,7 +26,9 @@ export function useMediaLibrary(source: 'user_upload' | 'preinstalled') {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${BASE_URL}/media?source=${source}`);
+      const res = await fetch(`${BASE_URL}/media?source=${source}`, {
+        credentials: 'include',
+      });
       const json = await res.json();
       setItems(json.items ?? []);
     } catch (e) {
@@ -49,6 +51,7 @@ export async function uploadMediaFile(file: File): Promise<MediaItem> {
 
   const res = await fetch(`${BASE_URL}/media/upload`, {
     method: 'POST',
+    credentials: 'include',
     body: formData,
   });
 
@@ -62,7 +65,10 @@ export async function uploadMediaFile(file: File): Promise<MediaItem> {
 }
 
 export async function deleteMediaItem(id: string): Promise<void> {
-  const res = await fetch(`${BASE_URL}/media/${id}`, { method: 'DELETE' });
+  const res = await fetch(`${BASE_URL}/media/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error ?? 'Delete failed');

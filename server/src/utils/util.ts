@@ -2,7 +2,10 @@ import mongoose from 'mongoose';
 import { TemplateModel } from "../models/Template.model";
 import { ProjectModel } from "../models/Project.model";
 import { CreditModel } from "../models/Credit.model";
+import { MediaModel } from "../models/Media.model";
 import { DEFAULT_TEMPLATE } from "../types/template.types";
+import { MediaCategory } from "../constants/mediaCategory";
+import { uploadToR2 } from "./r2Upload";
 import { attachQueueEvents } from "./queue";
 import { JobType } from "../types/job.types";
 import { v4 as uuidv4 } from 'uuid';
@@ -190,9 +193,85 @@ function addQueueEvents() {
 }
 
 
+const FOLDER_CATEGORY_MAP: Record<string, MediaCategory> = {
+  'backgrounds': MediaCategory.Overlay,
+  'cute-animals': MediaCategory.CuteAnimals,
+  'emojis': MediaCategory.Emojis,
+};
+
+type AssetMeta = {
+  buffer: Buffer;
+  filename: string;
+  mimeType: string;
+  r2Key: string;
+  category: MediaCategory;
+};
+
+async function seedBuiltInMediaAssets(): Promise<void> {
+  const exists = await MediaModel.findOne({ source: 'preinstalled' });
+  if (exists) return;
+
+  const elementsDir = path.join(__dirname, '../assets/elements');
+
+  // Phase 1: collect all file metadata synchronously
+  const assets: AssetMeta[] = [];
+  for (const [folder, category] of Object.entries(FOLDER_CATEGORY_MAP)) {
+    const folderPath = path.join(elementsDir, folder);
+    if (!fs.existsSync(folderPath)) continue;
+
+    const files = fs.readdirSync(folderPath).filter((f) => fs.statSync(path.join(folderPath, f)).isFile());
+    for (const filename of files) {
+      const ext = path.extname(filename).toLowerCase();
+      const mimeType = ext === '.svg' ? 'image/svg+xml' : ext === '.gif' ? 'image/gif' : 'image/png';
+      assets.push({
+        buffer: fs.readFileSync(path.join(folderPath, filename)),
+        filename,
+        mimeType,
+        r2Key: `preinstalled/${folder}/${filename}`,
+        category,
+      });
+    }
+  }
+
+  // Phase 2: upload in concurrent batches to balance throughput vs rate limits
+  const BATCH_SIZE = 5;
+  const records: Parameters<typeof MediaModel.insertMany>[0] = [];
+
+  for (let i = 0; i < assets.length; i += BATCH_SIZE) {
+    const batch = assets.slice(i, i + BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map((asset) => uploadToR2(asset.buffer, asset.r2Key, asset.mimeType)),
+    );
+
+    results.forEach((result, idx) => {
+      const asset = batch[idx];
+      if (result.status === 'fulfilled') {
+        records.push({
+          url: result.value,
+          r2Key: asset.r2Key,
+          filename: asset.filename,
+          type: asset.mimeType === 'image/gif' ? 'animation' : 'image',
+          source: 'preinstalled',
+          category: asset.category,
+          mimeType: asset.mimeType,
+          fileSize: asset.buffer.byteLength,
+        });
+      } else {
+        console.error(`❌ Failed to upload preinstalled asset ${asset.filename}:`, result.reason);
+      }
+    });
+  }
+
+  if (records.length > 0) {
+    await MediaModel.insertMany(records);
+    console.log(`✅ Seeded ${records.length} built-in media assets`);
+  }
+}
+
 async function InitializeServer() {
     await seedBuiltInTemplates();
     await seedBuiltInProjects();
+    // await seedBuiltInMediaAssets();
     // await seedMassiveCredits();
     addQueueEvents();
 }
