@@ -157,6 +157,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
       codec: (codec === 'prores422' || codec === 'prores4444') ? 'prores' : codec as any,
       outputLocation: chunkPath,
       frameRange: [startFrame, endFrame],
+      scale: job.data.scale ?? 1,
       pixelFormat: codec === 'prores4444' ? 'yuva444p10le' : 'yuv420p',
       browserExecutable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
       chromiumOptions: { disableWebSecurity: true },

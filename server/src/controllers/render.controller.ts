@@ -24,11 +24,12 @@ type AuthRequest = Request & { userId: string; plan: 'free' | 'basic' | 'pro' };
 export async function startRender(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const authReq = req as AuthRequest;
-    const { projectId, videoId, outputFormat = 'mp4', codec = 'h264', audioUrl, audioDuration } = req.body as {
+    const { projectId, videoId, outputFormat = 'mp4', codec = 'h264', resolution: clientResolution, audioUrl, audioDuration } = req.body as {
       projectId: string;
       videoId: string;
       outputFormat?: 'mp4' | 'mov';
       codec?: 'h264' | 'h265' | 'prores422' | 'prores4444';
+      resolution?: { width: number; height: number };
       audioUrl?: string;
       audioDuration?: number;
     };
@@ -69,9 +70,20 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
           }
         );
 
-    const resolution = authReq.plan === 'pro'
-      ? template.layout.resolution
-      : { width: 1920 as const, height: 1080 as const };
+    // Plan-gated resolution: cap based on plan, prefer client-selected resolution within allowed range
+    const PLAN_MAX_WIDTH: Record<string, number> = { free: 1920, basic: 2560, pro: 7680 };
+    const maxWidth = PLAN_MAX_WIDTH[authReq.plan] ?? 1920;
+    const requestedWidth = clientResolution?.width ?? 1920;
+    const clampedWidth = Math.min(requestedWidth, maxWidth);
+
+    const SCALE_MAP: Record<number, { width: number; height: number }> = {
+      1920: { width: 1920, height: 1080 },
+      2560: { width: 2560, height: 1440 },
+      3840: { width: 3840, height: 2160 },
+      7680: { width: 7680, height: 4320 },
+    };
+    const resolution = SCALE_MAP[clampedWidth] ?? { width: 1920, height: 1080 };
+    const scale = resolution.width / 1920;
 
     // Quota check — pre-flight before queueing
     const incomingMinutes = layout.totalDurationSeconds / 60;
@@ -96,6 +108,7 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
         outputFormat,
         codec,
         resolution,
+        scale,
         audioUrl,
         userId: authReq.userId,
         plan: authReq.plan,

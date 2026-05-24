@@ -4,24 +4,32 @@ import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { useSession } from '@/lib/auth-client';
 import { useRenderJob } from '../../../../hooks/useRenderJob';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
+const PLAN_RANK: Record<string, number> = { free: 0, basic: 1, pro: 2 };
+const canUse = (userPlan: string, required: string) =>
+  (PLAN_RANK[userPlan] ?? 0) >= (PLAN_RANK[required] ?? 0);
+
+const PLAN_LABEL: Record<string, string> = { basic: 'Basic', pro: 'Pro' };
+
 const CODEC_OPTIONS = [
-  { value: 'h264', label: 'H.264', desc: 'Web delivery, smaller file size', plan: 'basic' as const },
-  { value: 'h265', label: 'H.265 / HEVC', desc: 'Better compression, wider support', plan: 'basic' as const },
-  { value: 'prores422', label: 'ProRes 422', desc: 'Cinema quality, editing ready', plan: 'pro' as const },
-  { value: 'prores4444', label: 'ProRes 4444', desc: 'With alpha channel for compositing', plan: 'pro' as const },
+  { value: 'h264',     label: 'H.264',         desc: 'Web delivery, smaller file size',          plan: 'free'  as const },
+  { value: 'h265',     label: 'H.265 / HEVC',  desc: 'Better compression, wider support',        plan: 'basic' as const },
+  { value: 'prores422',  label: 'ProRes 422',   desc: 'Cinema quality, editing ready',            plan: 'pro'   as const },
+  { value: 'prores4444', label: 'ProRes 4444',  desc: 'With alpha channel for compositing',       plan: 'pro'   as const },
 ];
 
 const RESOLUTION_OPTIONS = [
-  { label: '1080p HD', width: 1920, height: 1080, plan: 'basic' as const },
-  { label: '4K UHD', width: 3840, height: 2160, plan: 'pro' as const },
-];
+  { key: '1080p',  label: '1080p',  sublabel: 'Full HD',       dim: '1920 × 1080', scale: 1,    plan: 'free'  as const },
+  { key: '2k',     label: '2K',     sublabel: 'Quad HD',        dim: '2560 × 1440', scale: 4/3,  plan: 'basic' as const },
+  { key: '4k',     label: '4K',     sublabel: 'Ultra HD',       dim: '3840 × 2160', scale: 2,    plan: 'pro'   as const },
+  { key: '8k',     label: '8K',     sublabel: 'Full Ultra HD',  dim: '7680 × 4320', scale: 4,    plan: 'pro'   as const },
+] as const;
 
 export default function ExportPage() {
   const params = useParams();
@@ -29,10 +37,13 @@ export default function ExportPage() {
   const projectId = params.projectId as string;
   const videoId = params.videoId as string;
 
+  const { data: session } = useSession();
+  const userPlan: string = (session?.user as any)?.plan ?? 'free';
+
   const [codec, setCodec] = useState('h264');
   const [outputFormat, setOutputFormat] = useState<'mp4' | 'mov'>('mp4');
-  const [resolution, setResolution] = useState({ width: 1920, height: 1080 });
-  const [audioDuration, setAudioDuration] = useState<number | undefined>();
+  const [selectedResolution, setSelectedResolution] = useState<typeof RESOLUTION_OPTIONS[number]>(RESOLUTION_OPTIONS[0]);
+  const [audioDuration] = useState<number | undefined>();
   const [jobId, setJobId] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +59,7 @@ export default function ExportPage() {
         videoId,
         outputFormat,
         codec,
+        resolution: { width: Math.round(1920 * selectedResolution.scale), height: Math.round(1080 * selectedResolution.scale) },
         audioDuration,
       });
       setJobId(result.jobId);
@@ -83,7 +95,6 @@ export default function ExportPage() {
         </Link>
         <div style={{ width: 1, height: 20, background: 'var(--border-subtle)' }} />
         <span style={{ fontSize: 15, color: 'var(--text-primary)' }}>Export Credits</span>
-        <span style={{ marginLeft: 'auto' }}><Badge variant="gold">Pro Plan</Badge></span>
       </nav>
 
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 24px' }}>
@@ -179,47 +190,122 @@ export default function ExportPage() {
             <div style={{ marginBottom: 28 }}>
               <p className="section-label" style={{ marginBottom: 14 }}>Codec</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {CODEC_OPTIONS.map((opt) => (
-                  <label key={opt.value} style={{
-                    padding: '14px 18px',
-                    borderRadius: 'var(--r-md)',
-                    border: `1px solid ${codec === opt.value ? 'var(--gold-30)' : 'var(--border-default)'}`,
-                    background: codec === opt.value ? 'var(--gold-glow)' : 'var(--bg-elevated)',
-                    cursor: 'pointer',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                    transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
-                  }}>
-                    <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-                      <input type="radio" name="codec" value={opt.value} checked={codec === opt.value} onChange={() => setCodec(opt.value)} style={{ accentColor: 'var(--gold-30)' }} />
-                      <div>
-                        <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{opt.label}</p>
-                        <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>{opt.desc}</p>
+                {CODEC_OPTIONS.map((opt) => {
+                  const locked = !canUse(userPlan, opt.plan);
+                  const isSelected = codec === opt.value;
+                  return (
+                    <label key={opt.value} style={{
+                      padding: '14px 18px',
+                      borderRadius: 'var(--r-md)',
+                      border: `1px solid ${isSelected ? 'var(--gold-30)' : 'var(--border-default)'}`,
+                      background: isSelected ? 'var(--gold-glow)' : 'var(--bg-elevated)',
+                      cursor: locked ? 'not-allowed' : 'pointer',
+                      opacity: locked ? 0.45 : 1,
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
+                      pointerEvents: locked ? 'none' : 'auto',
+                    }}>
+                      <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+                        <input
+                          type="radio" name="codec" value={opt.value}
+                          checked={isSelected}
+                          disabled={locked}
+                          onChange={() => !locked && setCodec(opt.value)}
+                          style={{ accentColor: 'var(--gold-30)' }}
+                        />
+                        <div>
+                          <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{opt.label}</p>
+                          <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>{opt.desc}</p>
+                        </div>
                       </div>
-                    </div>
-                    {opt.plan === 'pro' && <Badge variant="gold" className="text-[9px]">Pro</Badge>}
-                  </label>
-                ))}
+                      {opt.plan !== 'free' && (
+                        <span style={{
+                          fontSize: 9, fontWeight: 700, letterSpacing: '0.05em',
+                          textTransform: 'uppercase',
+                          color: opt.plan === 'pro' ? 'var(--gold-20)' : '#8B9EF0',
+                          background: opt.plan === 'pro' ? 'rgba(201,168,76,0.12)' : 'rgba(110,130,232,0.12)',
+                          padding: '3px 7px', borderRadius: 4,
+                          display: 'flex', alignItems: 'center', gap: 4,
+                        }}>
+                          {locked && '🔒 '}{PLAN_LABEL[opt.plan]}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Audio Duration */}
+            {/* Resolution */}
             <div style={{ marginBottom: 28 }}>
-              <p className="section-label" style={{ marginBottom: 14 }}>Audio Duration (optional)</p>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <Input
-                  id="audio-duration-input"
-                  type="number"
-                  placeholder="e.g. 120"
-                  min={10}
-                  value={audioDuration ?? ''}
-                  onChange={(e) => setAudioDuration(e.target.value ? Number(e.target.value) : undefined)}
-                  style={{ maxWidth: 180, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}
-                />
-                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>seconds</span>
-              </div>
-              <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
-                If set, the AI layout engine auto-adjusts scroll speed and column count to fit the audio.
+              <p className="section-label" style={{ marginBottom: 6 }}>Resolution</p>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16 }}>
+                Rendered via Remotion <code style={{ fontSize: 11, background: 'var(--bg-elevated)', padding: '1px 5px', borderRadius: 4 }}>scale</code> — composition stays at 1080p, output upscales proportionally.
               </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+                {RESOLUTION_OPTIONS.map((r) => {
+                  const locked = !canUse(userPlan, r.plan);
+                  const isSelected = selectedResolution.key === r.key;
+                  const planColor = r.plan === 'pro' ? 'var(--gold-30)' : r.plan === 'basic' ? '#6E82E8' : 'var(--text-muted)';
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      disabled={locked}
+                      onClick={() => !locked && setSelectedResolution(r)}
+                      style={{
+                        padding: '16px 10px',
+                        borderRadius: 'var(--r-md)',
+                        border: `1.5px solid ${isSelected ? 'var(--gold-30)' : 'var(--border-default)'}`,
+                        background: isSelected ? 'var(--gold-glow)' : 'var(--bg-elevated)',
+                        cursor: locked ? 'not-allowed' : 'pointer',
+                        opacity: locked ? 0.45 : 1,
+                        textAlign: 'center',
+                        transition: 'all 140ms cubic-bezier(0.4, 0, 0.2, 1)',
+                        position: 'relative',
+                        boxShadow: isSelected ? '0 0 0 1px var(--gold-40)' : 'none',
+                      }}
+                    >
+                      {r.plan !== 'free' && (
+                        <span style={{
+                          position: 'absolute', top: 6, right: 6,
+                          fontSize: 8, fontWeight: 700, letterSpacing: '0.04em',
+                          color: planColor,
+                          background: r.plan === 'pro' ? 'rgba(201,168,76,0.12)' : 'rgba(110,130,232,0.12)',
+                          padding: '2px 5px', borderRadius: 4,
+                          textTransform: 'uppercase',
+                        }}>
+                          {locked ? '🔒 ' : ''}{PLAN_LABEL[r.plan]}
+                        </span>
+                      )}
+                      <p style={{
+                        fontSize: 20, fontWeight: 800, fontFamily: 'Cinzel, serif',
+                        color: isSelected ? 'var(--gold-20)' : 'var(--text-primary)',
+                        marginBottom: 3, letterSpacing: '-0.01em',
+                        transition: 'color 140ms',
+                      }}>
+                        {r.label}
+                      </p>
+                      <p style={{ fontSize: 10, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 500 }}>
+                        {r.sublabel}
+                      </p>
+                      <p style={{ fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.02em', fontVariantNumeric: 'tabular-nums' }}>
+                        {r.dim}
+                      </p>
+                      {r.scale > 1 && (
+                        <p style={{ fontSize: 9, color: planColor, marginTop: 5, fontWeight: 600 }}>
+                          {r.scale === 4/3 ? '1.33' : r.scale}× upscale
+                        </p>
+                      )}
+                      {r.scale === 1 && (
+                        <p style={{ fontSize: 9, color: 'var(--text-muted)', marginTop: 5 }}>
+                          native
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {error && (

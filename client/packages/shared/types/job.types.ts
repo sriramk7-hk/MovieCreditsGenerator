@@ -48,6 +48,7 @@ export interface RenderJobData {
     width: number;
     height: number;
   };
+  scale?: number;
   audioUrl?: string;
   userId: string;
   plan: 'free' | 'basic' | 'pro';

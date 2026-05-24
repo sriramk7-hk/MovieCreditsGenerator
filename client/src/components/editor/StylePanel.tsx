@@ -541,20 +541,6 @@ export function StylePanel() {
         />
       </div>
 
-      <p className="section-label" style={{ marginBottom: 12 }}>Resolution</p>
-      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 24 }}>
-        {([{ w: 1920, h: 1080, label: '1080p HD' }, { w: 3840, h: 2160, label: '4K UHD' }] as const).map((r) => (
-          <label key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, cursor: 'pointer' }}>
-            <input type="radio" name="resolution"
-              checked={currentLayout.resolution.width === r.w}
-              onChange={() => updateTemplateModifications({ layout: { ...currentLayout, resolution: { width: r.w, height: r.h } as any } })}
-              style={{ accentColor: 'var(--gold-30)' }}
-            />
-            <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{r.label}</span>
-            {r.w === 3840 && <Badge variant="gold" className="text-[9px]">Pro</Badge>}
-          </label>
-        ))}
-      </div>
     </div>
   );
 }

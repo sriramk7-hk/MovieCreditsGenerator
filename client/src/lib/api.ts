@@ -115,6 +115,7 @@ export const api = {
       videoId: string;
       outputFormat?: 'mp4' | 'mov';
       codec?: string;
+      resolution?: { width: number; height: number };
       audioUrl?: string;
       audioDuration?: number;
     }) => request<{ jobId: string; layout: Record<string, unknown>; message: string }>('/render/start', {
