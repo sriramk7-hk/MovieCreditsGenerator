@@ -24,7 +24,8 @@ function formatDuration(secs: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function formatSize(gb: number): string {
+function formatSize(gb: number | undefined): string {
+  if (gb == null) return '—';
   if (gb < 0.001) return `${Math.round(gb * 1024 * 1024)} KB`;
   if (gb < 1) return `${(gb * 1024).toFixed(0)} MB`;
   return `${gb.toFixed(2)} GB`;
@@ -74,6 +75,7 @@ function RenderHistoryItem({
   const codec = codecDisplay(render.codec);
   const specLine = [res, codec].filter(Boolean).join(' ');
   const displayLabel = render.label || specLine || '—';
+  const isFailed = render.status === "failed"
 
   return (
     <div style={{
@@ -97,8 +99,8 @@ function RenderHistoryItem({
           <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
             v{version}
           </span>
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4ade80', flexShrink: 0 }} />
-          <span style={{ fontSize: 11, color: '#4ade80' }}>done</span>
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: isFailed ? '#de4a4a' : '#4ade80', flexShrink: 0 }} />
+          {isFailed ? <span style={{ fontSize: 11, color: '#de4a4a' }}>failed</span> : <span style={{ fontSize: 11, color: '#4ade80' }}>done</span>}
         </div>
         <InlineEdit
           value={displayLabel}
@@ -121,7 +123,7 @@ function RenderHistoryItem({
       </div>
 
       {/* Play */}
-      <button
+      {!isFailed && <button
         onClick={onPlay}
         style={{
           width: 28, height: 28, borderRadius: '50%',
@@ -136,7 +138,7 @@ function RenderHistoryItem({
         <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor">
           <path d="M2 1l7 4-7 4V1z" />
         </svg>
-      </button>
+      </button>}
     </div>
   );
 }

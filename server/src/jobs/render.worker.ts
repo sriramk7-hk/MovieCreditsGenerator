@@ -306,25 +306,60 @@ const assemblerWorker = new Worker<RenderAssembleJobData>(
       return { creditId, projectId, videoId, outputUrl };
     } catch (err) {
       console.error('Assembly Error:', err);
-      // Clear currentJobId and mark failed so the action sheet reflects the error
-      try {
-        await mongoose.connection.collection('projects').updateOne(
-          { _id: new mongoose.Types.ObjectId(projectId) },
-          { $set: { 'videos.$[v].renderStatus': 'failed', 'videos.$[v].currentJobId': null } } as any,
-          { arrayFilters: [{ 'v._id': new mongoose.Types.ObjectId(videoId) }] }
-        );
-      } catch (_) { /* best-effort */ }
-      throw err;
+      throw err; // DB update happens in the assemblerWorker 'failed' event handler
     }
   },
   { connection: redisConnectionOptions, concurrency: 1 }
 );
 
 // ---- Event Listeners ----
-[chunkWorker, assemblerWorker].forEach(worker => {
-  worker.on('failed', (job, err) => console.error(`❌ [${worker.name}] Job ${job?.id} failed:`, err.message));
-  worker.on('completed', (job) => console.log(`✅ [${worker.name}] Job ${job.id} completed`));
+chunkWorker.on('failed', (job, err) =>
+  console.error(`❌ [chunkWorker] Chunk ${job?.id} failed:`, err.message));
+
+// Assembler failure — runs whether the callback threw OR a chunk triggered failParentOnFailure.
+// Updates DB so the video card reflects the failed state immediately, and records the attempt.
+assemblerWorker.on('failed', async (job, err) => {
+  console.error(`❌ [assemblerWorker] Job ${job?.id} failed:`, err.message);
+  if (!job) return;
+  const { projectId, videoId, outputFormat, codec, resolution, fps, totalDurationFrames } = job.data;
+
+  const resWidth = resolution?.width ?? 1920;
+  const resLabel = resWidth >= 7680 ? '8K' : resWidth >= 3840 ? '4K' : resWidth >= 2560 ? '2K' : '1080p';
+  const codecLabel =
+    codec === 'h264' ? 'H.264' :
+    codec === 'h265' ? 'H.265' :
+    codec === 'prores422' ? 'ProRes 422' : 'ProRes 4444';
+
+  const failedRecord = {
+    _id: new mongoose.Types.ObjectId(),
+    status: 'failed',
+    format: outputFormat,
+    codec,
+    width: resolution?.width,
+    height: resolution?.height,
+    fps: fps ?? 30,
+    totalFrames: totalDurationFrames,
+    label: `${resLabel} ${codecLabel}`,
+    error: err.message,
+    createdAt: new Date(),
+  };
+
+  try {
+    await mongoose.connection.collection('projects').updateOne(
+      { _id: new mongoose.Types.ObjectId(projectId) },
+      {
+        $set: { 'videos.$[v].renderStatus': 'failed', 'videos.$[v].currentJobId': null },
+        $push: { 'videos.$[v].renders': failedRecord },
+      } as any,
+      { arrayFilters: [{ 'v._id': new mongoose.Types.ObjectId(videoId) }] },
+    );
+  } catch (dbErr) {
+    console.error('[assemblerWorker] Failed to persist failed status to DB:', dbErr);
+  }
 });
+
+[chunkWorker, assemblerWorker].forEach(worker =>
+  worker.on('completed', (job) => console.log(`✅ [${worker.name}] Job ${job.id} completed`)));
 
 // Connect to MongoDB
 DB.init((err) => {

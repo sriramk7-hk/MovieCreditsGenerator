@@ -103,10 +103,11 @@ export interface ElementOverride {
 
 export interface RenderRecord {
   _id: string;
-  r2Key: string;
-  url: string;
-  fileSizeGb: number;
-  format: string;
+  status?: 'completed' | 'failed';
+  r2Key?: string;
+  url?: string;
+  fileSizeGb?: number;
+  format?: string;
   createdAt: string;
   codec?: string;
   width?: number;
@@ -115,6 +116,7 @@ export interface RenderRecord {
   totalFrames?: number;
   durationSeconds?: number;
   label?: string;
+  error?: string;
 }
 
 export interface VideoDeliverable {

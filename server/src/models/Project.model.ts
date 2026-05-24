@@ -124,10 +124,11 @@ const ElementOverrideSchema = new Schema(
 
 const RenderRecordSchema = new Schema(
   {
-    r2Key: { type: String, required: true },
-    url: { type: String, required: true },
-    fileSizeGb: { type: Number, required: true },
-    format: { type: String, required: true },
+    status: { type: String, enum: ['completed', 'failed'], default: 'completed' },
+    r2Key: String,
+    url: String,
+    fileSizeGb: Number,
+    format: String,
     codec: String,
     width: Number,
     height: Number,
@@ -135,6 +136,7 @@ const RenderRecordSchema = new Schema(
     totalFrames: Number,
     durationSeconds: Number,
     label: String,
+    error: String,
   },
   { timestamps: true }
 );

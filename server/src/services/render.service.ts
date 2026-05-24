@@ -132,6 +132,7 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'free' | 'basi
       opts: {
         priority: plan === 'pro' ? 1 : plan === 'basic' ? 10 : 20,
         removeOnComplete: true,
+        failParentOnFailure: true,
       }
     });
   }
