@@ -5,9 +5,8 @@ import fs from 'fs';
 import pdfParse from 'pdf-parse';
 import * as XLSX from 'xlsx';
 import DB from '../utils/db';
-import { CreditModel, ProjectModel } from '../models';
 import { runIngestionAgent } from '../services/agents/ingestion-agent';
-import { ParseJobData, JobStatus, JobType, JobProgressPayload } from '../types/job.types';
+import { ParseJobData, ParseResult } from '../types/job.types';
 
 const connection = new Redis({
   host: process.env.REDIS_HOST ?? 'localhost',
@@ -41,94 +40,47 @@ async function extractText(filePath: string, fileType: ParseJobData['fileType'])
 const worker = new Worker<ParseJobData>(
   'parse',
   async (job: Job<ParseJobData>) => {
-    const { creditId, projectId, filePath, fileType, plan } = job.data;
+    const { filePath, fileType, fileName, plan } = job.data;
 
-    console.log(`🚀 [ParseWorker] Processing job ${job.id} for credit ${creditId}`);
+    console.log(`🚀 [ParseWorker] Processing job ${job.id} for file ${fileName}`);
 
-    // 0. Update status to parsing
-    const credit = await CreditModel.findById(creditId);
-    if (!credit) throw new Error(`Credit ${creditId} not found`);
-    credit.status = 'parsing';
-    await credit.save();
-    console.log(`✅ [ParseWorker] Credit ${creditId} status set to parsing`);
-
-    const progressPayload = {
-      progress: 5,
-      message: 'Initializing parser...',
-    };
-    await job.updateProgress(progressPayload);
-    console.log(`📊 [ParseWorker] Progress: 5%`);
+    await job.updateProgress({ progress: 5, message: 'Initializing parser...' });
 
     // 1. Extract raw text
-    progressPayload.progress = 15;
-    progressPayload.message = 'Extracting text from file...';
-    await job.updateProgress(progressPayload);
-    console.log(`📊 [ParseWorker] Progress: 15%`);
-
-    console.log(`📄 [ParseWorker] Extracting text from ${fileType} at ${filePath}`);
+    await job.updateProgress({ progress: 15, message: 'Extracting text from file...' });
     const rawText = await extractText(filePath, fileType);
     if (!rawText || rawText.trim().length < 5) {
       throw new Error('Could not extract any meaningful text from this file. It might be a scanned image PDF or empty.');
     }
     console.log(`✅ [ParseWorker] Text extracted (${rawText.length} chars)`);
-    
-    progressPayload.progress = 30;
-    progressPayload.message = 'Text extraction complete. Analyzing...';
-    await job.updateProgress(progressPayload);
-    console.log(`📊 [ParseWorker] Progress: 30%`);
+
+    await job.updateProgress({ progress: 30, message: 'Text extraction complete. Analyzing...' });
 
     // 2. Run LangGraph ingestion agent (parse + optional consistency check)
-    progressPayload.progress = 40;
-    progressPayload.message = 'Sending to AI for cinematic parsing...';
-    await job.updateProgress(progressPayload);
-    console.log(`📊 [ParseWorker] Progress: 40%`);
-
-    console.log(`🧠 [ParseWorker] Running ingestion agent...`);
+    await job.updateProgress({ progress: 40, message: 'Sending to AI for cinematic parsing...' });
+    const projectName = fileName.replace(/\.[^/.]+$/, '');
     const { parsedSchema: creditSchema, warnings } = await runIngestionAgent({
       rawText,
-      creditId,
-      projectId,
-      projectName: job.data.fileName.replace(/\.[^/.]+$/, ''),
+      projectName,
       plan: plan ?? 'free',
     });
     console.log(`✅ [ParseWorker] Ingestion agent complete`);
 
-    if (warnings.length > 0) {
-      (creditSchema as any).consistencyWarnings = warnings;
-    }
+    await job.updateProgress({ progress: 85, message: 'AI parsing complete. Structuring data...' });
 
-    progressPayload.progress = 80;
-    progressPayload.message = 'AI parsing complete. Structuring departments...';
-    await job.updateProgress(progressPayload);
-    console.log(`📊 [ParseWorker] Progress: 80%`);
-
-    // 4. Save to MongoDB
-    progressPayload.progress = 90;
-    progressPayload.message = 'Saving to database...';
-    await job.updateProgress(progressPayload);
-    console.log(`📊 [ParseWorker] Progress: 90%`);
-
-    // Save parsed departments to the Credit document
-    credit.departments = creditSchema.departments as typeof credit.departments;
-    credit.consistencyWarnings = (creditSchema.consistencyWarnings ?? []) as typeof credit.consistencyWarnings;
-    credit.status = 'completed';
-    await credit.save();
-    console.log(`✅ [ParseWorker] Credit ${creditId} saved to DB`);
-
-    // 5. Update the Project with the AI-parsed movie name
-    const aiProjectName = (creditSchema as any).projectName || 'Untitled Project';
-    if (projectId) {
-      await ProjectModel.findByIdAndUpdate(projectId, { projectName: aiProjectName });
-      console.log(`✅ [ParseWorker] Project ${projectId} name updated to "${aiProjectName}"`);
-    }
-
-    // 6. Cleanup temp file
+    // 3. Cleanup temp file
     try { fs.unlinkSync(filePath); } catch { /* ignore */ }
 
-    progressPayload.progress = 100;
-    progressPayload.message = 'Success!';
-    await job.updateProgress(progressPayload);
-    return { creditId, projectId, projectName: aiProjectName, totalEntries: credit.totalEntries };
+    await job.updateProgress({ progress: 100, message: 'Success!' });
+
+    const aiProjectName = (creditSchema as any).projectName || projectName || 'Untitled Project';
+    const result: ParseResult = {
+      projectName: aiProjectName,
+      departments: creditSchema.departments as any,
+      warnings: warnings as any,
+    };
+
+    return result;
   },
   { connection, concurrency: 2 }
 );
@@ -136,21 +88,11 @@ const worker = new Worker<ParseJobData>(
 worker.on('completed', (job) => {
   console.log(`✅ [ParseWorker] Job ${job.id} completed`);
 });
-worker.on('failed', async (job, err) => {
+worker.on('failed', (job, err) => {
   console.error(`❌ [ParseWorker] Job ${job?.id} failed:`, err.message);
-  if (job?.data.creditId) {
-    try {
-      await CreditModel.findByIdAndUpdate(job.data.creditId, {
-        status: 'failed',
-        error: err.message
-      });
-    } catch (e) {
-      console.error('Failed to update error status in DB', e);
-    }
-  }
 });
 
-// Connect to MongoDB
+// MongoDB connection kept for future use
 DB.init((err) => {
   if (err) {
     console.error('❌ [ParseWorker] MongoDB connection failed:', err);

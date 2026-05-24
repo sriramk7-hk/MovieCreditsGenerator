@@ -8,7 +8,8 @@ export interface JobProgressEntry {
   progress: number;               // 0-100
   message: string;
   status: 'active' | 'completed' | 'failed';
-  outputUrl?: string;
+  outputUrl?: string;             // render jobs
+  parseResult?: unknown;          // parse jobs
   error?: string;
   updatedAt: number;              // Date.now()
 }

@@ -1,21 +1,24 @@
 import { Request, Response, NextFunction } from 'express';
 import path from 'path';
-import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
 import { geminiService } from '../services/gemini.service';
-import { enqueueParseJob } from '../services/render.service';
+import { enqueueParseJob, parseQueue } from '../services/render.service';
 import { createError } from '../middleware/error.middleware';
 import mockCredits from '../data/mock-credits.json';
 import { DEFAULT_TEMPLATE } from '../types/template.types';
+import { ParseResult } from '../types/job.types';
+import { getJobProgress } from '../utils/progressStore';
+import { getPlanFeatures } from '../config/plans.config';
 
 type AuthRequest = Request & { userId: string; plan: 'free' | 'basic' | 'pro' };
 
 /**
  * POST /api/ingest/upload
- * Accepts a PDF, Excel, or CSV file upload and starts a BullMQ parse job.
+ * Save the uploaded file and enqueue a parse job. Returns jobId only.
+ * Credit + Project records are NOT created here — they are created after the review step.
  */
 export async function uploadFile(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -31,48 +34,8 @@ export async function uploadFile(req: Request, res: Response, next: NextFunction
 
     const fileType = ext === '.pdf' ? 'pdf' : ext === '.csv' ? 'csv' : 'excel';
 
-    // 1. Create a placeholder Credit document
-    const credit = new CreditModel({
-      userId: authReq.userId,
-      departments: [],
-      totalEntries: 0,
-    });
-    await credit.save();
-
-    // 2. Find a default built-in template for the initial video deliverable
-    const defaultTemplate = await TemplateModel.findOne({ isBuiltIn: true });
-    if (!defaultTemplate) throw createError('No built-in template found. Please seed templates first.', 500);
-
-    // 3. Create a Project container with a placeholder name (will be updated by parse worker)
-    const project = new ProjectModel({
-      projectName: file.originalname.replace(/\.[^/.]+$/, ''), // Use filename as temp name
-      creditId: credit._id,
-      videos: [
-        {
-          videoName: 'Default Export',
-          baseTemplateId: defaultTemplate._id,
-          templateModifications: {},
-          departmentOverrides: [],
-          roleOverrides: [],
-          entryOverrides: [],
-          sequences: [
-            {
-              id: uuidv4(),
-              type: 'scroll',
-              durationInSeconds: 120,
-              label: 'Credits Roll',
-            },
-          ],
-        },
-      ],
-    });
-    await project.save();
-
-    // 4. Enqueue parse job with projectId so the worker can update the project name
     const jobId = await enqueueParseJob(
       {
-        creditId: credit.id as string,
-        projectId: project.id as string,
         fileName: file.originalname,
         fileType,
         filePath: file.path,
@@ -85,10 +48,8 @@ export async function uploadFile(req: Request, res: Response, next: NextFunction
     res.status(202).json({
       success: true,
       data: {
-        creditId: credit.id,
-        projectId: project.id,
-        videoId: (project.videos[0] as any)._id,
         jobId,
+        fileName: file.originalname,
         message: 'File uploaded. Parsing started.',
       },
     });
@@ -98,28 +59,99 @@ export async function uploadFile(req: Request, res: Response, next: NextFunction
 }
 
 /**
- * POST /api/ingest/mock
- * Instantly load the built-in mock credits dataset (for testing without a file).
+ * GET /api/ingest/parse-result/:jobId
+ * Returns the current parse job status and result (once complete).
  */
-export async function loadMockCredits(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function getParseResult(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const jobId = String(req.params.jobId);
+
+    // Fast path: check in-memory progress store (populated by QueueEvents)
+    const cached = getJobProgress(jobId);
+    if (cached?.status === 'completed' && cached?.parseResult) {
+      res.json({ success: true, data: { status: 'completed', parseResult: cached.parseResult } });
+      return;
+    }
+    if (cached?.status === 'failed') {
+      res.json({ success: true, data: { status: 'failed', error: cached.error } });
+      return;
+    }
+
+    // Fall back to querying BullMQ directly
+    const job = await parseQueue.getJob(jobId);
+    if (!job) {
+      res.json({ success: true, data: { status: 'unknown' } });
+      return;
+    }
+
+    const state = await job.getState();
+
+    if (state === 'completed') {
+      const rv = typeof job.returnvalue === 'string'
+        ? (() => { try { return JSON.parse(job.returnvalue); } catch { return {}; } })()
+        : (job.returnvalue ?? {});
+      res.json({ success: true, data: { status: 'completed', parseResult: rv } });
+      return;
+    }
+
+    if (state === 'failed') {
+      res.json({ success: true, data: { status: 'failed', error: job.failedReason ?? 'Failed' } });
+      return;
+    }
+
+    const raw = job.progress as any;
+    const progress = typeof raw === 'number' ? raw : (raw?.progress ?? 0);
+    const message = typeof raw === 'object' ? (raw?.message ?? '') : '';
+    res.json({ success: true, data: { status: 'active', progress, message } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/ingest/confirm
+ * Called after the user reviews and edits the parsed result.
+ * Creates Credit, Project, and default VideoDeliverable, then returns IDs for navigation.
+ */
+export async function confirmIngest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const authReq = req as AuthRequest;
+    const { parseResult, projectName } = req.body as {
+      parseResult: ParseResult;
+      projectName: string;
+    };
 
-    // 1. Create Credit from mock data
+    if (!parseResult || !Array.isArray(parseResult.departments)) {
+      throw createError('parseResult with departments is required', 400);
+    }
+
+    // Project quota check
+    const limits = getPlanFeatures(authReq.plan);
+    const existingCount = await ProjectModel.countDocuments({ userId: authReq.userId });
+    if (existingCount >= limits.maxProjects) {
+      throw createError(
+        `You've reached the ${limits.maxProjects}-project limit on your ${authReq.plan} plan. Upgrade to create more.`,
+        403,
+      );
+    }
+
+    // 1. Create Credit from the reviewed parse result
     const credit = new CreditModel({
       userId: authReq.userId,
-      departments: mockCredits.departments,
+      departments: parseResult.departments,
+      consistencyWarnings: parseResult.warnings ?? [],
       status: 'completed',
     });
     await credit.save();
 
-    // 2. Find default template
+    // 2. Resolve default built-in template
     const defaultTemplate = await TemplateModel.findOne({ isBuiltIn: true });
     if (!defaultTemplate) throw createError('No built-in template found. Please seed templates first.', 500);
 
-    // 3. Create Project with the known mock movie name
+    // 3. Create Project
+    const finalName = (projectName ?? '').trim() || parseResult.projectName || 'Untitled Project';
     const project = new ProjectModel({
-      projectName: (mockCredits as any).projectName || 'Mock Project',
+      projectName: finalName,
       creditId: credit._id,
       videos: [
         {
@@ -145,12 +177,32 @@ export async function loadMockCredits(req: Request, res: Response, next: NextFun
     res.status(201).json({
       success: true,
       data: {
-        creditId: credit.id,
-        projectId: project.id,
-        videoId: (project.videos[0] as any)._id,
-        projectName: project.projectName,
-        loaded: 'fresh',
+        creditId: credit.id as string,
+        projectId: project.id as string,
+        videoId: String((project.videos[0] as any)._id),
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/ingest/mock
+ * Returns the built-in mock crew list as a ParseResult for the review step.
+ * No DB records are created until the user confirms.
+ */
+export async function loadMockCredits(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const parseResult: ParseResult = {
+      projectName: 'The Seventh Gate',
+      departments: (mockCredits as any).departments ?? [],
+      warnings: [],
+    };
+
+    res.status(200).json({
+      success: true,
+      data: { parseResult },
     });
   } catch (error) {
     next(error);
@@ -175,7 +227,6 @@ export async function chatTemplate(req: Request, res: Response, next: NextFuncti
 
     const { template: templateData } = await geminiService.generateTemplate(prompt);
 
-    // Merge AI data with defaults, ensuring all required fields are present
     const newTemplate = new TemplateModel({
       ...DEFAULT_TEMPLATE,
       ...templateData,
@@ -203,7 +254,6 @@ export async function chatTemplate(req: Request, res: Response, next: NextFuncti
 
     await newTemplate.save();
 
-    // Add a new VideoDeliverable to the project instead of mutating the existing one
     const videoName = `AI: ${prompt.substring(0, 30)}${prompt.length > 30 ? '...' : ''}`;
     project.videos.push({
       videoName,

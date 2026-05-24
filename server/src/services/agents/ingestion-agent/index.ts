@@ -30,15 +30,15 @@ const runnable = graph.compile();
 
 export async function runIngestionAgent(params: {
   rawText:     string;
-  creditId:    string;
-  projectId:   string;
+  creditId?:   string;
+  projectId?:  string;
   projectName: string;
   plan:        string;
 }): Promise<{ parsedSchema: CreditDoc; warnings: ConsistencyWarning[] }> {
   const result = await runnable.invoke({
     rawText:     params.rawText,
-    creditId:    params.creditId,
-    projectId:   params.projectId,
+    creditId:    params.creditId ?? '',
+    projectId:   params.projectId ?? '',
     projectName: params.projectName,
     plan:        params.plan,
   });

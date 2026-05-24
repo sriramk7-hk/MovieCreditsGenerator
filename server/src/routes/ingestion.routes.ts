@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { upload } from '../utils/upload';
-import { uploadFile, loadMockCredits, chatTemplate, runConsistencyCheck } from '../controllers/ingestion.controller';
-
-
+import { uploadFile, loadMockCredits, chatTemplate, runConsistencyCheck, getParseResult, confirmIngest } from '../controllers/ingestion.controller';
 
 const WITH_TOKEN = (base: string, router: Router) => {
   router.post(`${base}/upload`, upload.single('file'), uploadFile);
   router.post(`${base}/mock`, loadMockCredits);
+  router.get(`${base}/parse-result/:jobId`, getParseResult);
+  router.post(`${base}/confirm`, confirmIngest);
   router.post(`${base}/chat`, chatTemplate);
-  router.post(`${base}/consisten cy-check/:creditId`, runConsistencyCheck);
-}
+  router.post(`${base}/consistency-check/:creditId`, runConsistencyCheck);
+};
 
-export default { WITH_TOKEN }
+export default { WITH_TOKEN };

@@ -1,4 +1,5 @@
 import type { ChatActionResult } from '@shared/types/chat.types';
+import type { ParseResult } from '@shared/types/job.types';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
 
@@ -36,7 +37,7 @@ export const api = {
       const formData = new FormData();
       formData.append('file', file);
 
-      return new Promise<{ creditId: string; projectId: string; videoId: string; jobId: string }>((resolve, reject) => {
+      return new Promise<{ jobId: string; fileName: string }>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', `${BASE_URL}/ingest/upload`);
         xhr.withCredentials = true;
@@ -44,14 +45,21 @@ export const api = {
           if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
         };
         xhr.onload = () => {
-          const json = JSON.parse(xhr.responseText) as ApiResponse<{ creditId: string; projectId: string; videoId: string; jobId: string }>;
+          const json = JSON.parse(xhr.responseText) as ApiResponse<{ jobId: string; fileName: string }>;
           json.success ? resolve(json.data) : reject(new Error(json.error?.message));
         };
         xhr.onerror = () => reject(new Error('Upload failed'));
         xhr.send(formData);
       });
     },
-    loadMock: () => request<{ creditId: string; projectId: string; videoId: string; projectName: string }>('/ingest/mock', { method: 'POST' }),
+    loadMock: () => request<{ parseResult: ParseResult }>('/ingest/mock', { method: 'POST' }),
+    getParseResult: (jobId: string) =>
+      request<{ status: string; parseResult?: ParseResult; progress?: number; message?: string; error?: string }>(`/ingest/parse-result/${jobId}`),
+    confirmIngest: (parseResult: ParseResult, projectName: string) =>
+      request<{ creditId: string; projectId: string; videoId: string }>('/ingest/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ parseResult, projectName }),
+      }),
     chat: (prompt: string, projectId?: string, videoId?: string) =>
       request<{ template: Record<string, unknown>; project: Record<string, unknown>; templateId: string; message: string }>('/ingest/chat', {
         method: 'POST',

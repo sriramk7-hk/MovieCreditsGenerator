@@ -2,6 +2,8 @@
 //  Shared Job Types — BullMQ job payloads and progress events
 // ============================================================
 
+import type { Department, ConsistencyWarning } from './credit.types';
+
 export enum JobStatus {
   WAITING = 'waiting',
   ACTIVE = 'active',
@@ -16,10 +18,17 @@ export enum JobType {
   RENDER = 'render',
 }
 
+// ---- Parse Result (returned by parse worker; used in review step before DB writes) ----
+export interface ParseResult {
+  projectName: string;
+  departments: Department[];
+  warnings: ConsistencyWarning[];
+}
+
 // ---- Parse Job ----
 export interface ParseJobData {
-  creditId: string;
-  projectId: string;     // The Project container to update with the AI-parsed movie name
+  creditId?: string;     // not set until after confirm step
+  projectId?: string;    // not set until after confirm step
   fileName: string;
   fileType: 'pdf' | 'excel' | 'csv' | 'json';
   filePath: string;      // local temp path for file

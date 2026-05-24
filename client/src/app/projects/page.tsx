@@ -4,27 +4,36 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/auth-client';
-import { connectSocket, disconnectSocket, joinJobRoom, onJobProgress, onJobCompleted, onJobFailed } from '@/lib/socket';
+import {
+  connectSocket,
+  disconnectSocket,
+  joinJobRoom,
+  onJobProgress,
+  onJobCompleted,
+  onJobFailed,
+} from '@/lib/socket';
+import type { ParseResult } from '@shared/types/job.types';
 import { FileDropzone } from '@/components/upload/FileDropzone';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSideNav } from '@/components/workspace/WorkspaceSideNav';
-import { getPlanConfig } from '@shared/config/plans.config';
+import { ProjectCard } from '@/components/projects/ProjectCard';
+import { ParseProgress } from '@/components/projects/ParseProgress';
+import { ReviewStep } from '@/components/projects/ReviewStep';
+
+// ── Page state machine ──────────────────────────────────────────────────────
+
+type PageState =
+  | { mode: 'workspace' }
+  | { mode: 'new-project' }
+  | { mode: 'parsing'; jobId: string; fileName: string; progress: number; message: string }
+  | { mode: 'review'; parseResult: ParseResult };
 
 export default function ProjectsDashboard() {
   const router = useRouter();
   const { data: session } = useSession();
   const [projects, setProjects] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [quotaError, setQuotaError] = useState('');
-
-  // Upload State
-  const [isUploading, setIsUploading] = useState(false);
-  const [parseJobId, setParseJobId] = useState<string | null>(null);
-  const [parseStatus, setParseStatus] = useState<'idle' | 'parsing' | 'done'>('idle');
-  const [progress, setProgress] = useState(0);
-  const [progressMessage, setProgressMessage] = useState('');
+  const [state, setState] = useState<PageState>({ mode: 'workspace' });
 
   const fetchProjects = useCallback(async () => {
     try {
@@ -41,174 +50,164 @@ export default function ProjectsDashboard() {
     fetchProjects();
   }, [fetchProjects]);
 
-  const handleJobStarted = useCallback((creditId: string, jobId: string, projectId: string, videoId: string) => {
-    void creditId;
-    setParseJobId(jobId);
-    setParseStatus('parsing');
-    setProgress(5);
-    setProgressMessage('AI is parsing your crew list...');
+  // ── Upload + parse flow ─────────────────────────────────────────────────────
+
+  const handleJobStarted = useCallback((jobId: string, fileName: string) => {
+    setState({ mode: 'parsing', jobId, fileName, progress: 5, message: 'AI is parsing your crew list...' });
 
     connectSocket();
     joinJobRoom(jobId);
 
     const offProgress = onJobProgress((data) => {
-      setProgress(data.progress);
-      if (data.message) setProgressMessage(data.message);
+      if (data.jobId !== jobId) return;
+      setState((prev) => {
+        if (prev.mode !== 'parsing') return prev;
+        return { ...prev, progress: data.progress, message: data.message || prev.message };
+      });
     });
 
-    const offCompleted = onJobCompleted(() => {
-      setProgress(100);
-      setProgressMessage('Parsing complete! Setting up workspace...');
-      offProgress();
-      offCompleted();
-      offFailed();
-
-      setTimeout(() => {
-        disconnectSocket();
-        router.push(`/editor/${projectId}/${videoId}`);
-      }, 800);
-    });
-
-    const offFailed = onJobFailed((data) => {
-      setParseStatus('idle');
-      alert(`Parsing failed: ${data.error || 'Unknown error'}`);
+    const offCompleted = onJobCompleted(async (data) => {
+      if (data.jobId !== jobId) return;
       offProgress();
       offCompleted();
       offFailed();
       disconnectSocket();
+
+      // Fetch the parse result, then move to review step
+      try {
+        const result = await api.ingest.getParseResult(jobId);
+        if (result.status === 'completed' && result.parseResult) {
+          setState({ mode: 'review', parseResult: result.parseResult });
+        } else {
+          setState({ mode: 'new-project' });
+          alert('Parsing completed but no result was returned.');
+        }
+      } catch {
+        setState({ mode: 'new-project' });
+        alert('Failed to fetch parse result. Please try again.');
+      }
     });
-  }, [router]);
 
-  const handleMockLoaded = useCallback((projectId: string, videoId: string) => {
-    router.push(`/editor/${projectId}/${videoId}`);
-  }, [router]);
+    const offFailed = onJobFailed((data) => {
+      if (data.jobId !== jobId) return;
+      offProgress();
+      offCompleted();
+      offFailed();
+      disconnectSocket();
+      setState({ mode: 'new-project' });
+      alert(`Parsing failed: ${data.error || 'Unknown error'}`);
+    });
+  }, []);
 
-  function handleNewProject() {
-    const plan = (session?.user as any)?.plan ?? 'free';
-    const limit = getPlanConfig(plan).maxProjects;
-    if (projects.length >= limit) {
-      setQuotaError(
-        `You've reached the ${limit}-project limit on your ${plan === 'free' ? 'Free' : plan === 'basic' ? 'Basic' : 'Pro'} plan. Upgrade to Pro for unlimited projects.`,
-      );
-      return;
-    }
-    setQuotaError('');
-    setIsUploading(true);
+  const handleMockLoaded = useCallback((parseResult: ParseResult) => {
+    setState({ mode: 'review', parseResult });
+  }, []);
+
+  const handleConfirm = useCallback(async (result: ParseResult, projectName: string) => {
+    const data = await api.ingest.confirmIngest(result, projectName);
+    await fetchProjects();
+    router.push(`/editor/${data.projectId}/${data.videoId}`);
+  }, [router, fetchProjects]);
+
+  const handleCancel = useCallback(() => {
+    setState({ mode: 'workspace' });
+    fetchProjects();
+  }, [fetchProjects]);
+
+  const handleNewProject = useCallback(() => {
+    setState({ mode: 'new-project' });
+  }, []);
+
+  // ── Review mode: full-screen overlay ───────────────────────────────────────
+
+  if (state.mode === 'review') {
+    return (
+      <div style={{ display: 'flex', height: '100vh', background: 'var(--bg-canvas)', overflow: 'hidden' }}>
+        <WorkspaceSideNav />
+        <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <ReviewStep
+            parseResult={state.parseResult}
+            onConfirm={handleConfirm}
+            onCancel={handleCancel}
+          />
+        </div>
+      </div>
+    );
   }
+
+  // ── Workspace / new-project / parsing ──────────────────────────────────────
 
   return (
     <div style={{ display: 'flex', height: '100vh', background: 'var(--bg-canvas)', overflow: 'hidden' }}>
-      {/* Side Nav */}
       <WorkspaceSideNav />
 
-      {/* Main content */}
       <main style={{ flex: 1, overflowY: 'auto', padding: '40px 0' }}>
-        <div style={{ maxWidth: 1000, margin: '0 auto', padding: '0 32px' }}>
+        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 32px' }}>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: quotaError ? 16 : 40 }}>
+          {/* Header */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 40 }}>
             <h1 style={{ fontSize: 28, fontWeight: 700, color: 'var(--text-primary)' }}>Workspace</h1>
-            <Button
-              onClick={() => {
-                if (isUploading) { setIsUploading(false); setQuotaError(''); }
-                else handleNewProject();
-              }}
-              variant="gold"
-            >
-              {isUploading ? 'Cancel' : 'New Project'}
-            </Button>
+            {state.mode === 'workspace' && (
+              <Button variant="gold" onClick={handleNewProject}>
+                + New Project
+              </Button>
+            )}
+            {state.mode === 'new-project' && (
+              <Button variant="secondary" onClick={() => setState({ mode: 'workspace' })}>
+                Cancel
+              </Button>
+            )}
           </div>
 
-          {quotaError && (
-            <div style={{
-              marginBottom: 24,
-              padding: '12px 16px',
-              borderRadius: 'var(--r-md)',
-              background: 'var(--error-bg)',
-              border: '1px solid var(--error)',
-              color: 'var(--error)',
-              fontSize: 13,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 12,
-            }}>
-              <span>{quotaError}</span>
-              <button
-                onClick={() => setQuotaError('')}
-                style={{ background: 'none', border: 'none', color: 'var(--error)', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
-              >
-                ×
-              </button>
-            </div>
-          )}
-
-          {isUploading && (
+          {/* New project panel */}
+          {(state.mode === 'new-project' || state.mode === 'parsing') && (
             <div style={{
               background: 'var(--bg-card)',
               borderRadius: 'var(--r-xl)',
               border: '1px solid var(--border-subtle)',
-              padding: 40,
               marginBottom: 40,
-              boxShadow: 'var(--shadow-lg)'
+              overflow: 'hidden',
+              boxShadow: 'var(--shadow-lg)',
             }}>
-              {parseStatus === 'parsing' ? (
-                <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                  <div style={{ fontSize: 48, marginBottom: 20 }}>🧠</div>
-                  <p style={{ fontFamily: 'Cinzel, serif', fontSize: 20, color: 'var(--text-primary)', marginBottom: 12 }}>
-                    {progressMessage} <span style={{ color: 'var(--gold-30)', fontSize: 16 }}>({progress}%)</span>
-                  </p>
-                  <div style={{ maxWidth: 400, margin: '0 auto' }}>
-                    <Progress value={progress} className="[&_[data-slot=progress-track]]:bg-[var(--bg-elevated)] [&_[data-slot=progress-indicator]]:bg-gradient-to-r [&_[data-slot=progress-indicator]]:from-gold-40 [&_[data-slot=progress-indicator]]:to-gold-20" />
-                  </div>
-                </div>
+              {state.mode === 'parsing' ? (
+                <ParseProgress
+                  progress={state.progress}
+                  message={state.message}
+                  fileName={state.fileName}
+                />
               ) : (
-                <FileDropzone onJobStarted={handleJobStarted} onMockLoaded={handleMockLoaded} />
+                <div style={{ padding: 40 }}>
+                  <FileDropzone
+                    onJobStarted={handleJobStarted}
+                    onMockLoaded={handleMockLoaded}
+                  />
+                </div>
               )}
             </div>
           )}
 
+          {/* Project grid */}
           {isLoading ? (
             <p style={{ color: 'var(--text-secondary)' }}>Loading projects...</p>
-          ) : projects.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-secondary)' }}>
-              <p>No projects yet. Click <strong style={{ color: 'var(--text-primary)' }}>New Project</strong> to get started.</p>
+          ) : projects.length === 0 && state.mode === 'workspace' ? (
+            <div style={{ textAlign: 'center', padding: '80px 0', color: 'var(--text-secondary)' }}>
+              <div style={{ fontSize: 48, marginBottom: 16 }}>🎬</div>
+              <p style={{ fontSize: 16, marginBottom: 8 }}>No projects yet.</p>
+              <p style={{ fontSize: 13 }}>
+                Click <strong style={{ color: 'var(--text-primary)' }}>+ New Project</strong> to get started.
+              </p>
             </div>
-          ) : !isUploading ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 24 }}>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 24 }}>
               {projects.map((project) => (
-                <div
+                <ProjectCard
                   key={project._id}
+                  project={project}
                   onClick={() => router.push(`/projects/${project._id}`)}
-                  style={{
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--r-lg)',
-                    padding: 24,
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--border-medium)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-                    <h3 style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-primary)' }}>
-                      {project.projectName}
-                    </h3>
-                    <Badge variant="outline">{project.creditId?.totalEntries || 0} names</Badge>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                      {project.videos?.length ?? 0} deliverable{(project.videos?.length ?? 0) !== 1 ? 's' : ''}
-                    </p>
-                    <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {project.updatedAt ? `Updated ${new Date(project.updatedAt).toLocaleDateString()}` : ''}
-                    </p>
-                  </div>
-                </div>
+                />
               ))}
             </div>
-          ) : <></>}
+          )}
         </div>
       </main>
     </div>

@@ -2,14 +2,15 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import { api } from '../../lib/api';
+import type { ParseResult } from '@shared/types/job.types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 interface FileDropzoneProps {
-  onJobStarted: (creditId: string, jobId: string, projectId: string, videoId: string) => void;
-  onMockLoaded: (projectId: string, videoId: string) => void;
+  onJobStarted: (jobId: string, fileName: string) => void;
+  onMockLoaded: (parseResult: ParseResult) => void;
 }
 
 export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) {
@@ -24,7 +25,7 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
     setUploadProgress(0);
     try {
       const result = await api.ingest.uploadFile(file, setUploadProgress);
-      onJobStarted(result.creditId, result.jobId, result.projectId, result.videoId);
+      onJobStarted(result.jobId, result.fileName);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed');
       setUploadProgress(null);
@@ -48,7 +49,7 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
     setError(null);
     try {
       const result = await api.ingest.loadMock();
-      onMockLoaded(result.projectId, result.videoId);
+      onMockLoaded(result.parseResult);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load mock data');
     } finally {
@@ -77,7 +78,6 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
       >
         <input ref={inputRef} type="file" accept=".pdf,.xlsx,.xls,.csv" onChange={onInputChange} style={{ display: 'none' }} />
 
-        {/* Icon */}
         <div style={{
           width: 64, height: 64, borderRadius: '50%',
           background: 'var(--gold-glow)',
@@ -99,7 +99,6 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
         </p>
         <Badge variant="gold">AI-Powered Parsing</Badge>
 
-        {/* Upload progress */}
         {uploadProgress !== null && (
           <div style={{ marginTop: 20, maxWidth: 300, marginLeft: 'auto', marginRight: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -111,21 +110,18 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
         )}
       </div>
 
-      {/* Error */}
       {error && (
         <Alert variant="destructive" style={{ background: 'var(--error-bg)', border: '1px solid rgba(224,80,80,0.25)', borderRadius: 'var(--r-md)' }}>
           <AlertDescription>⚠️ {error}</AlertDescription>
         </Alert>
       )}
 
-      {/* Divider */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ flex: 1, height: 1, background: 'var(--border-subtle)' }} />
         <span style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>or</span>
         <div style={{ flex: 1, height: 1, background: 'var(--border-subtle)' }} />
       </div>
 
-      {/* Mock data loader */}
       <Button
         id="load-mock-btn"
         variant="secondary"

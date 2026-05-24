@@ -49,8 +49,9 @@ export const flowProducer = new FlowProducer({ connection: redis });
 // ---- Enqueue Helpers ----
 export async function enqueueParseJob(data: ParseJobData, plan: 'free' | 'basic' | 'pro'): Promise<string> {
   const priority = plan === 'pro' ? 1 : plan === 'basic' ? 10 : 20;
-  const job = await parseQueue.add(`parse:${data.creditId}`, data, { priority });
-  return job.id ?? data.creditId;
+  const jobName = `parse:${data.fileName}`;
+  const job = await parseQueue.add(jobName, data, { priority });
+  return job.id ?? jobName;
 }
 
 /**

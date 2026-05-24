@@ -69,6 +69,7 @@ function attachQueueEvents(queueName: string, jobType: JobType): void {
             message: 'Completed',
             status: 'completed',
             outputUrl: (result as any)?.outputUrl,
+            parseResult: jobType === JobType.PARSE ? result : undefined,
             updatedAt: Date.now(),
         });
     });

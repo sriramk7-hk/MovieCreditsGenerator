@@ -35,6 +35,7 @@ const io = initSocket(httpServer);
 // Bridge BullMQ job events → Socket.io rooms
 attachQueueEvents('render-chunks', JobType.RENDER);
 attachQueueEvents('render-assemble', JobType.RENDER);
+attachQueueEvents('parse', JobType.PARSE);
 
 // ---- Middleware ----
 app.use(morgan('dev'));
