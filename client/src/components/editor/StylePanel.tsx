@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { isTextBlock, type Role, type ScrollTextBlock } from '@shared/types/credit.types';
 
 import { useProjectStore } from '../../store/projectStore';
+import type { ManifestItem } from '@shared/types/project.types';
 
 // Modular Settings Components
 import { ScrollSettings } from './settings/ScrollSettings';
@@ -28,7 +29,7 @@ export function StylePanel() {
   const schema = useCreditsStore((s) => s.schema);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
 
-  const { project, activeVideoId, updateTemplateModifications, setElementOverride, clearElementOverride, updateSequence } = useProjectStore();
+  const { project, activeVideoId, updateTemplateModifications, setElementOverride, clearElementOverride, updateSequence, updateSequenceManifest } = useProjectStore();
 
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
 
@@ -66,6 +67,23 @@ export function StylePanel() {
     }
     return null;
   }, [schema, selectedItem]);
+
+  // Manifest-only item (text-block or image — not in credits schema).
+  // Search all sequences because selectedSequenceId tracks the timeline selection,
+  // which is independent of what the user clicked in the live preview.
+  const selectedManifestContext = useMemo<{ item: ManifestItem; seqId: string } | null>(() => {
+    if (!selectedItem) return null;
+    const isManifestType = selectedItem.type === 'text-block' || selectedItem.type === 'manifest-image';
+    if (!isManifestType) return null;
+    if (selectedItem.type === 'text-block' && activeSelection) return null; // resolved from schema
+    for (const seq of activeVideo?.sequences ?? []) {
+      if (!seq.renderManifest) continue;
+      const expectedItemType = selectedItem.type === 'manifest-image' ? 'image' : 'text-block';
+      const item = seq.renderManifest.find(m => m.targetId === selectedItem.id && m.itemType === expectedItemType);
+      if (item) return { item, seqId: seq.id };
+    }
+    return null;
+  }, [selectedItem, activeSelection, activeVideo]);
 
   const getActiveSelectionOverride = () => {
     if (!activeSelection || !activeVideo) return null;
@@ -139,15 +157,6 @@ export function StylePanel() {
     topPadding: mods.spacing?.topPadding ?? template?.spacing.topPadding ?? 1080,
     bottomPadding: mods.spacing?.bottomPadding ?? template?.spacing.bottomPadding ?? 1080,
   };
-  const currentImageStyle = {
-    maxWidth: mods.imageStyle?.maxWidth ?? template?.imageStyle?.maxWidth ?? 80,
-    maxHeight: mods.imageStyle?.maxHeight ?? template?.imageStyle?.maxHeight ?? 200,
-    borderRadius: mods.imageStyle?.borderRadius ?? template?.imageStyle?.borderRadius ?? 0,
-    opacity: mods.imageStyle?.opacity ?? template?.imageStyle?.opacity ?? 1,
-    objectFit: mods.imageStyle?.objectFit ?? template?.imageStyle?.objectFit ?? 'contain',
-    alignment: mods.imageStyle?.alignment ?? template?.imageStyle?.alignment ?? 'center',
-  };
-
   // Sync CSS vars dynamically incorporating modifications
   useEffect(() => {
     if (!template) return;
@@ -194,32 +203,15 @@ export function StylePanel() {
                 style={currentOverride ?? {}}
                 defaultValues={activeSelection.type === 'department' ? currentFonts.departmentHeader : activeSelection.type === 'role' ? currentFonts.roleTitle : currentFonts.entryName}
                 onStyleChange={handleOverrideChange}
+                textValue={activeSelection.type === 'text-block' ? (activeSelection.data as ScrollTextBlock).textContent : undefined}
+                onTextChange={activeSelection.type === 'text-block' ? (v) => {
+                  const block = activeSelection.data as ScrollTextBlock;
+                  useCreditsStore.getState().updateScrollTextBlock(block._id || block.id, { textContent: v });
+                } : undefined}
             />
-
 
             {activeSelection.type === 'text-block' && (
               <div style={{ marginBottom: 16 }}>
-                <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Text Content</p>
-                <textarea
-                  rows={3}
-                  value={(activeSelection.data as ScrollTextBlock).textContent}
-                  onChange={(e) => {
-                    const block = activeSelection.data as ScrollTextBlock;
-                    useCreditsStore.getState().updateScrollTextBlock(block._id || block.id, { textContent: e.target.value });
-                  }}
-                  style={{
-                    width: '100%',
-                    background: 'var(--bg-canvas)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--r-xs)',
-                    padding: '8px 10px',
-                    fontSize: 13,
-                    color: 'var(--text-primary)',
-                    fontFamily: 'inherit',
-                    resize: 'vertical',
-                    marginBottom: 12,
-                  }}
-                />
                 <Button
                   variant="destructive"
                   size="sm"
@@ -337,18 +329,18 @@ export function StylePanel() {
                       }}
                     />
                     <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8 }}>Image Overrides</p>
-                    <NumberField label="Max Width" value={currentOverride?.imageMaxWidth ?? currentImageStyle.maxWidth} min={10} max={800}
+                    <NumberField label="Max Width" value={currentOverride?.imageMaxWidth ?? template?.imageStyle?.maxWidth ?? 200} min={10} max={800}
                       onChange={(v) => handleOverrideChange({ imageMaxWidth: v })} />
-                    <NumberField label="Max Height (px)" value={currentOverride?.imageMaxHeight ?? currentImageStyle.maxHeight} min={40} max={800}
+                    <NumberField label="Max Height (px)" value={currentOverride?.imageMaxHeight ?? template?.imageStyle?.maxHeight ?? 200} min={40} max={800}
                       onChange={(v) => handleOverrideChange({ imageMaxHeight: v })} />
-                    <NumberField label="Border Radius (px)" value={currentOverride?.imageBorderRadius ?? currentImageStyle.borderRadius} min={0} max={100}
+                    <NumberField label="Border Radius (px)" value={currentOverride?.imageBorderRadius ?? template?.imageStyle?.borderRadius ?? 0} min={0} max={100}
                       onChange={(v) => handleOverrideChange({ imageBorderRadius: v })} />
                     <div style={{ marginBottom: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                         <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Opacity</span>
-                        <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{((currentOverride?.imageOpacity ?? currentImageStyle.opacity) * 100).toFixed(0)}%</span>
+                        <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{((currentOverride?.imageOpacity ?? template?.imageStyle?.opacity ?? 1) * 100).toFixed(0)}%</span>
                       </div>
-                      <input type="range" min={0} max={100} value={Math.round((currentOverride?.imageOpacity ?? currentImageStyle.opacity) * 100)}
+                      <input type="range" min={0} max={100} value={Math.round((currentOverride?.imageOpacity ?? template?.imageStyle?.opacity ?? 1) * 100)}
                         onChange={(e) => handleOverrideChange({ imageOpacity: parseInt(e.target.value) / 100 })}
                         style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }}
                       />
@@ -358,7 +350,7 @@ export function StylePanel() {
                       <div style={{ display: 'flex', gap: 4 }}>
                         {(['contain', 'cover', 'fill'] as const).map((fit) => (
                           <Button key={fit} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
-                            variant={(currentOverride?.imageObjectFit ?? currentImageStyle.objectFit) === fit ? 'gold' : 'secondary'}
+                            variant={(currentOverride?.imageObjectFit ?? template?.imageStyle?.objectFit ?? 'contain') === fit ? 'gold' : 'secondary'}
                             onClick={() => handleOverrideChange({ imageObjectFit: fit })}
                           >{fit}</Button>
                         ))}
@@ -371,6 +363,101 @@ export function StylePanel() {
           </div>
         </div>
       )}
+
+      {/* Manifest item editor — text-block or image inline items not in credits schema */}
+      {selectedManifestContext && (() => {
+        const { item: manifestItem, seqId } = selectedManifestContext;
+        const seq = activeVideo?.sequences?.find(s => s.id === seqId);
+        const patchManifest = (patch: Partial<ManifestItem>) => {
+          if (!seq?.renderManifest) return;
+          updateSequenceManifest(seqId, seq.renderManifest.map(m =>
+            m.targetId === manifestItem.targetId ? { ...m, ...patch } : m
+          ));
+        };
+        const removeFromManifest = () => {
+          if (!seq?.renderManifest) return;
+          updateSequenceManifest(seqId, seq.renderManifest
+            .filter(m => m.targetId !== manifestItem.targetId)
+            .map((m, i) => ({ ...m, order: i })));
+          useCreditsStore.getState().setSelectedItem(null);
+        };
+
+        if (manifestItem.itemType === 'image') {
+          return (
+            <div style={{ marginBottom: 20 }}>
+              <p className="section-label" style={{ marginBottom: 12 }}>Manifest Image</p>
+              <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, border: '1px solid var(--border-gold)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {/* <div>
+                  <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>Image URL</p>
+                  <input
+                    type="text"
+                    value={manifestItem.imageUrl ?? ''}
+                    onChange={(e) => patchManifest({ imageUrl: e.target.value })}
+                    placeholder="https://…"
+                    style={{ width: '100%', background: 'var(--bg-canvas)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-xs)', padding: '6px 10px', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'inherit' }}
+                  />
+                </div> */}
+                <NumberField label="Max Width (px)" value={manifestItem.imageWidth ?? 600} min={10} max={1920}
+                  onChange={(v) => patchManifest({ imageWidth: v })} />
+                <NumberField label="Max Height (px)" value={manifestItem.imageHeight ?? 400} min={10} max={1080}
+                  onChange={(v) => patchManifest({ imageHeight: v })} />
+                <NumberField label="Border Radius (px)" value={manifestItem.imageBorderRadius ?? 0} min={0} max={100}
+                  onChange={(v) => patchManifest({ imageBorderRadius: v })} />
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Opacity</span>
+                    <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{((manifestItem.imageOpacity ?? 1) * 100).toFixed(0)}%</span>
+                  </div>
+                  <input type="range" min={0} max={100} value={Math.round((manifestItem.imageOpacity ?? 1) * 100)}
+                    onChange={(e) => patchManifest({ imageOpacity: parseInt(e.target.value) / 100 })}
+                    style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }}
+                  />
+                </div>
+                <div style={{ marginBottom: 8 }}>
+                  <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Object Fit</p>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    {(['contain', 'cover', 'fill'] as const).map((fit) => (
+                      <Button key={fit} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                        variant={(manifestItem.imageObjectFit ?? 'contain') === fit ? 'gold' : 'secondary'}
+                        onClick={() => patchManifest({ imageObjectFit: fit })}
+                      >{fit}</Button>
+                    ))}
+                  </div>
+                </div>
+                <Button variant="destructive" size="sm" style={{ width: '100%', fontSize: 11 }} onClick={removeFromManifest}>
+                  Remove from Manifest
+                </Button>
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <p className="section-label" style={{ margin: 0 }}>Manifest Text Block</p>
+              {manifestItem.styleOverride && Object.keys(manifestItem.styleOverride).length > 0 && (
+                <Button onClick={() => patchManifest({ styleOverride: undefined })} variant="ghost" size="xs" className="text-[10px]">
+                  Clear style
+                </Button>
+              )}
+            </div>
+            <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, border: '1px solid var(--border-gold)' }}>
+              <p style={{ fontSize: 10, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>text-block</p>
+              <TypographySettings
+                title="Typography"
+                style={manifestItem.styleOverride ?? {}}
+                onStyleChange={(patch) => patchManifest({ styleOverride: { ...(manifestItem.styleOverride ?? {}), ...patch } })}
+                textValue={manifestItem.textContent ?? ''}
+                onTextChange={(v) => patchManifest({ textContent: v })}
+              />
+              <Button variant="destructive" size="sm" style={{ width: '100%', fontSize: 11 }} onClick={removeFromManifest}>
+                Remove from Manifest
+              </Button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Template Modifications Section (Project Level) */}
       <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>
@@ -412,48 +499,6 @@ export function StylePanel() {
             updateTemplateModifications({ fonts: newFonts });
           }}
         />
-      </div>
-
-      <p className="section-label" style={{ marginBottom: 12 }}>Image Styles</p>
-      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        <NumberField label="Max Width" value={currentImageStyle.maxWidth} min={10} max={800}
-          onChange={(v) => updateTemplateModifications({ imageStyle: { ...currentImageStyle, maxWidth: v } } as any)} />
-        <NumberField label="Max Height (px)" value={currentImageStyle.maxHeight} min={40} max={800}
-          onChange={(v) => updateTemplateModifications({ imageStyle: { ...currentImageStyle, maxHeight: v } } as any)} />
-        <NumberField label="Border Radius (px)" value={currentImageStyle.borderRadius} min={0} max={100}
-          onChange={(v) => updateTemplateModifications({ imageStyle: { ...currentImageStyle, borderRadius: v } } as any)} />
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Opacity</span>
-            <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{(currentImageStyle.opacity * 100).toFixed(0)}%</span>
-          </div>
-          <input type="range" min={0} max={100} value={Math.round(currentImageStyle.opacity * 100)}
-            onChange={(e) => updateTemplateModifications({ imageStyle: { ...currentImageStyle, opacity: parseInt(e.target.value) / 100 } } as any)}
-            style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }}
-          />
-        </div>
-        <div style={{ marginBottom: 12 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Object Fit</p>
-          <div style={{ display: 'flex', gap: 4 }}>
-            {(['contain', 'cover', 'fill'] as const).map((fit) => (
-              <Button key={fit} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
-                variant={currentImageStyle.objectFit === fit ? 'gold' : 'secondary'}
-                onClick={() => updateTemplateModifications({ imageStyle: { ...currentImageStyle, objectFit: fit } } as any)}
-              >{fit}</Button>
-            ))}
-          </div>
-        </div>
-        <div style={{ marginBottom: 4 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Alignment</p>
-          <div style={{ display: 'flex', gap: 4 }}>
-            {(['left', 'center', 'right'] as const).map((align) => (
-              <Button key={align} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
-                variant={currentImageStyle.alignment === align ? 'gold' : 'secondary'}
-                onClick={() => updateTemplateModifications({ imageStyle: { ...currentImageStyle, alignment: align } } as any)}
-              >{align}</Button>
-            ))}
-          </div>
-        </div>
       </div>
 
       <p className="section-label" style={{ marginBottom: 12 }}>Timing &amp; Layout</p>

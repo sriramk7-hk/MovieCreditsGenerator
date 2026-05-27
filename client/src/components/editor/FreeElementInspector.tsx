@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { useProjectStore } from '../../store/projectStore';
-import type { FreeElement } from '@shared/types/project.types';
+import type { FreeElement, FontConfig } from '@shared/types/project.types';
 import { Button } from '@/components/ui/button';
+import { TypographySettings } from './settings/TypographySettings';
 
 const ANIM_TYPE_OPTS = [
   { value: 'none',    label: 'None'    },
@@ -48,7 +49,7 @@ function ToggleGroup<T extends string>({
   );
 }
 
-export function FreeElementInspector() {
+export function FreeElementInspector({ currentScrollY }: { currentScrollY?: number }) {
   const { project, activeVideoId, selectedFreeElementId, setSelectedFreeElement, updateFreeElement, removeFreeElement } = useProjectStore();
 
   if (!selectedFreeElementId) return null;
@@ -80,10 +81,10 @@ export function FreeElementInspector() {
       <div style={{ ...sectionStyle, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 14, color: 'var(--gold-30)' }}>
-            {el.type === 'animation' ? '✦' : '⬜'}
+            {el.type === 'animation' ? '✦' : el.type === 'text' ? 'T' : '⬜'}
           </span>
           <p className="section-label" style={{ margin: 0 }}>
-            {el.type === 'image' ? 'Image' : 'Animation'} Element
+            {el.type === 'image' ? 'Image' : el.type === 'text' ? 'Text' : 'Animation'} Element
           </p>
         </div>
         <Button size="xs" variant="ghost" className="text-[10px]" onClick={handleRemove}>
@@ -200,6 +201,61 @@ export function FreeElementInspector() {
         </div>
       </div>
 
+      {/* Image styles — image elements only */}
+      {el.type === 'image' && (
+        <div style={sectionStyle}>
+          <FieldLabel>Image Style</FieldLabel>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div>
+              <FieldLabel>Object Fit</FieldLabel>
+              <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+                {(['contain', 'cover', 'fill'] as const).map((fit) => (
+                  <button key={fit} onClick={() => patch({ objectFit: fit })}
+                    style={{
+                      flex: 1, padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
+                      border: `1px solid ${(el.objectFit ?? 'contain') === fit ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
+                      background: (el.objectFit ?? 'contain') === fit ? 'var(--gold-glow)' : 'transparent',
+                      color: (el.objectFit ?? 'contain') === fit ? 'var(--gold-20)' : 'var(--text-muted)',
+                      cursor: 'pointer',
+                    }}>{fit}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <FieldLabel>Border Radius (px)</FieldLabel>
+              <input type="number" value={el.borderRadius ?? 0} min={0} max={500} step={4}
+                onChange={(e) => patch({ borderRadius: parseInt(e.target.value) || 0 })}
+                style={{ marginTop: 4, width: '100%', padding: '5px 8px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 12 }}
+              />
+            </div>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <FieldLabel>Opacity</FieldLabel>
+                <span style={{ fontSize: 10, color: 'var(--gold-20)' }}>{((el.opacity ?? 1) * 100).toFixed(0)}%</span>
+              </div>
+              <input type="range" min={0} max={100} value={Math.round((el.opacity ?? 1) * 100)}
+                onChange={(e) => patch({ opacity: parseInt(e.target.value) / 100 })}
+                style={{ marginTop: 4, width: '100%', accentColor: 'var(--gold-30)', height: 4 }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Typography — text elements only */}
+      {el.type === 'text' && (
+        <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
+          <TypographySettings
+            title="Typography"
+            style={el.fontConfig as any}
+            onStyleChange={(p) => patch({ fontConfig: { ...(el.fontConfig ?? {}), ...p } as FontConfig })}
+            textValue={el.text ?? 'Text'}
+            onTextChange={(v) => patch({ text: v })}
+            textLabel="Text"
+          />
+        </div>
+      )}
+
       {/* Fixed placement — always at the bottom */}
       <div style={{ ...sectionStyle, borderBottom: 'none' }}>
         <FieldLabel>Placement</FieldLabel>
@@ -207,7 +263,18 @@ export function FreeElementInspector() {
           {([{ value: false, label: 'Relative' }, { value: true, label: 'Fixed' }] as const).map(opt => (
             <button
               key={String(opt.value)}
-              onClick={() => patch({ fixed: opt.value })}
+              onClick={() => {
+                if ((el.fixed ?? false) === opt.value) return;
+                if (opt.value === true) {
+                  // Relative → Fixed: convert y from scroll-space to canvas-space
+                  const newY = currentScrollY !== undefined ? Math.max(0, Math.round(el.y - currentScrollY)) : el.y;
+                  patch({ fixed: true, y: newY });
+                } else {
+                  // Fixed → Relative: convert y from canvas-space to scroll-space
+                  const newY = currentScrollY !== undefined ? Math.round(el.y + currentScrollY) : el.y;
+                  patch({ fixed: false, y: newY });
+                }
+              }}
               style={{
                 flex: 1, padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
                 border: `1px solid ${(el.fixed ?? false) === opt.value ? 'var(--border-gold)' : 'var(--border-subtle)'}`,

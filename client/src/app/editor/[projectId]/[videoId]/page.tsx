@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { StylePanel } from '../../../../components/editor/StylePanel';
@@ -74,6 +74,20 @@ export default function ScopedEditorPage() {
     },
     sequences,
   );
+
+  // Scroll offset at the current playhead position — used by FreeElementInspector
+  // to convert y between scroll-space and canvas-space when toggling Fixed placement.
+  const currentScrollY = useMemo(() => {
+    let t = 0;
+    for (const seq of sequences) {
+      const end = t + seq.durationInSeconds;
+      if (elapsed >= t && elapsed < end && seq.type === 'scroll') {
+        return (elapsed - t) * (mergedTemplate?.layout.scrollSpeed ?? 0);
+      }
+      t = end;
+    }
+    return undefined;
+  }, [sequences, elapsed, mergedTemplate]);
 
   const [isLoading, setIsLoading] = useState(true);
 
@@ -298,7 +312,7 @@ export default function ScopedEditorPage() {
             {selectedSequenceId
               ? <><SequenceInspector /><StylePanel /></>
               : selectedFreeElementId
-                ? <><FreeElementInspector /><StylePanel /></>
+                ? <><FreeElementInspector currentScrollY={currentScrollY} /><StylePanel /></>
                 : <StylePanel />
             }
           </div>

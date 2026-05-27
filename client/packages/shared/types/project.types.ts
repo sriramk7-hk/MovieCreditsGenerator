@@ -51,6 +51,20 @@ export interface SequenceCardStyle {
   freeElements?: FreeElement[];
 }
 
+export interface ManifestItem {
+  targetId: string;          // ObjectId of a Role or text block; generated UUID for inline/image items
+  itemType: 'role' | 'text-block' | 'image';
+  order: number;             // explicit render position within this scroll segment
+  textContent?: string;      // for inline text-block items not referencing the credits schema
+  styleOverride?: StyleOverride; // per-item typography override for text-block items
+  imageUrl?: string;         // for image items
+  imageWidth?: number;       // max-width in px
+  imageHeight?: number;      // max-height in px
+  imageObjectFit?: 'contain' | 'cover' | 'fill' | 'none';
+  imageBorderRadius?: number;
+  imageOpacity?: number;
+}
+
 export interface VideoSequence {
   id: string;
   type: SequenceType;
@@ -58,6 +72,8 @@ export interface VideoSequence {
   targetEntryId?: string;   // name-card only: CreditEntry._id
   label?: string;
   sequenceOverrides?: SequenceCardStyle;
+  isSelectiveScroll?: boolean;
+  renderManifest?: ManifestItem[];
 }
 
 // Standalone element placed freely, not tied to any credit entry.
@@ -65,8 +81,10 @@ export interface VideoSequence {
 // fixed=true: pinned to the canvas frame, stays still while credits scroll behind it.
 export interface FreeElement {
   id: string;
-  type: 'image' | 'animation';
-  url: string;
+  type: 'image' | 'animation' | 'text';
+  url?: string;          // required for image/animation; absent for text
+  text?: string;         // for text type
+  fontConfig?: FontConfig; // typography for text type
   x: number;            // px from left of 1920px canvas
   y: number;            // px from top (scroll content when relative; canvas when fixed)
   width?: number;
@@ -75,6 +93,9 @@ export interface FreeElement {
   animationType?: 'none' | 'rotate' | 'pulse' | 'fade-in';
   speed?: number;
   iteration?: string;
+  objectFit?: 'contain' | 'cover' | 'fill' | 'none';
+  borderRadius?: number;
+  opacity?: number;
   // Timeline timing — if not set, element is visible throughout the whole video
   startTime?: number;
   durationInSeconds?: number;

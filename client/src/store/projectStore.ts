@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { subscribeWithSelector } from 'zustand/middleware';
-import type { CardTextElement, FreeElement, ProjectSchema, VideoDeliverable, ElementOverride, VideoSequence } from '@shared/types/project.types';
+import type { CardTextElement, FreeElement, ProjectSchema, VideoDeliverable, ElementOverride, VideoSequence, ManifestItem } from '@shared/types/project.types';
 import type { TemplateObject } from '@shared/types/template.types';
 import { api } from '@/lib/api';
 
@@ -34,10 +34,12 @@ interface ProjectState {
   setLayerOrder: (order: string[]) => void;
 
   // Sequence Management
-  addSequence: (seq: VideoSequence) => void;
+  addSequence: (seq: VideoSequence, position?: 'front' | 'back') => void;
   updateSequence: (id: string, patch: Partial<VideoSequence>) => void;
   removeSequence: (id: string) => void;
   reorderSequences: (orderedIds: string[]) => void;
+  toggleSelectiveScroll: (seqId: string) => void;
+  updateSequenceManifest: (seqId: string, manifest: ManifestItem[] | undefined) => void;
 
   // Card Element Management
   addCardTextElement: (seqId: string, el: CardTextElement) => void;
@@ -205,13 +207,17 @@ export const useProjectStore = create<ProjectState>()(
           state.isDirty = true;
         }),
 
-      addSequence: (seq) =>
+      addSequence: (seq, position = 'back') =>
         set((state) => {
           if (!state.project || !state.activeVideoId) return;
           const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
           if (!video) return;
           if (!video.sequences) video.sequences = [];
-          video.sequences.push(seq as any);
+          if (position === 'front') {
+            video.sequences.unshift(seq as any);
+          } else {
+            video.sequences.push(seq as any);
+          }
           state.isDirty = true;
         }),
 
@@ -244,6 +250,22 @@ export const useProjectStore = create<ProjectState>()(
           const map = new Map(video.sequences.map(s => [s.id, s]));
           video.sequences = orderedIds.map(id => map.get(id)).filter(Boolean) as any;
           state.isDirty = true;
+        }),
+
+      toggleSelectiveScroll: (seqId) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          const seq = video?.sequences?.find(s => s.id === seqId);
+          if (seq) { seq.isSelectiveScroll = !seq.isSelectiveScroll; state.isDirty = true; }
+        }),
+
+      updateSequenceManifest: (seqId, manifest) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          const seq = video?.sequences?.find(s => s.id === seqId);
+          if (seq) { seq.renderManifest = manifest as any; state.isDirty = true; }
         }),
 
       addCardTextElement: (seqId, el) =>

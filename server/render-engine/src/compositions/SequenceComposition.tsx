@@ -144,6 +144,8 @@ function renderSegment(
         departmentOverrides={overrides.departmentOverrides}
         roleOverrides={overrides.roleOverrides}
         entryOverrides={overrides.entryOverrides}
+        isSelectiveScroll={seg.isSelectiveScroll}
+        renderManifest={seg.renderManifest}
       />
     );
   }

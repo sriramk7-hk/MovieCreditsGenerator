@@ -54,12 +54,14 @@ const StyleOverrideSchema = new Schema(
 
 StyleOverrideSchema.add(FontConfigSchema)
 
-// Standalone element (image or animated asset) placed freely in the scroll flow
+// Standalone element (image, animated asset, or text) placed freely in the scroll flow
 const FreeElementSchema = new Schema(
   {
     id: { type: String, required: true },
-    type: { type: String, enum: ['image', 'animation'], default: 'image' },
-    url: { type: String, required: true },
+    type: { type: String, enum: ['image', 'animation', 'text'], default: 'image' },
+    url: { type: String },           // required for image/animation; absent for text
+    text: String,                    // text content for type='text'
+    fontConfig: { type: Schema.Types.Mixed }, // typography for type='text'
     x: { type: Number, default: 0 },
     y: { type: Number, default: 0 },
     width: Number,
@@ -68,6 +70,9 @@ const FreeElementSchema = new Schema(
     animationType: { type: String, enum: ['none', 'rotate', 'pulse', 'fade-in'], default: 'none' },
     speed: { type: Number, default: 45 },
     iteration: { type: String, default: 'infinite' },
+    objectFit: { type: String, enum: ['contain', 'cover', 'fill', 'none'] },
+    borderRadius: Number,
+    opacity: Number,
     startTime: Number,
     durationInSeconds: Number,
   },
@@ -109,6 +114,22 @@ const VideoSequenceSchema = new Schema(
     targetEntryId: { type: Schema.Types.ObjectId },
     label: String,
     sequenceOverrides: { type: SequenceOverridesSchema, default: {} },
+    isSelectiveScroll: { type: Boolean, default: false },
+    renderManifest: [
+      {
+        targetId: { type: String, required: true }, // ObjectId string for schema roles; UUID for inline items
+        itemType: { type: String, enum: ['role', 'text-block', 'image'], required: true },
+        order: { type: Number, required: true },
+        textContent: String,
+        styleOverride: { type: Schema.Types.Mixed },
+        imageUrl: String,
+        imageWidth: Number,
+        imageHeight: Number,
+        imageObjectFit: { type: String, enum: ['contain', 'cover', 'fill', 'none'] },
+        imageBorderRadius: Number,
+        imageOpacity: Number,
+      },
+    ],
   },
   { _id: false }
 );

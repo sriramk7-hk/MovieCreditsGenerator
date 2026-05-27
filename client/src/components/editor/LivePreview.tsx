@@ -47,6 +47,8 @@ export function LivePreview({
     setLayerOrder,
     selectedCardElementId, setSelectedCardElementId,
     updateCardTextElement, updateCardFreeElement, addCardFreeElement,
+    updateSequenceManifest,
+    selectedSequenceId,
   } = useProjectStore();
   const sequences = useMemo(() => {
     const video = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
@@ -108,6 +110,14 @@ export function LivePreview({
     );
   }, [activeVideo?.departmentOverrides, activeVideo?.roleOverrides, activeVideo?.entryOverrides]);
 
+  // The scroll sequence currently selected in the timeline (for manifest zone visibility)
+  const selectedScrollSeq = useMemo(() => {
+    const seq = activeVideo?.sequences?.find(s => s.id === selectedSequenceId);
+    return seq?.type === 'scroll' ? seq : null;
+  }, [activeVideo, selectedSequenceId]);
+
+  const [manifestZoneDragOver, setManifestZoneDragOver] = useState(false);
+
   const requestRef = useRef<number | undefined>(undefined);
   const lastTimeRef = useRef<number | undefined>(undefined);
 
@@ -158,17 +168,13 @@ export function LivePreview({
 
   const handleDropLivePreview = (e: any) => {
     e.preventDefault();
-    const raw = e.dataTransfer.getData('application/x-media');
-    if (!raw) return;
-    const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
+
     const rect = containerRef.current!.getBoundingClientRect();
     const visualX = Math.round((e.clientX - rect.left) / scale);
     const visualY = Math.round((e.clientY - rect.top) / scale);
     const newId = generateObjectId();
 
-    // Use frame-based scroll offset to match the backend GlobalFreeElementLayer exactly.
-    // Backend computes scroll as ((frame - segStartFrame) / fps) * scrollSpeed where
-    // segStartFrame uses Math.ceil rounding — must mirror that here to avoid sub-frame drift.
+    // Shared scroll-offset calculation for both text and media drops
     const fps = template?.layout.fps ?? 30;
     const frameAtElapsed = Math.floor(elapsed * fps);
     let alignedScrollY = 0;
@@ -190,6 +196,21 @@ export function LivePreview({
     const x = visualX;
     const y = inScrollSequence ? visualY + alignedScrollY : visualY;
     const fixed = inScrollSequence ? undefined : true;
+
+    // Text-block from tools panel dropped onto the canvas (not the manifest pill)
+    const manifestRaw = e.dataTransfer.getData('application/x-scroll-manifest-item');
+    if (manifestRaw) {
+      const item = JSON.parse(manifestRaw) as { targetId: string; itemType: string; textContent?: string };
+      if (item.itemType === 'text-block') {
+        addFreeElement({ id: newId, type: 'text', text: 'Text', x, y, width: 300, ...(fixed ? { fixed } : {}), startTime: elapsed, durationInSeconds: 5 });
+        setLayerOrder([newId, ...effectiveLayerOrder]);
+      }
+      return;
+    }
+
+    const raw = e.dataTransfer.getData('application/x-media');
+    if (!raw) return;
+    const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
     addFreeElement({ id: newId, url, type, x, y, ...(fixed ? { fixed } : {}), startTime: elapsed, durationInSeconds: 5 });
     setLayerOrder([newId, ...effectiveLayerOrder]);
   }
@@ -214,6 +235,61 @@ export function LivePreview({
           position: 'relative',
         }}
       >
+        {/* Small manifest dropzone — only shown when a scroll sequence is selected */}
+        {selectedScrollSeq && (
+          <div
+            style={{
+              position: 'absolute', bottom: 56, left: '50%', transform: 'translateX(-50%)',
+              zIndex: 15, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              width: 220, height: 44,
+              borderRadius: 22,
+              border: `1.5px dashed ${manifestZoneDragOver ? 'rgba(255,200,50,0.7)' : 'rgba(255,200,50,0.3)'}`,
+              background: manifestZoneDragOver ? 'rgba(255,200,50,0.12)' : 'rgba(0,0,0,0.45)',
+              backdropFilter: 'blur(8px)',
+              transition: 'border-color 0.15s, background 0.15s',
+              cursor: 'default',
+              gap: 8,
+            }}
+            onDragOver={(e) => {
+              const types = e.dataTransfer.types;
+              if (types.includes('application/x-scroll-manifest-item') || types.includes('application/x-media')) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.dataTransfer.dropEffect = 'copy';
+                setManifestZoneDragOver(true);
+              }
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) setManifestZoneDragOver(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setManifestZoneDragOver(false);
+              const manifestRaw = e.dataTransfer.getData('application/x-scroll-manifest-item');
+              if (manifestRaw) {
+                const item = JSON.parse(manifestRaw) as { targetId: string; itemType: 'role' | 'text-block' | 'image'; textContent?: string };
+                const manifest = selectedScrollSeq.renderManifest ?? [];
+                if (!manifest.some(m => m.targetId === item.targetId)) {
+                  updateSequenceManifest(selectedScrollSeq.id, [...manifest, { ...item, order: manifest.length }]);
+                }
+                return;
+              }
+              const mediaRaw = e.dataTransfer.getData('application/x-media');
+              if (mediaRaw) {
+                const { url } = JSON.parse(mediaRaw) as { url: string };
+                const manifest = selectedScrollSeq.renderManifest ?? [];
+                const newId = generateObjectId();
+                updateSequenceManifest(selectedScrollSeq.id, [...manifest, { targetId: newId, itemType: 'image', order: manifest.length, imageUrl: url }]);
+              }
+            }}
+          >
+            <span style={{ fontSize: 11, color: manifestZoneDragOver ? 'rgba(255,200,50,0.9)' : 'rgba(255,200,50,0.5)', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', userSelect: 'none' }}>
+              ↓ Add to manifest
+            </span>
+          </div>
+        )}
+
         {/* Playback Controls Overlay (Fixed UI - Unscaled) */}
         <div style={{ position: 'absolute', bottom: 12, left: 12, zIndex: 10, display: 'flex', gap: 8 }}>
           <Button

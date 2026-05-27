@@ -7,7 +7,7 @@ import type { CreditSchema, ScrollTextBlock, ScrollTextBlockStyle } from '@share
 import { isTextBlock } from '@shared/types/credit.types';
 import { generateObjectId } from '@shared/utils/positionUtils';
 
-export type SelectedItem = { id: string; type: 'entry' | 'role' | 'dept' | 'text-block' } | null;
+export type SelectedItem = { id: string; type: 'entry' | 'role' | 'dept' | 'text-block' | 'manifest-image' } | null;
 
 interface CreditsState {
   schema: CreditSchema | null;

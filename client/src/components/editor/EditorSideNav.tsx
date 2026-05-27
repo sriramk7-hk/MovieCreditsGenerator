@@ -172,51 +172,147 @@ function CardToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
 
 // ── ScrollToolsPanel ───────────────────────────────────────────────────────────
 
-function ScrollToolsPanel() {
-  const { project, activeVideoId, selectedSequenceId } = useProjectStore();
+function ScrollToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
+  const schema = useCreditsStore((s) => s.schema);
+  const { project, activeVideoId, selectedSequenceId, updateSequenceManifest } = useProjectStore();
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
   const activeSeq = activeVideo?.sequences?.find(s => s.id === selectedSequenceId);
   const isScrollActive = activeSeq?.type === 'scroll';
 
-  const itemStyle: React.CSSProperties = {
+  const [selectedRoleId, setSelectedRoleId] = useState('');
+  const [showRolePicker, setShowRolePicker] = useState(false);
+
+  const allRoles = schema?.departments.flatMap(d =>
+    d.roles.filter(r => !isTextBlock(r)).map(r => ({ id: (r as Role)._id || r.id || '', title: (r as Role).title }))
+  ) ?? [];
+
+  function addToManifest(item: { targetId: string; itemType: 'role' | 'text-block'; textContent?: string }) {
+    if (!selectedSequenceId || !activeSeq) return;
+    const manifest = activeSeq.renderManifest ?? [];
+    if (!manifest.some(m => m.targetId === item.targetId)) {
+      updateSequenceManifest(selectedSequenceId, [...manifest, { ...item, order: manifest.length }]);
+    }
+  }
+
+  function handleAddRole() {
+    if (!selectedRoleId) return;
+    addToManifest({ targetId: selectedRoleId, itemType: 'role' });
+    setShowRolePicker(false);
+    setSelectedRoleId('');
+  }
+
+  function handleAddTextBlock() {
+    const newId = Math.random().toString(36).slice(2, 10);
+    addToManifest({ targetId: newId, itemType: 'text-block', textContent: 'New text block' });
+  }
+
+  const btnStyle: React.CSSProperties = {
+    width: '100%', padding: '10px 16px', fontSize: 13, fontWeight: 500,
+    border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)',
+    background: 'var(--bg-elevated)', color: 'var(--text-primary)',
+    cursor: 'pointer', textAlign: 'left', transition: 'background 0.15s',
+  };
+
+  const chipStyle: React.CSSProperties = {
     display: 'flex', alignItems: 'center', gap: 10,
-    padding: '10px 14px',
-    background: 'var(--bg-elevated)',
-    border: '1px solid var(--border-subtle)',
-    borderRadius: 'var(--r-sm)',
-    cursor: 'grab',
-    fontSize: 13,
-    color: 'var(--text-primary)',
-    userSelect: 'none',
+    padding: '10px 14px', background: 'var(--bg-elevated)',
+    border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)',
+    cursor: 'grab', fontSize: 13, color: 'var(--text-primary)', userSelect: 'none',
   };
 
   if (!isScrollActive) {
     return (
-      <div style={{ padding: '16px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-        Select a scroll sequence to add text blocks.
+      <div style={{ padding: '16px', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.6, fontStyle: 'italic' }}>
+        Select a scroll sequence to add manifest items.
       </div>
     );
   }
 
   return (
-    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <p style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
+    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <p style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 2 }}>
         Scroll Elements
       </p>
+
+      {/* Text Block */}
       <div
         draggable
-        style={itemStyle}
+        style={chipStyle}
+        onClick={handleAddTextBlock}
+        title="Click to add, or drag onto the canvas"
         onDragStart={(e) => {
-          e.dataTransfer.setData('application/x-scroll-text-block', JSON.stringify({ type: 'text-block' }));
+          const newId = Math.random().toString(36).slice(2, 10);
+          e.dataTransfer.setData('application/x-scroll-manifest-item', JSON.stringify({ targetId: newId, itemType: 'text-block', textContent: 'New text block' }));
           e.dataTransfer.effectAllowed = 'copy';
         }}
       >
         <span style={{ fontSize: 16, color: 'var(--gold-40)' }}>¶</span>
         <div>
           <div style={{ fontWeight: 500 }}>Text Block</div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Drag into scroll preview</div>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Click or drag to canvas</div>
         </div>
       </div>
+
+      {/* Role Reference */}
+      {!showRolePicker ? (
+        <button style={btnStyle} onClick={() => setShowRolePicker(true)}>
+          + Add Role Reference
+        </button>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', background: 'var(--bg-elevated)' }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Select Role</span>
+          <select
+            style={{ width: '100%', padding: '5px 8px', fontSize: 12, background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', color: 'var(--text-primary)', cursor: 'pointer', outline: 'none' }}
+            value={selectedRoleId}
+            onChange={(e) => setSelectedRoleId(e.target.value)}
+          >
+            <option value="">— Choose role —</option>
+            {allRoles.map(r => (
+              <option key={r.id} value={r.id}>{r.title || `(${r.id})`}</option>
+            ))}
+          </select>
+          {selectedRoleId && (
+            <div
+              draggable
+              style={{ ...chipStyle, cursor: 'grab', marginTop: 2 }}
+              onDragStart={(e) => {
+                e.dataTransfer.setData('application/x-scroll-manifest-item', JSON.stringify({ targetId: selectedRoleId, itemType: 'role' }));
+                e.dataTransfer.effectAllowed = 'copy';
+              }}
+            >
+              <span style={{ fontSize: 12, color: 'var(--gold-40)' }}>▸</span>
+              <span style={{ fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {allRoles.find(r => r.id === selectedRoleId)?.title ?? selectedRoleId}
+              </span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>drag</span>
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              onClick={handleAddRole}
+              disabled={!selectedRoleId}
+              style={{ ...btnStyle, flex: 1, padding: '7px 12px', fontSize: 12, background: selectedRoleId ? 'var(--gold-glow)' : undefined, color: selectedRoleId ? 'var(--gold-20)' : 'var(--text-muted)', border: `1px solid ${selectedRoleId ? 'var(--border-gold)' : 'var(--border-subtle)'}` }}
+            >
+              Add
+            </button>
+            <button
+              onClick={() => { setShowRolePicker(false); setSelectedRoleId(''); }}
+              style={{ ...btnStyle, flex: 1, padding: '7px 12px', fontSize: 12 }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Image */}
+      <button style={btnStyle} onClick={() => onSwitchTab('uploads')}>
+        + Add Image (from Uploads)
+      </button>
+
+      <span style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 2 }}>
+        Tip: drag items directly onto the canvas — they go to the manifest automatically.
+      </span>
     </div>
   );
 }
@@ -328,7 +424,7 @@ export function EditorSideNav() {
                   <>
                     <CardToolsPanel onSwitchTab={setActiveTab} />
                     <div style={{ borderTop: '1px solid var(--border-subtle)', margin: '0 16px' }} />
-                    <ScrollToolsPanel />
+                    <ScrollToolsPanel onSwitchTab={setActiveTab} />
                   </>
                 )}
               </div>

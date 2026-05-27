@@ -33,6 +33,7 @@ const DEFAULT_DURATIONS: Record<SequenceType, number> = {
 const FREE_EL_META = {
   image:     { bg: 'rgba(20,184,166,0.15)',  border: 'rgba(20,184,166,0.5)',  textColor: 'rgba(94,234,212,0.9)',   icon: '⬜' },
   animation: { bg: 'rgba(168,85,247,0.15)', border: 'rgba(168,85,247,0.5)', textColor: 'rgba(192,132,252,0.9)', icon: '✦'  },
+  text:      { bg: 'rgba(234,179,8,0.15)',   border: 'rgba(234,179,8,0.5)',   textColor: 'rgba(253,224,71,0.9)',   icon: 'T'  },
 };
 
 function formatTime(secs: number): string {
@@ -51,14 +52,17 @@ function getTickConfig(total: number): { major: number; minor: number } {
 
 // ── AddSequenceForm ──────────────────────────────────────────────────────────
 
-function AddSequenceForm({ onClose, hasScroll }: { onClose: () => void; hasScroll: boolean }) {
-  const [type, setType] = useState<SequenceType>('card');
+type CardVariant = 'opening' | 'closing';
+type FormChoice = 'opening-card' | 'closing-card' | 'scroll';
+
+function AddSequenceForm({ onClose }: { onClose: () => void }) {
+  const [choice, setChoice] = useState<FormChoice>('opening-card');
   const [duration, setDuration] = useState<number>(DEFAULT_DURATIONS['card']);
   const { addSequence } = useProjectStore();
 
-  function handleTypeChange(t: SequenceType) {
-    setType(t);
-    setDuration(DEFAULT_DURATIONS[t]);
+  function handleChoiceChange(c: FormChoice) {
+    setChoice(c);
+    setDuration(DEFAULT_DURATIONS[c === 'scroll' ? 'scroll' : 'card']);
   }
 
   const inputStyle: React.CSSProperties = {
@@ -76,9 +80,10 @@ function AddSequenceForm({ onClose, hasScroll }: { onClose: () => void; hasScrol
       display: 'flex', flexDirection: 'column', gap: 10,
     }}>
       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>Add Sequence</span>
-      <select style={inputStyle} value={type} onChange={(e) => handleTypeChange(e.target.value as SequenceType)}>
-        <option value="card">Card</option>
-        {!hasScroll && <option value="scroll">Credits Roll</option>}
+      <select style={inputStyle} value={choice} onChange={(e) => handleChoiceChange(e.target.value as FormChoice)}>
+        <option value="opening-card">Opening Card</option>
+        <option value="closing-card">Closing Card</option>
+        <option value="scroll">Credits Roll</option>
       </select>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Duration (s)</span>
@@ -91,7 +96,20 @@ function AddSequenceForm({ onClose, hasScroll }: { onClose: () => void; hasScrol
       <div style={{ display: 'flex', gap: 6 }}>
         <button onClick={onClose} style={{ flex: 1, padding: '6px 0', fontSize: 11, cursor: 'pointer', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', background: 'transparent', color: 'var(--text-muted)' }}>Cancel</button>
         <button
-          onClick={() => { addSequence({ id: generateObjectId(), type, durationInSeconds: duration }); onClose(); }}
+          onClick={() => {
+            const isScroll = choice === 'scroll';
+            const seq = {
+              id: generateObjectId(),
+              type: (isScroll ? 'scroll' : 'card') as SequenceType,
+              durationInSeconds: duration,
+              label: choice === 'opening-card' ? 'Opening Card' : choice === 'closing-card' ? 'Closing Card' : undefined,
+              ...(isScroll
+                ? { renderManifest: [] }
+                : { sequenceOverrides: { backgroundColor: 'transparent' } }),
+            };
+            addSequence(seq, choice === 'opening-card' ? 'front' : 'back');
+            onClose();
+          }}
           style={{ flex: 1, padding: '6px 0', fontSize: 11, cursor: 'pointer', fontWeight: 600, border: '1px solid var(--border-gold)', borderRadius: 'var(--r-sm)', background: 'var(--gold-glow)', color: 'var(--gold-20)' }}
         >Add</button>
       </div>
@@ -473,7 +491,7 @@ export function TimelineEditor({
           >
             + Add
           </button>
-          {showAdd && <AddSequenceForm onClose={() => setShowAdd(false)} hasScroll={sequences.some(s => s.type === 'scroll')} />}
+          {showAdd && <AddSequenceForm onClose={() => setShowAdd(false)} />}
         </div>
       </div>
 

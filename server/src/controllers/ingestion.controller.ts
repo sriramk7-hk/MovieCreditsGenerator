@@ -144,6 +144,20 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
     });
     await credit.save();
 
+    // Build renderManifest from all saved roles (Mongoose assigns _id after save)
+    let manifestOrder = 0;
+    const renderManifest: Array<{ targetId: string; itemType: string; order: number; textContent?: string }> = [];
+    for (const dept of credit.departments as any[]) {
+      for (const item of dept.roles as any[]) {
+        renderManifest.push({
+          targetId: String(item._id),
+          itemType: item.itemType === 'text-block' ? 'text-block' : 'role',
+          order: manifestOrder++,
+          ...(item.itemType === 'text-block' ? { textContent: item.textContent ?? '' } : {}),
+        });
+      }
+    }
+
     // 2. Resolve default built-in template
     const defaultTemplate = await TemplateModel.findOne({ isBuiltIn: true });
     if (!defaultTemplate) throw createError('No built-in template found. Please seed templates first.', 500);
@@ -167,6 +181,8 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
               type: 'scroll',
               durationInSeconds: 120,
               label: 'Credits Roll',
+              isSelectiveScroll: true,
+              renderManifest,
             },
           ],
         },

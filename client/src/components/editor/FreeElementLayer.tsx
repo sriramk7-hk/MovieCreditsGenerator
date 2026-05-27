@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import type { FreeElement } from '@shared/types/project.types';
+import { buildTextEffectStyle } from '@shared/utils/textEffects';
 
 const HANDLE = 20;
 
@@ -168,12 +169,28 @@ export function FreeElementLayer({
             onPointerMove={handleFreePointerMove}
             onPointerUp={handleFreePointerUp}
           >
-            {el.type === 'animation' ? (
-              <img src={el.url} alt="" draggable={false}
+            {el.type === 'text' ? (
+              <div
+                draggable={false}
+                style={{
+                  display: 'block',
+                  width: width ?? 200,
+                  minHeight: height ?? 40,
+                  padding: '4px 8px',
+                  wordBreak: 'break-word',
+                  whiteSpace: 'pre-wrap',
+                  boxSizing: 'border-box',
+                  ...buildTextEffectStyle((el.fontConfig ?? {}) as any),
+                }}
+              >
+                {el.text ?? 'Text'}
+              </div>
+            ) : el.type === 'animation' ? (
+              <img src={el.url ?? ''} alt="" draggable={false}
                 style={{ display: 'block', width, height, animation: buildFreeElAnimation(el) }} />
             ) : (
-              <img src={el.url} alt="" draggable={false}
-                style={{ display: 'block', width, height, maxWidth: width ?? 200, maxHeight: height ?? 200, objectFit: 'contain' }} />
+              <img src={el.url ?? ''} alt="" draggable={false}
+                style={{ display: 'block', width, height, maxWidth: width ?? 200, maxHeight: height ?? 200, objectFit: (el.objectFit ?? 'contain') as React.CSSProperties['objectFit'], borderRadius: el.borderRadius ?? 0, opacity: el.opacity ?? 1 }} />
             )}
 
             {isSelected && (

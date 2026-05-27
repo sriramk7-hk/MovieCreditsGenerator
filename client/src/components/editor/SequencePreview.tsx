@@ -5,7 +5,7 @@ import type { CreditSchema } from '../../types/credit.types';
 import type { TemplateObject } from '../../types/template.types';
 import type { VideoSequence } from '@shared/types/project.types';
 import type { OverrideMap } from '@shared/utils/resolveOverride';
-import { ScrollPreview } from './ScrollPreview';
+import { ScrollPreview, ManifestScrollContent } from './ScrollPreview';
 import { CardSequencePreview } from './CardSequencePreview';
 
 const CARD_TYPES = new Set(['card', 'opening-card', 'name-card', 'end-card']);
@@ -89,23 +89,24 @@ export function SequencePreview({
   const segElapsed = Math.max(0, elapsed - active.startSec);
 
   if (seq.type === 'scroll') {
-    // METHOD: 1
     const currentY = segElapsed * template.layout.scrollSpeed;
-
-
-    // METHOD: 2
-    // Frame-based scroll to match backend CreditsRoll: translateY = height - (frame * scrollSpeed) / fps
-    // where frame is relative to segment start, computed with Math.ceil rounding for segment boundaries.
-    // const fps = template.layout.fps ?? 30;
-    // const absFrame = Math.floor(elapsed * fps);
-    // let segStartFrame = 0;
-    // for (const s of sequences) {
-    //   const segFrames = Math.ceil(s.durationInSeconds * fps);
-    //   if (absFrame >= segStartFrame && absFrame < segStartFrame + segFrames) break;
-    //   segStartFrame += segFrames;
-    // }
-    // const currentY = Math.max(0, ((absFrame - segStartFrame) / fps) * template.layout.scrollSpeed);
     const columns = template.layout.columns;
+
+    // Manifest mode: render only the listed items (or empty-state placeholder)
+    if (seq.renderManifest !== undefined) {
+      return (
+        <ManifestScrollContent
+          schema={schema}
+          template={template}
+          currentY={currentY}
+          renderManifest={seq.renderManifest}
+          overrideMap={overrideMap}
+          columns={columns}
+          selectedItem={selectedItem}
+          onItemSelect={onItemSelect}
+        />
+      );
+    }
 
     return (
       <ScrollPreview

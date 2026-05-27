@@ -1,6 +1,8 @@
 import React from 'react';
-import { useCurrentFrame, useVideoConfig, Sequence } from 'remotion';
+import { useCurrentFrame, useVideoConfig, Sequence, Img } from 'remotion';
 import { FreeElement, VideoSequence } from '@shared/types/project.types';
+import { buildTextEffectStyle } from '@shared/utils/textEffects';
+import { FontLoader } from '../components/FontLoader';
 
 interface Props {
   elements: FreeElement[];
@@ -31,13 +33,21 @@ const RemotionFreeAnimation: React.FC<{ el: FreeElement; frame: number; fps: num
     style.opacity = Math.floor(t / s) >= maxReps ? 1 : Math.min(1, (t % s) / s);
   }
 
-  return <img src={el.url} alt="" draggable={false} style={style} />;
+  return <Img src={el.url ?? ''} style={style} />;
 };
 
 export function GlobalFreeElementLayer({ elements, sequences, scrollSpeed, baseZIndex = 1 }: Props) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const elapsed = frame / fps;
+
+  const usedFonts = React.useMemo(() => {
+    const set = new Set<string>();
+    elements.forEach(el => {
+      if (el.type === 'text' && el.fontConfig?.fontFamily) set.add(el.fontConfig.fontFamily);
+    });
+    return Array.from(set);
+  }, [elements]);
 
   // METHOD: 1 Use frame-based arithmetic to match CreditsRoll's Remotion <Sequence> timing exactly
   // let scrollY = 0;
@@ -73,6 +83,7 @@ export function GlobalFreeElementLayer({ elements, sequences, scrollSpeed, baseZ
 
   return (
     <>
+      <FontLoader fonts={usedFonts} />
       {elements.map((el, i) => {
         const layerZ = baseZIndex + (elements.length - i);
         const fromFrame = el.startTime != null ? Math.floor(el.startTime * fps) : null;
@@ -92,9 +103,22 @@ export function GlobalFreeElementLayer({ elements, sequences, scrollSpeed, baseZ
 
         const inner = (
           <div style={{ position: 'absolute', left, top, width: el.width, height: el.height, zIndex: layerZ }}>
-            {el.type === 'animation'
+            {el.type === 'text'
+              ? (
+                <div style={{
+                  width: el.width ?? 200,
+                  minHeight: el.height ?? 40,
+                  padding: '4px 8px',
+                  wordBreak: 'break-word',
+                  whiteSpace: 'pre-wrap',
+                  boxSizing: 'border-box',
+                  ...buildTextEffectStyle((el.fontConfig ?? {}) as any),
+                }}>
+                  {el.text ?? 'Text'}
+                </div>
+              ) : el.type === 'animation'
               ? <RemotionFreeAnimation el={el} frame={frame} fps={fps} />
-              : <img src={el.url} alt="" draggable={false} style={{ display: 'block', width: el.width, height: el.height, objectFit: 'contain' }} />
+              : <Img src={el.url ?? ''} style={{ display: 'block', width: el.width, height: el.height, objectFit: (el.objectFit ?? 'contain') as React.CSSProperties['objectFit'], borderRadius: el.borderRadius ?? 0, opacity: el.opacity ?? 1 }} />
             }
           </div>
         );

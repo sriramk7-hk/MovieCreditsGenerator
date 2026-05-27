@@ -19,6 +19,9 @@ interface TypographySettingsProps {
   style?: Partial<StyleOverride>;
   defaultValues?: Partial<StyleOverride>;
   onStyleChange: (stylePatch: Partial<StyleOverride>) => void;
+  textValue?: string;
+  onTextChange?: (v: string) => void;
+  textLabel?: string;
 }
 
 export function TypographySettings({
@@ -26,6 +29,9 @@ export function TypographySettings({
   style,
   defaultValues = {},
   onStyleChange,
+  textValue,
+  onTextChange,
+  textLabel = 'Text Content',
 }: TypographySettingsProps) {
   // Combine style with defaults for display
   const effectiveStyle = { ...defaultValues, ...style };
@@ -43,6 +49,27 @@ export function TypographySettings({
           marginBottom: 20,
         }}
       >
+        {onTextChange !== undefined && (
+          <div style={{ marginBottom: 12 }}>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 400 }}>{textLabel}</p>
+            <textarea
+              rows={3}
+              value={textValue ?? ''}
+              onChange={(e) => onTextChange(e.target.value)}
+              style={{
+                width: '100%',
+                background: 'var(--bg-canvas)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--r-xs)',
+                padding: '8px 10px',
+                fontSize: 13,
+                color: 'var(--text-primary)',
+                fontFamily: 'inherit',
+                resize: 'vertical',
+              }}
+            />
+          </div>
+        )}
         <ColorField label="Font Color" value={effectiveStyle.color ?? '#fff'} onChange={(v) => onStyleChange({ color: v })} />
         <div style={{ marginBottom: 12 }}>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 400 }}>Font Family</p>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Img } from 'remotion';
 import { CreditEntry as CreditEntryType } from '@shared/types/credit.types';
 import { StyleOverride } from '@shared/types/project.types';
 import { ImageStyleConfig } from '@shared/types/template.types';
@@ -53,21 +54,22 @@ export const CreditEntry: React.FC<Props> = ({
   }
 
   if (entry.type === 'image' && entry.imageUrl) {
-    <div style={baseEntryStyle}>
-      <img
-        src={entry.imageUrl}
-        alt={entry.name || ''}
-        style={{
-          maxWidth: override.imageMaxWidth ?? imageStyle?.maxWidth ?? 200,
-          maxHeight: override.imageMaxHeight ?? imageStyle?.maxHeight ?? 200,
-          borderRadius: override.imageBorderRadius ?? imageStyle?.borderRadius ?? 0,
-          opacity: override.imageOpacity ?? imageStyle?.opacity ?? 1,
-          objectFit: (override.imageObjectFit ?? imageStyle?.objectFit ?? 'contain') as React.CSSProperties['objectFit'],
-          display: 'block',
-          margin: `${imageStyle?.marginTop ?? 0}px auto ${imageStyle?.marginBottom ?? 0}px`,
-        }}
-      />
-    </div>
+    return (
+      <div style={baseEntryStyle}>
+        <Img
+          src={entry.imageUrl}
+          style={{
+            maxWidth: override.imageMaxWidth ?? imageStyle?.maxWidth ?? 200,
+            maxHeight: override.imageMaxHeight ?? imageStyle?.maxHeight ?? 200,
+            borderRadius: override.imageBorderRadius ?? imageStyle?.borderRadius ?? 0,
+            opacity: override.imageOpacity ?? imageStyle?.opacity ?? 1,
+            objectFit: (override.imageObjectFit ?? imageStyle?.objectFit ?? 'contain') as React.CSSProperties['objectFit'],
+            display: 'block',
+            margin: `${imageStyle?.marginTop ?? 0}px auto ${imageStyle?.marginBottom ?? 0}px`,
+          }}
+        />
+      </div>
+    );
   }
 
   return (

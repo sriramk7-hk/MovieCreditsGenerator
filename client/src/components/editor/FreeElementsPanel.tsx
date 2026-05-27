@@ -34,6 +34,7 @@ function TextInput({ value, onChange, placeholder }: { value: string; onChange: 
 const TYPE_OPTS: { value: FreeElement['type']; label: string }[] = [
   { value: 'image',     label: 'Image'     },
   { value: 'animation', label: 'Animation' },
+  { value: 'text',      label: 'Text'      },
 ];
 
 const PLACEMENT_OPTS = [
@@ -80,7 +81,8 @@ function FreeElementRow({ el, onRemove, onUpdate }: {
   onUpdate: (patch: Partial<FreeElement>) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const shortUrl = el.url.length > 32 ? '…' + el.url.slice(-30) : el.url;
+  const urlStr = el.url ?? el.text ?? '';
+  const shortUrl = urlStr.length > 32 ? '…' + urlStr.slice(-30) : urlStr;
 
   return (
     <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', overflow: 'hidden' }}>
@@ -88,7 +90,7 @@ function FreeElementRow({ el, onRemove, onUpdate }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: 'var(--bg-elevated)', cursor: 'pointer' }}
         onClick={() => setExpanded(v => !v)}>
         <span style={{ fontSize: 10, color: 'var(--gold-20)', fontWeight: 600, textTransform: 'uppercase' }}>
-          {el.type === 'animation' ? '✦' : '⬜'}
+          {el.type === 'animation' ? '✦' : el.type === 'text' ? 'T' : '⬜'}
         </span>
         <span style={{ flex: 1, fontSize: 11, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {shortUrl}
@@ -108,7 +110,7 @@ function FreeElementRow({ el, onRemove, onUpdate }: {
           {/* URL */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <FieldLabel>URL</FieldLabel>
-            <TextInput value={el.url} onChange={v => onUpdate({ url: v })} placeholder="https://…" />
+            <TextInput value={el.url ?? ''} onChange={v => onUpdate({ url: v })} placeholder="https://…" />
           </div>
 
           {/* Type */}
