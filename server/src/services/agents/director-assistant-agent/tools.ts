@@ -7,7 +7,9 @@ import {
   handleUpdateColor, handleUpdateFont, handleUpdateSpacing, handleUpdateLayout,
   handleApplyTemplate, handleAddCreditRole, handleAddCreditEntry,
   handleUpdateRoleStyle, handleUpdateEntryStyle, handleApplyTextEffect, handleAddFreeElement,
+  handleAddCardSegment, handleUpdateSequence,
 } from './handlers';
+import { retrieveReferenceBlueprints } from '../../embedding.service';
 
 // Wrap a handler with feasibility validation and JSON serialization.
 // On validation failure returns a HITL result; on handler error surfaces the error message.
@@ -260,6 +262,104 @@ export function buildDirectorTools(ctx: ActionContext) {
       handler: handleAddFreeElement,
       ctx,
     }),
+
+    makeTool({
+      name: 'add_card_segment',
+        description:
+        'Add a standalone card segment (no scroll) to the video sequence timeline. ' +
+        'Positions text at a specified area of the 1920×1080 canvas. ' +
+        'If roleName is provided, the role is resolved from the credits schema and its live ' +
+        'title + entry names are bound via roleId — so the card always shows real credit data at render time. ' +
+        'Use staticTitle for a custom label above the entries (e.g. "A Film By") instead of the role title. ' +
+        'Insertion order: opening-card is inserted at index 0 by default; end-card appends to the end; ' +
+        'card appends to the end. Pass insertAtIndex to override.',
+      schema: z.object({
+        cardType: z.enum(['card', 'opening-card', 'end-card']).optional()
+          .describe('card = standalone mid-sequence; opening-card = intro; end-card = outro. Default: card'),
+        label: z.string().describe('Human-readable timeline label (e.g. "Director Card")'),
+        durationInSeconds: z.number().describe('Card display duration in seconds (2–15)'),
+        position: z.enum(['center', 'top-left', 'top-right', 'bottom-left', 'bottom-right'])
+          .describe('Where on the canvas the text block is placed'),
+        backgroundColor: z.string().optional().describe('Background hex color (default #000000)'),
+        animationType: z.enum(['fade', 'slide', 'zoom']).optional().describe('Card entrance animation'),
+        roleName: z.string().optional()
+          .describe('Role title from the credits to reference (e.g. "Directed by"). Resolved to a live roleId at save time.'),
+        staticTitle: z.string().optional()
+          .describe('Static label above the entry names (e.g. "A Film By"). Replaces the role title line when provided alongside roleName.'),
+        staticSubtitle: z.string().optional()
+          .describe('Small italic text beneath the entries (e.g. disclaimer, year, production note)'),
+        titleColor: z.string().optional().describe('Hex color for the title / label text (default #AAAAAA)'),
+        entryColor: z.string().optional().describe('Hex color for the entry names (default #FFFFFF)'),
+        fontFamily: z.string().optional().describe('Font family for all text on this card'),
+        insertAtIndex: z.number().int().optional()
+          .describe('Zero-based position in the sequence array. Omit to use the default: opening-card→0, end-card→last, card→last.'),
+      }),
+      handler: handleAddCardSegment,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'update_sequence',
+      description:
+        'Update or convert an existing sequence in the video timeline. ' +
+        'Use to convert a scroll segment to a card, change card type (card/opening-card/end-card), ' +
+        'update duration, position, role binding, or visual overrides. ' +
+        'Identify the sequence by its label (preferred) or current type.',
+      schema: z.object({
+        sequenceLabel:     z.string().optional().describe('Label of the sequence to update (preferred identifier)'),
+        sequenceType:      z.enum(['scroll', 'card', 'opening-card', 'end-card', 'name-card']).optional()
+          .describe('Fallback: find the first sequence matching this type'),
+        newType:           z.enum(['card', 'opening-card', 'end-card', 'name-card', 'scroll']).optional()
+          .describe('New type to convert the sequence to'),
+        newLabel:          z.string().optional().describe('Rename the sequence'),
+        durationInSeconds: z.number().optional().describe('New display duration in seconds'),
+        position:          z.enum(['center', 'top-left', 'top-right', 'bottom-left', 'bottom-right']).optional()
+          .describe('Card layout position — provide when converting to or repositioning a card'),
+        backgroundColor:   z.string().optional(),
+        animationType:     z.enum(['fade', 'slide', 'zoom']).optional(),
+        roleName:          z.string().optional().describe('Role title from credits to bind live data'),
+        staticTitle:       z.string().optional().describe('Static label above entries (e.g. "A Film By")'),
+        staticSubtitle:    z.string().optional(),
+        titleColor:        z.string().optional(),
+        entryColor:        z.string().optional(),
+        fontFamily:        z.string().optional(),
+      }),
+      handler: handleUpdateSequence,
+      ctx,
+    }),
+
+    tool(
+      async ({ stylePrompt, genre, limit }: { stylePrompt: string; genre?: string; limit?: number }) => {
+        try {
+          const results = await retrieveReferenceBlueprints(stylePrompt, genre, limit ?? 3);
+          if (!results.length) {
+            return JSON.stringify({ found: false, blueprints: [] });
+          }
+          return JSON.stringify({
+            found: true,
+            blueprints: results.map((r) => ({
+              name: r.name,
+              description: r.description,
+              structureBlueprint: r.structureBlueprint,
+            })),
+          });
+        } catch (err: any) {
+          return JSON.stringify({ found: false, error: err.message, blueprints: [] });
+        }
+      },
+      {
+        name: 'retrieve_style_blueprints',
+        description:
+          'Search the reference blueprint library for professionally designed templates matching a visual style, genre, or mood. ' +
+          'Call this BEFORE apply_template when the user requests a full style overhaul. ' +
+          "Use the returned structureBlueprint values to populate apply_template's colors, fonts, and spacing.",
+        schema: z.object({
+          stylePrompt: z.string().describe('Visual style, mood, or genre to search for (e.g. "noir dark mysterious", "vibrant neon sci-fi")'),
+          genre:       z.string().optional().describe('Optional genre filter (e.g. "noir", "sci-fi", "minimal")'),
+          limit:       z.number().optional().describe('Number of blueprints to retrieve (default 3, max 5)'),
+        }),
+      },
+    ),
 
     makeTool({
       name: 'apply_template',

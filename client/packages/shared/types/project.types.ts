@@ -4,6 +4,8 @@ export type SequenceType = 'card' | 'opening-card' | 'name-card' | 'scroll' | 'e
 
 export const FONT_WEIGHT = [100, 200, 300, 400, 500, 600, 700, 800, 900]
 
+export const CARD_TYPES = ['card', 'opening-card', 'name-card', 'end-card']
+
 export interface FontConfig {
   color?: string;
   fontSize?: number | null | undefined;

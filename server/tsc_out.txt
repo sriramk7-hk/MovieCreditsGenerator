@@ -1,0 +1,16 @@
+﻿../client/packages/shared/utils/calculateLayout.ts(107,49): error TS2339: Property 'type' does not exist on type 'RoleItem'.
+  Property 'type' does not exist on type 'ScrollTextBlock'.
+../client/packages/shared/utils/calculateLayout.ts(108,50): error TS2339: Property 'type' does not exist on type 'RoleItem'.
+  Property 'type' does not exist on type 'ScrollTextBlock'.
+src/index.ts(17,20): error TS7016: Could not find a declaration file for module 'morgan'. 'C:/Projects/MovieCreditsGenerator/server/node_modules/morgan/index.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/morgan` if it exists or add a new declaration (.d.ts) file containing `declare module 'morgan';`
+src/services/gemini.service.ts(137,75): error TS2339: Property 'entries' does not exist on type 'SectionItem'.
+  Property 'entries' does not exist on type 'ScrollTextBlock'.
+src/services/gemini.service.ts(228,41): error TS2339: Property 'entries' does not exist on type 'SectionItem'.
+  Property 'entries' does not exist on type 'ScrollTextBlock'.
+src/services/gemini.service.ts(228,54): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/services/layout.service.ts(3,27): error TS2305: Module '"../types/project.types"' has no exported member 'VideoSequence'.
+src/types/template.types.ts(1,10): error TS2459: Module '"@shared/types/template.types"' declares 'FontConfig' locally, but it is not exported.
+src/utils/util.ts(249,9): error TS18046: 'records' is of type 'unknown'.
+src/utils/util.ts(265,7): error TS18046: 'records' is of type 'unknown'.
+src/utils/util.ts(267,29): error TS18046: 'records' is of type 'unknown'.

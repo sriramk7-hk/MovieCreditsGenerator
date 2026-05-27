@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { FreeElementAssetModel, FreeElementAssetDocument } from '../models/FreeElementAsset.model';
+import { ReferenceProjectModel, ReferenceProjectDocument } from '../models/ReferenceProject.model';
 
 function getClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -17,6 +18,41 @@ export async function generateEmbedding(text: string): Promise<number[]> {
     config: { taskType: 'SEMANTIC_SIMILARITY' },
   });
   return response.embeddings![0].values!;
+}
+
+export async function embedReferenceProject(text: string): Promise<number[]> {
+  return generateEmbedding(text);
+}
+
+export async function retrieveReferenceBlueprints(
+  prompt: string,
+  genreFilter?: string,
+  limit = 3,
+): Promise<ReferenceProjectDocument[]> {
+  const queryVector = await generateEmbedding(prompt);
+
+  const pipeline: any[] = [
+    {
+      $vectorSearch: {
+        index: 'referenceprojects_vector_index',
+        path: 'embedding',
+        queryVector,
+        numCandidates: 50,
+        limit,
+        ...(genreFilter && { filter: { genre: genreFilter } }),
+      },
+    },
+    { $project: { embedding: 0, score: { $meta: 'vectorSearchScore' } } },
+  ];
+
+  try {
+    return await ReferenceProjectModel.aggregate(pipeline);
+  } catch {
+    // $vectorSearch requires Atlas — fall back to genre filter for local dev
+    const filter: Record<string, any> = {};
+    if (genreFilter) filter.genre = genreFilter;
+    return ReferenceProjectModel.find(filter).limit(limit).lean() as any;
+  }
 }
 
 export async function retrieveAssets(

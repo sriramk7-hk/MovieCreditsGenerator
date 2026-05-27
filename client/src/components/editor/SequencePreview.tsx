@@ -4,11 +4,12 @@ import React, { useMemo } from 'react';
 import type { CreditSchema } from '../../types/credit.types';
 import type { TemplateObject } from '../../types/template.types';
 import type { VideoSequence } from '@shared/types/project.types';
+import { CARD_TYPES as CAD_TY } from '@shared/types/project.types';
 import type { OverrideMap } from '@shared/utils/resolveOverride';
 import { ScrollPreview, ManifestScrollContent } from './ScrollPreview';
 import { CardSequencePreview } from './CardSequencePreview';
 
-const CARD_TYPES = new Set(['card', 'opening-card', 'name-card', 'end-card']);
+const CARD_TYPES = new Set(CAD_TY);
 
 interface SequencePreviewProps {
   schema: CreditSchema;

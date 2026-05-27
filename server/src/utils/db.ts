@@ -1,7 +1,7 @@
 
 import mongoose, { ConnectOptions } from 'mongoose';
 import '../models'; // Ensure all models are registered
-import { ensureVectorIndex } from './vectorIndex';
+import { ensureVectorIndex, ensureReferenceProjectVectorIndex } from './vectorIndex';
 
 const dbs = {
     mongo: true
@@ -26,6 +26,7 @@ const init = async (cb: InitCallback): Promise<void> => {
     try {
         await mongoose.connect(MONGO_URL, options);
         ensureVectorIndex(); // fire-and-forget; Atlas-only feature, safe to skip on local
+        ensureReferenceProjectVectorIndex(); // fire-and-forget; Atlas-only feature, safe to skip on local
         process.nextTick(() => {
             cb();
         });

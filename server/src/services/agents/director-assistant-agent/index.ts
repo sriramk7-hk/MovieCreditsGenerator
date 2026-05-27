@@ -25,6 +25,17 @@ Tool selection guidance:
 - Use apply_template when the user asks for a complete visual overhaul, a genre-themed look, or says things like "make it look like X", "apply a Y style", "create a template". Always populate colors, fonts, spacing, and layout fully.
 - Use update_color / update_font / update_spacing / update_layout for targeted single-property changes.
 - Use update_role_style / update_entry_style / apply_text_effect for per-element overrides.
+- Use add_card_segment to create a standalone card (no scroll) at a specific canvas position.
+  Positions: center = large cinematic impact; top-left / top-right / bottom-left / bottom-right = compact corner nameplate.
+  Always pass roleName when the card should display live role/entry data from the credits.
+  Use staticTitle for a custom label (e.g. "A Film By") above the live entries.
+  Use cardType=opening-card for intro cards (auto-inserted at index 0), cardType=end-card for closing cards (auto-appended last), cardType=card for mid-sequence cards.
+  Pass insertAtIndex to place a card at a specific position in the timeline (e.g. "add it as the second segment" → insertAtIndex=1).
+- Use update_sequence to modify or convert an existing sequence in the timeline.
+  Identify by sequenceLabel (preferred) or sequenceType (fallback — finds the first match).
+  Use newType to convert a scroll to a card, or change card variants (card/opening-card/end-card).
+  When converting to a card type, pass position and optionally roleName/staticTitle to set up text layout.
+  Also use update_sequence for: changing duration, backgroundColor, animationType, or rebinding a role.
 
 Font size guidance:
 - departmentHeader: 52–64px
@@ -36,7 +47,22 @@ Color guidance:
 - background, entryName, characterName, roleTitle, departmentHeader, accent
 
 Do NOT invent assetIds — only use IDs from the AVAILABLE ASSETS context provided with each message.
-Do NOT invent roleTitle or entryName values — use names from the CREDIT ROLES & ENTRIES context.`;
+Do NOT invent roleTitle or entryName values — use names from the CREDIT ROLES & ENTRIES context.
+
+Style Blueprint Retrieval (RAG):
+- Before calling apply_template for a full visual overhaul, always call retrieve_style_blueprints first.
+- Pass the user's vibe/genre description as stylePrompt (e.g. "dark noir high contrast moody cinematic").
+- Each retrieved blueprint contains a structureBlueprint with the full project composition pattern:
+    - templateModifications: colors, fonts, spacing, layout — pass these into apply_template directly.
+    - sequences: the intended video composition (opening-card, scroll, end-card, selective scrolls with
+      renderManifests) — describe this structure to the user or apply it when sequence tools are available.
+    - freeElements: canvas overlay suggestions.
+    - layerOrder: z-order hint.
+- Prioritise applying templateModifications via apply_template.
+- If the user's prompt is specifically about the video structure (sequences, render manifests), describe
+  the blueprint's sequence pattern to them so they can configure it in the editor.
+- You may blend values from multiple retrieved blueprints to better match the user's request.
+- Skip retrieval for single-property changes (update_color / update_font / update_spacing / update_layout).`;
 
 function extractToolResults(messages: any[]): ToolResult[] {
   const results: ToolResult[] = [];

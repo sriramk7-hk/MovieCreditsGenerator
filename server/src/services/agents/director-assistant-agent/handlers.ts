@@ -324,6 +324,277 @@ export async function handleApplyTextEffect(args: Record<string, any>, ctx: Acti
   };
 }
 
+// Position → canvas coordinate map for a 1920×1080 canvas.
+// Corner positions use compact font sizes; centre uses large cinematic sizes.
+const CARD_LAYOUTS: Record<string, {
+  x: number; titleY: number; entriesY: number;
+  align: 'left' | 'center' | 'right';
+  width: number; titleSize: number; entrySize: number;
+}> = {
+  'center':       { x: 960,  titleY: 420, entriesY: 560, align: 'center', width: 1400, titleSize: 30, entrySize: 62 },
+  'top-left':     { x: 160,  titleY: 120, entriesY: 215, align: 'left',   width: 720,  titleSize: 24, entrySize: 44 },
+  'top-right':    { x: 1760, titleY: 120, entriesY: 215, align: 'right',  width: 720,  titleSize: 24, entrySize: 44 },
+  'bottom-left':  { x: 160,  titleY: 870, entriesY: 955, align: 'left',   width: 720,  titleSize: 24, entrySize: 44 },
+  'bottom-right': { x: 1760, titleY: 870, entriesY: 955, align: 'right',  width: 720,  titleSize: 24, entrySize: 44 },
+};
+
+export async function handleAddCardSegment(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const {
+    cardType      = 'card',
+    label         = 'Card Segment',
+    durationInSeconds = 5,
+    position      = 'center',
+    backgroundColor = '#000000',
+    animationType = 'fade',
+    roleName,
+    staticTitle,
+    staticSubtitle,
+    titleColor    = '#AAAAAA',
+    entryColor    = '#FFFFFF',
+    fontFamily,
+    insertAtIndex,
+  } = args;
+
+  const layout = CARD_LAYOUTS[position] ?? CARD_LAYOUTS['center'];
+
+  // Resolve roleId from roleName if provided
+  let roleId: string | undefined;
+  if (roleName && ctx.creditId) {
+    const credit = await CreditModel.findById(ctx.creditId).lean();
+    if (credit) {
+      for (const dept of (credit as any).departments) {
+        const match = (dept.roles as any[]).find(
+          (r: any) => r.title?.toLowerCase() === String(roleName).toLowerCase(),
+        );
+        if (match) { roleId = String(match._id); break; }
+      }
+    }
+    if (!roleId) throw createError(`Role "${roleName}" not found in credits`, 404);
+  }
+
+  const fontBase: Record<string, any> = fontFamily ? { fontFamily } : {};
+  const textElements: any[] = [];
+
+  if (staticTitle) {
+    // Static label (e.g. "A Film By") — literal text, no live role reference
+    textElements.push({
+      id: uuidv4(),
+      text: staticTitle,
+      x: layout.x, y: layout.titleY, width: layout.width,
+      ...fontBase,
+      fontSize: layout.titleSize, fontWeight: 400, fontStyle: 'italic',
+      color: titleColor, textAlign: layout.align, letterSpacing: 2,
+    });
+  } else if (roleId) {
+    // Live role title element (e.g. "Directed by" resolved from the credit role)
+    textElements.push({
+      id: uuidv4(),
+      text: roleName,
+      x: layout.x, y: layout.titleY, width: layout.width,
+      ...fontBase,
+      roleId, isRoleTitle: true,
+      fontSize: layout.titleSize, fontWeight: 400, fontStyle: 'italic',
+      color: titleColor, textAlign: layout.align, letterSpacing: 2,
+    });
+  }
+
+  if (roleId) {
+    // Live entry names element (all entries under the resolved role)
+    textElements.push({
+      id: uuidv4(),
+      text: roleName,
+      x: layout.x, y: layout.entriesY, width: layout.width,
+      ...fontBase,
+      roleId, isRoleTitle: false,
+      fontSize: layout.entrySize, fontWeight: 700,
+      color: entryColor, textAlign: layout.align,
+    });
+  }
+
+  if (staticSubtitle) {
+    const subtitleY = roleId
+      ? layout.entriesY + (position === 'center' ? 90 : 60)
+      : layout.entriesY;
+    textElements.push({
+      id: uuidv4(),
+      text: staticSubtitle,
+      x: layout.x, y: subtitleY, width: layout.width,
+      ...fontBase,
+      fontSize: 18, fontWeight: 300, fontStyle: 'italic',
+      color: titleColor, textAlign: layout.align, letterSpacing: 0.5,
+    });
+  }
+
+  const newSequence = {
+    id: uuidv4(),
+    type: cardType,
+    label,
+    durationInSeconds,
+    sequenceOverrides: { backgroundColor, animationType, textElements },
+  };
+
+  const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
+  if (!projectDoc) throw createError('Project not found', 404);
+  const videoIdx = (projectDoc.videos as any[]).findIndex((v: any) => String(v._id) === ctx.videoId);
+  if (videoIdx === -1) throw createError('Video not found', 404);
+
+  // Determine insertion index:
+  //   opening-card → 0 by default (or caller-supplied index)
+  //   end-card     → end of array by default (or caller-supplied index)
+  //   card         → caller-supplied index, or end of array
+  let insertIdx: number | undefined;
+  if (insertAtIndex !== undefined) {
+    insertIdx = Number(insertAtIndex);
+  } else if (cardType === 'opening-card') {
+    insertIdx = 0;
+  }
+  // end-card and plain card with no explicit index → undefined → MongoDB appends to end
+
+  const pushValue: Record<string, any> = insertIdx !== undefined
+    ? { $each: [newSequence], $position: insertIdx }
+    : newSequence;
+
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, {
+    $push: { [`videos.${videoIdx}.sequences`]: pushValue },
+  });
+
+  const roleMsg = roleId ? ` with live role reference for "${roleName}" (id: ${roleId})` : '';
+  const posMsg  = insertIdx !== undefined ? ` at index ${insertIdx}` : '';
+  const message = `Added "${label}" ${cardType} at canvas position ${position}${posMsg}${roleMsg}`;
+  return {
+    success: true,
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { addedSequence: newSequence },
+    message,
+    assistantContent: message,
+  };
+}
+
+export async function handleUpdateSequence(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const {
+    sequenceLabel,
+    sequenceType: searchType,
+    newType,
+    newLabel,
+    durationInSeconds,
+    position,
+    backgroundColor,
+    animationType,
+    roleName,
+    staticTitle,
+    staticSubtitle,
+    titleColor    = '#AAAAAA',
+    entryColor    = '#FFFFFF',
+    fontFamily,
+  } = args;
+
+  const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
+  if (!projectDoc) throw createError('Project not found', 404);
+  const videos = (projectDoc as any).videos as any[];
+  const videoIdx = videos.findIndex((v: any) => String(v._id) === ctx.videoId);
+  if (videoIdx === -1) throw createError('Video not found', 404);
+
+  const sequences: any[] = videos[videoIdx].sequences ?? [];
+  let seqIdx = -1;
+  if (sequenceLabel) {
+    seqIdx = sequences.findIndex((s: any) => s.label?.toLowerCase() === String(sequenceLabel).toLowerCase());
+  }
+  if (seqIdx === -1 && searchType) {
+    seqIdx = sequences.findIndex((s: any) => s.type === searchType);
+  }
+  if (seqIdx === -1) throw createError(
+    `Sequence not found — tried label "${sequenceLabel ?? ''}" and type "${searchType ?? ''}"`, 404,
+  );
+
+  const existing = sequences[seqIdx];
+  const base = `videos.${videoIdx}.sequences.${seqIdx}`;
+  const $set: Record<string, any> = {};
+
+  if (newType)              $set[`${base}.type`]              = newType;
+  if (newLabel)             $set[`${base}.label`]             = newLabel;
+  if (durationInSeconds !== undefined) $set[`${base}.durationInSeconds`] = durationInSeconds;
+  if (backgroundColor)      $set[`${base}.sequenceOverrides.backgroundColor`] = backgroundColor;
+  if (animationType)        $set[`${base}.sequenceOverrides.animationType`]   = animationType;
+
+  // Rebuild textElements when converting to (or updating) a card type
+  const targetType = newType ?? existing.type;
+  const isCard = ['card', 'opening-card', 'end-card', 'name-card'].includes(targetType);
+
+  if (isCard && (position || roleName !== undefined || staticTitle !== undefined || staticSubtitle !== undefined)) {
+    const layout = CARD_LAYOUTS[position ?? 'center'] ?? CARD_LAYOUTS['center'];
+    const fontBase: Record<string, any> = fontFamily ? { fontFamily } : {};
+
+    let roleId: string | undefined;
+    if (roleName && ctx.creditId) {
+      const credit = await CreditModel.findById(ctx.creditId).lean();
+      if (credit) {
+        for (const dept of (credit as any).departments) {
+          const match = (dept.roles as any[]).find(
+            (r: any) => r.title?.toLowerCase() === String(roleName).toLowerCase(),
+          );
+          if (match) { roleId = String(match._id); break; }
+        }
+      }
+      if (!roleId) throw createError(`Role "${roleName}" not found in credits`, 404);
+    }
+
+    const textElements: any[] = [];
+    if (staticTitle) {
+      textElements.push({
+        id: uuidv4(), text: staticTitle,
+        x: layout.x, y: layout.titleY, width: layout.width,
+        ...fontBase, fontSize: layout.titleSize, fontWeight: 400, fontStyle: 'italic',
+        color: titleColor, textAlign: layout.align, letterSpacing: 2,
+      });
+    } else if (roleId) {
+      textElements.push({
+        id: uuidv4(), text: roleName,
+        x: layout.x, y: layout.titleY, width: layout.width,
+        ...fontBase, roleId, isRoleTitle: true,
+        fontSize: layout.titleSize, fontWeight: 400, fontStyle: 'italic',
+        color: titleColor, textAlign: layout.align, letterSpacing: 2,
+      });
+    }
+    if (roleId) {
+      textElements.push({
+        id: uuidv4(), text: roleName,
+        x: layout.x, y: layout.entriesY, width: layout.width,
+        ...fontBase, roleId, isRoleTitle: false,
+        fontSize: layout.entrySize, fontWeight: 700,
+        color: entryColor, textAlign: layout.align,
+      });
+    }
+    if (staticSubtitle) {
+      const subtitleY = roleId
+        ? layout.entriesY + ((!position || position === 'center') ? 90 : 60)
+        : layout.entriesY;
+      textElements.push({
+        id: uuidv4(), text: staticSubtitle,
+        x: layout.x, y: subtitleY, width: layout.width,
+        ...fontBase, fontSize: 18, fontWeight: 300, fontStyle: 'italic',
+        color: titleColor, textAlign: layout.align, letterSpacing: 0.5,
+      });
+    }
+    if (textElements.length > 0) {
+      $set[`${base}.sequenceOverrides.textElements`] = textElements;
+    }
+  }
+
+  if (Object.keys($set).length === 0) throw createError('No update fields provided', 400);
+
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, { $set });
+
+  const from = existing.type !== (newType ?? existing.type) ? `${existing.type} → ${newType}` : existing.type;
+  const message = `Updated sequence "${existing.label || existing.type}": ${from}`;
+  return {
+    success: true,
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { updatedSequence: { seqIdx, ...args } },
+    message,
+    assistantContent: message,
+  };
+}
+
 export async function handleAddFreeElement(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
   const asset = await FreeElementAssetModel.findById(args.assetId).lean();
   if (!asset) throw createError('Asset not found', 404);
@@ -340,9 +611,14 @@ export async function handleAddFreeElement(args: Record<string, any>, ctx: Actio
     durationInSeconds: args.durationInSeconds ?? 5,
   };
 
-  const { project, video } = await loadProjectVideo(ctx);
-  video.freeElements.push(element);
-  await project.save();
+  const projectDoc2 = await ProjectModel.findById(ctx.projectId).lean();
+  if (!projectDoc2) throw createError('Project not found', 404);
+  const vIdx = (projectDoc2.videos as any[]).findIndex((v: any) => String(v._id) === ctx.videoId);
+  if (vIdx === -1) throw createError('Video not found', 404);
+
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, {
+    $push: { [`videos.${vIdx}.freeElements`]: element },
+  });
 
   return {
     success: true,

@@ -2,10 +2,12 @@ import React from 'react';
 import { AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
-import { CardTextElement, FreeElement, ElementOverride, VideoSequence } from '@shared/types/project.types';
+import { CardTextElement, FreeElement, ElementOverride, VideoSequence, CARD_TYPES } from '@shared/types/project.types';
 import { CreditsRoll } from './CreditsRoll';
 import { GlobalFreeElementLayer } from './GlobalFreeElementLayer';
 import { buildTextEffectStyle } from '@shared/utils/textEffects';
+
+const CARD_TYPES_ = new Set(CARD_TYPES)
 
 export interface SequenceCompositionProps {
   creditId: string;
@@ -150,8 +152,8 @@ function renderSegment(
     );
   }
 
-  // New free-canvas card type
-  if (seg.type === 'card') {
+  // New free-canvas card type 
+  if (CARD_TYPES_.has(seg.type)) {
     return <CardSegment seg={seg} segFrames={segFrames} template={template} departments={departments} />;
   }
 }
