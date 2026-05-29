@@ -80,6 +80,108 @@ export async function handleUpdateLayout(args: Record<string, any>, ctx: ActionC
   return { success: true, actionType: ChatActionType.MODIFICATIONS_UPDATED, modifications: { layout: patch }, message, assistantContent: message };
 }
 
+const FONT_STYLE_FIELDS = [
+  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'color',
+  'letterSpacing', 'lineHeight',
+  'textDecoration', 'textDecorationStyle', 'textDecorationColor', 'textDecorationThickness',
+  'textTransform', 'isHighlighted',
+] as const;
+
+export async function handleSetFontStyle(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const { scope, templateTarget, targetName, replace, ...rest } = args as {
+    scope: 'template' | 'role' | 'entry';
+    templateTarget?: string;
+    targetName?: string;
+    replace?: boolean;
+  } & Record<string, any>;
+
+  const patch = Object.fromEntries(
+    FONT_STYLE_FIELDS
+      .filter((k) => rest[k] !== undefined)
+      .map((k) => [k, rest[k]]),
+  );
+
+  if (Object.keys(patch).length === 0) throw createError('No font style fields provided', 400);
+
+  if (scope === 'template') {
+    const validTargets = ['departmentHeader', 'roleTitle', 'entryName', 'characterName'];
+    if (!templateTarget || !validTargets.includes(templateTarget))
+      throw createError(`templateTarget must be one of: ${validTargets.join(', ')}`, 400);
+
+    const { project, video } = await loadProjectVideo(ctx);
+    const mods = (video.templateModifications as any) ?? {};
+    const existingFonts = mods.fonts ?? {};
+    const base = replace ? {} : (existingFonts[templateTarget] ?? {});
+    (video.templateModifications as any) = {
+      ...mods,
+      fonts: { ...existingFonts, [templateTarget]: { ...base, ...patch } },
+    };
+    await project.save();
+
+    const message = `${replace ? 'Set' : 'Updated'} font style for template.${templateTarget}`;
+    return {
+      success: true,
+      actionType: ChatActionType.MODIFICATIONS_UPDATED,
+      modifications: { fonts: { [templateTarget]: patch } },
+      message,
+      assistantContent: message,
+    };
+  }
+
+  if (scope === 'role' || scope === 'entry') {
+    if (!targetName) throw createError(`targetName is required for scope=${scope}`, 400);
+
+    const credit = await CreditModel.findById(ctx.creditId).lean();
+    if (!credit) throw createError('Credit document not found for this project', 404);
+
+    let targetId: string | undefined;
+
+    if (scope === 'role') {
+      const nameLower = String(targetName).toLowerCase();
+      outer: for (const dept of (credit as any).departments ?? []) {
+        for (const role of dept.roles ?? []) {
+          if (role.title?.toLowerCase() === nameLower) { targetId = String(role._id); break outer; }
+        }
+      }
+      if (!targetId) throw createError(`Role "${targetName}" not found in credits`, 404);
+    } else {
+      const nameLower = String(targetName).toLowerCase();
+      outer: for (const dept of (credit as any).departments ?? []) {
+        for (const role of dept.roles ?? []) {
+          for (const entry of role.entries ?? []) {
+            if (entry.name?.toLowerCase() === nameLower) { targetId = String(entry._id); break outer; }
+          }
+        }
+      }
+      if (!targetId) throw createError(`Entry "${targetName}" not found in credits`, 404);
+    }
+
+    const { project, video } = await loadProjectVideo(ctx);
+    const overrides: Array<{ targetId: any; overrides: any }> =
+      scope === 'role' ? video.roleOverrides : video.entryOverrides;
+
+    const existingEntry = overrides.find((o) => String(o.targetId) === targetId);
+    if (existingEntry) {
+      existingEntry.overrides = replace ? patch : { ...(existingEntry.overrides ?? {}), ...patch };
+    } else {
+      overrides.push({ targetId, overrides: patch });
+    }
+    await project.save();
+
+    const label = scope === 'role' ? `role "${targetName}"` : `entry "${targetName}"`;
+    const message = `${replace ? 'Set' : 'Updated'} font style for ${label}`;
+    return {
+      success: true,
+      actionType: ChatActionType.OVERRIDES_UPDATED,
+      modifications: { [`${scope}Override`]: { targetName, targetId, ...patch } },
+      message,
+      assistantContent: message,
+    };
+  }
+
+  throw createError(`Invalid scope "${scope}". Must be template, role, or entry.`, 400);
+}
+
 export async function handleApplyTemplate(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
   const { project, video } = await loadProjectVideo(ctx);
   const promptLabel = ctx.userPrompt ?? '';

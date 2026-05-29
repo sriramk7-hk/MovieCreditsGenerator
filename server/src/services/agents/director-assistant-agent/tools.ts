@@ -7,7 +7,7 @@ import {
   handleUpdateColor, handleUpdateFont, handleUpdateSpacing, handleUpdateLayout,
   handleApplyTemplate, handleAddCreditRole, handleAddCreditEntry,
   handleUpdateRoleStyle, handleUpdateEntryStyle, handleApplyTextEffect, handleAddFreeElement,
-  handleAddCardSegment, handleUpdateSequence, handleAddScrollSegment,
+  handleAddCardSegment, handleUpdateSequence, handleAddScrollSegment, handleSetFontStyle,
 } from './handlers';
 import { retrieveReferenceBlueprints } from '../../embedding.service';
 
@@ -148,6 +148,46 @@ export function buildDirectorTools(ctx: ActionContext) {
         roleTitleColumnWidth: z.number().optional().describe('Width % of left title column (default 33)'),
       }),
       handler: handleUpdateLayout,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'set_font_style',
+      description:
+        'Apply a complete font style configuration at any level: ' +
+        '(1) template — global default for all roles/entries of a given type; ' +
+        '(2) role — per-role style override for a specific credit role; ' +
+        '(3) entry — per-entry style override for a specific person. ' +
+        'Provide any combination of font fields; omitted fields are preserved (unless replace=true). ' +
+        'Prefer this over update_font / update_role_style / update_entry_style when setting multiple font properties at once or applying a coordinated style object.',
+      schema: z.object({
+        scope: z.enum(['template', 'role', 'entry'])
+          .describe(
+            'template = global template font target; ' +
+            'role = per-role style override (requires targetName); ' +
+            'entry = per-entry style override (requires targetName)',
+          ),
+        templateTarget: z.enum(['departmentHeader', 'roleTitle', 'entryName', 'characterName']).optional()
+          .describe('Required when scope=template. The text element type to style.'),
+        targetName: z.string().optional()
+          .describe('Required when scope=role (exact role title) or scope=entry (exact person name).'),
+        replace: z.boolean().optional()
+          .describe('true = replace the entire existing style object; false/omitted = merge (default).'),
+        fontFamily:              z.string().optional(),
+        fontSize:                z.number().optional().describe('Pixels — template.departmentHeader: 52-64, roleTitle: 38-46, entryName: 34-42, characterName: 30-38'),
+        fontWeight:              z.number().optional().describe('100|200|300|400|500|600|700|800|900'),
+        fontStyle:               z.enum(['normal', 'italic']).optional(),
+        color:                   z.string().optional().describe('Hex color code'),
+        letterSpacing:           z.number().optional(),
+        lineHeight:              z.number().optional(),
+        textDecoration:          z.enum(['none', 'underline', 'line-through']).optional(),
+        textDecorationStyle:     z.enum(['solid', 'dashed', 'dotted', 'wavy', 'double']).optional(),
+        textDecorationColor:     z.string().optional(),
+        textDecorationThickness: z.number().optional(),
+        textTransform:           z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+        isHighlighted:           z.boolean().optional().describe('Renders the text with an accent highlight background'),
+      }),
+      handler: handleSetFontStyle,
       ctx,
     }),
 

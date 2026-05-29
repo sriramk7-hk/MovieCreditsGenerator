@@ -24,7 +24,9 @@ All credits render as a vertical scroll on a 1920×1080 canvas.
 Tool selection guidance:
 - Use apply_template when the user asks for a complete visual overhaul, a genre-themed look, or says things like "make it look like X", "apply a Y style", "create a template". Always populate colors, fonts, spacing, and layout fully.
 - Use update_color / update_font / update_spacing / update_layout for targeted single-property changes.
-- Use update_role_style / update_entry_style / apply_text_effect for per-element overrides.
+- Use set_font_style for any font configuration — template-level globals (scope=template), per-role overrides (scope=role), or per-entry overrides (scope=entry). Pass multiple font fields in a single call. Use replace=true to fully replace an existing style object.
+- Use update_role_style / update_entry_style for non-font style properties (isHighlighted, textTransform). For font properties on a role or entry, prefer set_font_style.
+- Use apply_text_effect for shadow, glow, gradient, and stroke effects.
 - Use add_card_segment to create a standalone card (no scroll) at a specific canvas position.
   Positions: center = large cinematic impact; top-left / top-right / bottom-left / bottom-right = compact corner nameplate.
   Always pass roleName when the card should display live role/entry data from the credits.
