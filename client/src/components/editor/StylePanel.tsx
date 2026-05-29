@@ -262,6 +262,17 @@ export function StylePanel() {
                 {activeSelection.type === 'role' && (
                   <div style={{ marginTop: 12, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
                     <div style={{ marginBottom: 12 }}>
+                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Sort Entries</p>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        style={{ width: '100%', fontSize: 11 }}
+                        onClick={() => useCreditsStore.getState().sortEntriesInRole(activeSelection.data._id || activeSelection.data.id)}
+                      >
+                        A → Z  Sort Entries Alphabetically
+                      </Button>
+                    </div>
+                    <div style={{ marginBottom: 12 }}>
                       <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Title Position</p>
                       <div style={{ display: 'flex', gap: 6 }}>
                         {(['top', 'left'] as const).map((pos) => (
@@ -458,6 +469,22 @@ export function StylePanel() {
           </div>
         );
       })()}
+
+      {/* Sort Section */}
+      <p className="section-label" style={{ marginBottom: 12 }}>Sort Order</p>
+      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>
+          Sorts names within every role across the entire project alphabetically.
+        </p>
+        <Button
+          size="sm"
+          variant="secondary"
+          style={{ width: '100%', fontSize: 11 }}
+          onClick={() => useCreditsStore.getState().sortAllEntriesAlphabetically()}
+        >
+          A → Z  Sort All Entries Alphabetically
+        </Button>
+      </div>
 
       {/* Template Modifications Section (Project Level) */}
       <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>

@@ -235,6 +235,7 @@ export function ManifestScrollContent({
           const roleOverride = getOverride(overrideMap, 'role', idStr);
           if (roleOverride?.isFixed) return null;
           const roleCols = roleOverride?.columns || columns;
+          const roleCharPos = roleOverride?.characterPosition || template.layout.characterPosition;
           const realEntries = role.entries.filter(e => !isTextBlock(e));
           const colGap = spacing.titleEntryGap ?? spacing.entryGap;
           const isRoleSelected = selectedItem?.id === idStr && selectedItem?.type === 'role';
@@ -264,6 +265,10 @@ export function ManifestScrollContent({
                   const realIdx = realEntries.indexOf(entry as any);
                   const isLastInRow = (realIdx + 1) % roleCols === 0 || (realIdx + 1) === realEntries.length;
                   const isEntrySelected = selectedItem?.id === entryId && selectedItem?.type === 'entry';
+                  const charStyle: React.CSSProperties = buildTextEffectStyle(
+                    { ...(fonts.characterName || fonts.entryName), ...entryOverride },
+                    { projectTextColor: colors.characterName }
+                  );
                   return (
                     <React.Fragment key={idx}>
                       <div
@@ -271,6 +276,7 @@ export function ManifestScrollContent({
                           width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
                           height: spacing.lineHeight, lineHeight: `${spacing.lineHeight}px`,
                           marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
+                          display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 12,
                           ...buildTextEffectStyle({ ...fonts.entryName, ...entryOverride }, { projectTextColor: colors.entryName }),
                           ...offsetTransform(entryOverride),
                           cursor: 'pointer', pointerEvents: 'auto',
@@ -279,7 +285,9 @@ export function ManifestScrollContent({
                         }}
                         onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: entryId, type: 'entry' }); }}
                       >
-                        {(entry as any).name}
+                        {roleCharPos === 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
+                        <span>{(entry as any).name}</span>
+                        {roleCharPos !== 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
                       </div>
                       {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
                     </React.Fragment>

@@ -179,7 +179,10 @@ export function CardSequencePreview({
       const role = dept.roles.find(r => (r as any).itemType !== 'text-block' && ((r as any)._id || r.id) === el.roleId);
       if (!role) continue;
       if (el.isRoleTitle) return (role as any).title;
-      return (role as any).entries.map((e: any) => e.name).join('\n');
+      return (role as any).entries
+        .filter((e: any) => e.itemType !== 'text-block')
+        .map((e: any) => e.characterName ? `${e.name}  ${e.characterName}` : e.name)
+        .join('\n');
     }
     return el.text;
   }

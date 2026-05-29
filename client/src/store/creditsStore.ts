@@ -45,6 +45,10 @@ interface CreditsState {
   deleteScrollTextBlock: (blockId: string) => void;
 
   reorderDepartment: (fromIndex: number, toIndex: number) => void;
+
+  sortEntriesInRole: (roleId: string) => void;
+  sortAllEntriesAlphabetically: () => void;
+
   markClean: () => void;
   reset: () => void;
 }
@@ -386,6 +390,35 @@ export const useCreditsStore = create<CreditsState>()(
           if (!state.schema) return;
           const dept = state.schema.departments.splice(fromIndex, 1)[0];
           state.schema.departments.splice(toIndex, 0, dept);
+          state.isDirty = true;
+        }),
+
+      sortEntriesInRole: (roleId) =>
+        set((state) => {
+          if (!state.schema) return;
+          for (const dept of state.schema.departments) {
+            const role = dept.roles.find((r) => !isTextBlock(r as any) && ((r as any)._id || r.id) === roleId);
+            if (role) {
+              (role as any).entries.sort((a: any, b: any) =>
+                (a.name ?? '').localeCompare(b.name ?? '', undefined, { sensitivity: 'base' })
+              );
+              state.isDirty = true;
+              return;
+            }
+          }
+        }),
+
+      sortAllEntriesAlphabetically: () =>
+        set((state) => {
+          if (!state.schema) return;
+          for (const dept of state.schema.departments) {
+            for (const item of dept.roles) {
+              if (isTextBlock(item as any)) continue;
+              (item as any).entries.sort((a: any, b: any) =>
+                (a.name ?? '').localeCompare(b.name ?? '', undefined, { sensitivity: 'base' })
+              );
+            }
+          }
           state.isDirty = true;
         }),
 
