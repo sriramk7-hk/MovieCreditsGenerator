@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 
 interface AuthLayoutProps {
   mode: 'sign-in' | 'sign-up';
@@ -9,11 +9,94 @@ interface AuthLayoutProps {
   children: React.ReactNode;
 }
 
+const SCROLL_CREDITS = [
+  { role: '', name: 'Petra Simone' },
+  { role: 'Director of Photography', name: 'Casey Wong, ASC' },
+  { role: 'Original Score', name: 'Henning Drab' },
+  { role: 'Production Designer', name: 'Rosalie Vex' },
+  { role: 'Edited by', name: 'Theo Park' },
+  { role: 'VFX Supervisor', name: 'Ena Beltran' },
+  { role: 'Sound Designer', name: 'Mads Olufsen' },
+];
+
+const DEPARTMENTS = [
+  {
+    label: 'Cast',
+    rows: [
+      { role: 'Lead', name: 'Avia Mendoza' },
+      { role: 'Lead', name: 'Jonas Liedl' },
+      { role: 'Supporting', name: 'Petra Simone' },
+    ],
+  },
+  {
+    label: 'Music',
+    rows: [
+      { role: 'Composer', name: 'Henning Drab' },
+      { role: 'Mix', name: 'Ada Cole' },
+    ],
+  },
+  {
+    label: 'VFX',
+    rows: [
+      { role: 'Supervisor', name: 'Ena Beltran' },
+      { role: 'Lead', name: 'Tom Archer' },
+      { role: 'Roto', name: 'Mads Olufsen' },
+    ],
+  },
+];
+
+const BROADCAST_PEOPLE = [
+  { name: 'Avia Mendoza', role: 'Lead Actor' },
+  { name: 'Casey Wong, ASC', role: 'Director of Photography' },
+  { name: 'Henning Drab', role: 'Original Score' },
+  { name: 'Rosalie Vex', role: 'Production Designer' },
+];
+
 export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps) {
+  const [deptIdx, setDeptIdx] = useState(0);
+  const [deptVisible, setDeptVisible] = useState(true);
+
+  const [broadcastIdx, setBroadcastIdx] = useState(0);
+  const [broadcastVisible, setBroadcastVisible] = useState(false);
+
+  useEffect(() => {
+    // Initial broadcast entrance
+    const initTimer = setTimeout(() => setBroadcastVisible(true), 400);
+
+    // Department: fade out → swap → fade in every 3.5s
+    const deptInterval = setInterval(() => {
+      setDeptVisible(false);
+      const swap = setTimeout(() => {
+        setDeptIdx(i => (i + 1) % DEPARTMENTS.length);
+        setDeptVisible(true);
+      }, 450);
+      return () => clearTimeout(swap);
+    }, 3500);
+
+    // Broadcast: slide out → swap → slide in every 4s
+    const broadcastInterval = setInterval(() => {
+      setBroadcastVisible(false);
+      const swap = setTimeout(() => {
+        setBroadcastIdx(i => (i + 1) % BROADCAST_PEOPLE.length);
+        setBroadcastVisible(true);
+      }, 550);
+      return () => clearTimeout(swap);
+    }, 4000);
+
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(deptInterval);
+      clearInterval(broadcastInterval);
+    };
+  }, []);
+
+  const dept = DEPARTMENTS[deptIdx];
+  const person = BROADCAST_PEOPLE[broadcastIdx];
+
   return (
     <main style={{
       display: 'flex',
-      minHeight: '100vh',
+      height: '100vh',
       background: '#0d0d0f',
       position: 'relative',
       overflow: 'hidden',
@@ -44,7 +127,7 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
-        minHeight: '100vh',
+        overflowY: 'auto',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 36 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -107,9 +190,11 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
 
         {/* Preview cards */}
         <div style={{ display: 'flex', gap: 14, flex: 1, minHeight: 0 }}>
-          {/* Scroll card */}
+
+          {/* ── Scroll card: continuous cinematic crawl ── */}
           <div style={{
             flex: 1.1,
+            minHeight: 0,
             background: '#111115',
             border: '1px solid rgba(255,255,255,0.07)',
             borderRadius: 16,
@@ -121,38 +206,46 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
             <PillLabel label="Scroll · cinematic crawl" />
             <div style={{
               flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 14,
+              minHeight: 0,
+              overflow: 'hidden',
+              position: 'relative',
               marginTop: 12,
               maskImage: 'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
               WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)',
             }}>
-              {SCROLL_CREDITS.map((item, i) => (
-                <div key={i} style={{ textAlign: 'center' }}>
-                  {item.role && (
-                    <div style={{ fontSize: 11, color: '#c9a227', fontStyle: 'italic', marginBottom: 3, letterSpacing: '0.02em' }}>
-                      {item.role}
+              {/* Credits doubled for seamless loop: animates from translateY(0) → translateY(-50%) */}
+              <div style={{ animation: 'auth-scroll-up 22s linear infinite' }}>
+                {[...SCROLL_CREDITS, ...SCROLL_CREDITS].map((item, i) => (
+                  <div key={i} style={{ textAlign: 'center', padding: '10px 0' }}>
+                    {item.role && (
+                      <div style={{
+                        fontSize: 11,
+                        color: '#c9a227',
+                        fontStyle: 'italic',
+                        marginBottom: 3,
+                        letterSpacing: '0.02em',
+                      }}>
+                        {item.role}
+                      </div>
+                    )}
+                    <div style={{
+                      fontSize: item.role ? 16 : 13,
+                      color: item.role ? '#d0d0d0' : '#888',
+                      fontFamily: 'Georgia, "Times New Roman", serif',
+                      letterSpacing: '0.06em',
+                    }}>
+                      {item.name}
                     </div>
-                  )}
-                  <div style={{
-                    fontSize: item.role ? 16 : 13,
-                    color: item.role ? '#d0d0d0' : '#888',
-                    fontFamily: 'Georgia, "Times New Roman", serif',
-                    letterSpacing: '0.06em',
-                  }}>
-                    {item.name}
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
 
           {/* Right column */}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {/* Department cards */}
+
+            {/* ── Department cards: fade in/out between departments ── */}
             <div style={{
               flex: 1,
               background: '#111115',
@@ -170,14 +263,16 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
                 padding: '14px 16px',
                 marginTop: 12,
                 flex: 1,
+                transition: 'opacity 0.45s ease',
+                opacity: deptVisible ? 1 : 0,
               }}>
                 <div style={{ fontSize: 9, color: '#555', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 6 }}>
                   Department
                 </div>
                 <div style={{ fontSize: 20, color: '#c9a227', fontWeight: 700, marginBottom: 10 }}>
-                  Cast
+                  {dept.label}
                 </div>
-                {CAST_CREDITS.map((item, i) => (
+                {dept.rows.map((item, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, marginBottom: 7 }}>
                     <span style={{ color: '#555' }}>{item.role}</span>
                     <span style={{ color: '#ccc', fontWeight: 500 }}>{item.name}</span>
@@ -186,7 +281,7 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
               </div>
             </div>
 
-            {/* Broadcast lower third */}
+            {/* ── Broadcast lower third: slide up on enter, slide down on exit ── */}
             <div style={{
               flex: 1,
               background: '#111115',
@@ -199,17 +294,23 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
             }}>
               <PillLabel label="Broadcast · lower third" />
               <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end' }}>
-                <div style={{ paddingBottom: 4 }}>
+                <div style={{
+                  paddingBottom: 4,
+                  transition: 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease',
+                  transform: broadcastVisible ? 'translateY(0)' : 'translateY(16px)',
+                  opacity: broadcastVisible ? 1 : 0,
+                }}>
                   <div style={{ width: 28, height: 3, background: '#06b6d4', borderRadius: 2, marginBottom: 8 }} />
                   <div style={{ fontSize: 20, color: '#ffffff', fontWeight: 700, letterSpacing: '0.01em' }}>
-                    Avia Mendoza
+                    {person.name}
                   </div>
                   <div style={{ fontSize: 10, color: '#666', letterSpacing: '0.14em', textTransform: 'uppercase', marginTop: 3 }}>
-                    Lead Actor
+                    {person.role}
                   </div>
                 </div>
               </div>
             </div>
+
           </div>
         </div>
 
@@ -223,6 +324,13 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
           ))}
         </div>
       </div>
+
+      <style>{`
+        @keyframes auth-scroll-up {
+          0%   { transform: translateY(0); }
+          100% { transform: translateY(-50%); }
+        }
+      `}</style>
     </main>
   );
 }
@@ -244,19 +352,3 @@ function PillLabel({ label }: { label: string }) {
     </div>
   );
 }
-
-const SCROLL_CREDITS = [
-  { role: '', name: 'Petra Simone' },
-  { role: 'Director of Photography', name: 'Casey Wong, ASC' },
-  { role: 'Original Score', name: 'Henning Drab' },
-  { role: 'Production Designer', name: 'Rosalie Vex' },
-  { role: 'Edited by', name: 'Theo Park' },
-  { role: 'VFX Supervisor', name: 'Ena Beltran' },
-  { role: 'Sound Designer', name: 'Mads Olufsen' },
-];
-
-const CAST_CREDITS = [
-  { role: 'Lead', name: 'Avia Mendoza' },
-  { role: 'Lead', name: 'Jonas Liedl' },
-  { role: 'Supporting', name: 'Petra Simone' },
-];
