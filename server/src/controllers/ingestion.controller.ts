@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
+import { ChatSessionModel } from '../models/ChatSession.model';
 import { geminiService } from '../services/gemini.service';
 import { enqueueParseJob, parseQueue } from '../services/render.service';
 import { createError } from '../middleware/error.middleware';
@@ -12,6 +13,9 @@ import { DEFAULT_TEMPLATE } from '../types/template.types';
 import { ParseResult } from '../types/job.types';
 import { getJobProgress } from '../utils/progressStore';
 import { getPlanFeatures } from '../config/plans.config';
+import { uploadToR2 } from '../utils/r2Upload';
+import { runDirectorAgent } from '../services/agents/director-assistant-agent';
+import { retrieveAssets } from '../services/embedding.service';
 
 type AuthRequest = Request & { userId: string; plan: 'free' | 'basic' | 'pro' };
 
@@ -53,6 +57,26 @@ export async function uploadFile(req: Request, res: Response, next: NextFunction
         message: 'File uploaded. Parsing started.',
       },
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/ingest/upload-reference
+ * Uploads a visual reference image to R2 for use with the director's brief.
+ * Does not create Media or FreeElementAsset documents.
+ */
+export async function uploadReference(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const authReq = req as AuthRequest;
+    if (!req.file) throw createError('No file uploaded', 400);
+
+    const ext = path.extname(req.file.originalname);
+    const r2Key = `references/${authReq.userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+    const url = await uploadToR2(req.file.buffer, r2Key, req.file.mimetype);
+
+    res.status(201).json({ success: true, data: { url } });
   } catch (error) {
     next(error);
   }
@@ -116,9 +140,11 @@ export async function getParseResult(req: Request, res: Response, next: NextFunc
 export async function confirmIngest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const authReq = req as AuthRequest;
-    const { parseResult, projectName } = req.body as {
+    const { parseResult, projectName, directorBrief, referenceUrls } = req.body as {
       parseResult: ParseResult;
       projectName: string;
+      directorBrief?: string;
+      referenceUrls?: string[];
     };
 
     if (!parseResult || !Array.isArray(parseResult.departments)) {
@@ -162,11 +188,15 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
     const defaultTemplate = await TemplateModel.findOne({ isBuiltIn: true });
     if (!defaultTemplate) throw createError('No built-in template found. Please seed templates first.', 500);
 
-    // 3. Create Project
+    // 3. Create Project (with optional director's brief)
+    const hasBrief = Boolean(directorBrief?.trim());
     const finalName = (projectName ?? '').trim() || parseResult.projectName || 'Untitled Project';
     const project = new ProjectModel({
+      userId: authReq.userId,
       projectName: finalName,
       creditId: credit._id,
+      ...(hasBrief ? { directorBrief: directorBrief!.trim() } : {}),
+      ...(referenceUrls?.length ? { referenceUrls } : {}),
       videos: [
         {
           videoName: 'Default Export',
@@ -175,29 +205,98 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
           departmentOverrides: [],
           roleOverrides: [],
           entryOverrides: [],
-          sequences: [
-            {
-              id: uuidv4(),
-              type: 'scroll',
-              durationInSeconds: 120,
-              label: 'Credits Roll',
-              isSelectiveScroll: true,
-              renderManifest,
-            },
-          ],
+          // No brief → default full-credits scroll so the editor is ready immediately.
+          // With brief → empty; the director agent will build sequences via tool calls.
+          sequences: hasBrief
+            ? []
+            : [
+                {
+                  id: uuidv4(),
+                  type: 'scroll',
+                  durationInSeconds: 120,
+                  label: 'Credits Roll',
+                  isSelectiveScroll: true,
+                  renderManifest,
+                },
+              ],
         },
       ],
     });
     await project.save();
 
-    res.status(201).json({
-      success: true,
-      data: {
-        creditId: credit.id as string,
-        projectId: project.id as string,
-        videoId: String((project.videos[0] as any)._id),
-      },
-    });
+    const projectId = String(project._id);
+    const videoId = String((project.videos[0] as any)._id);
+    const creditId = String(credit._id);
+    const userId = authReq.userId;
+
+    if (!hasBrief) {
+      // No brief — respond immediately, nothing else to do
+      res.status(201).json({ success: true, data: { creditId, projectId, videoId } });
+      return;
+    }
+
+    // Has brief — run director agent synchronously, respond only after it finishes
+    try {
+      const creditContext = (credit.departments as any[]).map((d: any) => ({
+        departmentName: d.name,
+        roles: d.roles.map((r: any) => ({
+          roleTitle: r.title,
+          entries: r.entries?.map((e: any) => e.name) ?? [],
+        })),
+      }));
+
+      const relevantAssets = await retrieveAssets(directorBrief!, undefined, 5).catch(() => []);
+
+      const contextBlock = [
+        relevantAssets.length > 0
+          ? `AVAILABLE ASSETS (use assetId from these when calling add_free_element):\n${JSON.stringify(
+              relevantAssets.map((a: any) => ({
+                assetId: String(a._id), name: a.name, category: a.category, style: a.style, config: a.jsonConfig,
+              })), null, 2)}`
+          : '',
+        creditContext.length > 0
+          ? `CREDIT ROLES & ENTRIES (use exact roleTitle / entryName when calling update_role_style / update_entry_style / apply_text_effect):\n${JSON.stringify(creditContext, null, 2)}`
+          : '',
+      ].filter(Boolean).join('\n\n');
+
+      const session = await ChatSessionModel.create({
+        projectId: project._id,
+        videoId,
+        userId,
+        title: directorBrief!.substring(0, 50),
+        messages: [],
+      });
+
+      const agentResult = await runDirectorAgent({
+        sessionId: `brief-${projectId}`,
+        userPrompt: directorBrief!,
+        referenceUrls: referenceUrls ?? [],
+        contextBlock,
+        projectId,
+        videoId,
+        creditId,
+        userId,
+      });
+
+      const assistantMsg = agentResult.content || agentResult.toolResults.map((r: any) => r.assistantContent).join(' ');
+
+      await ChatSessionModel.findByIdAndUpdate(session._id, {
+        $push: {
+          messages: {
+            $each: [
+              { role: 'user', content: directorBrief, creditsUsed: 0, timestamp: new Date() },
+              { role: 'assistant', content: assistantMsg, creditsUsed: agentResult.tokensUsed, timestamp: new Date() },
+            ],
+          },
+        },
+        $inc: { totalCreditsUsed: agentResult.tokensUsed },
+      });
+    } catch (err) {
+      console.error('[director-brief] Auto-invocation failed:', err);
+      // Agent failure is non-fatal — project was saved, still navigate to editor
+    }
+
+    res.status(201).json({ success: true, data: { creditId, projectId, videoId } });
   } catch (error) {
     next(error);
   }

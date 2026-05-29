@@ -7,7 +7,7 @@ import {
   handleUpdateColor, handleUpdateFont, handleUpdateSpacing, handleUpdateLayout,
   handleApplyTemplate, handleAddCreditRole, handleAddCreditEntry,
   handleUpdateRoleStyle, handleUpdateEntryStyle, handleApplyTextEffect, handleAddFreeElement,
-  handleAddCardSegment, handleUpdateSequence,
+  handleAddCardSegment, handleUpdateSequence, handleAddScrollSegment,
 } from './handlers';
 import { retrieveReferenceBlueprints } from '../../embedding.service';
 
@@ -299,11 +299,42 @@ export function buildDirectorTools(ctx: ActionContext) {
     }),
 
     makeTool({
+      name: 'add_scroll_segment',
+      description:
+        'Add a new scroll segment to the video timeline with a precise renderManifest — the ordered list of ' +
+        'credit roles that scroll within this segment. ' +
+        'Use roleNames to include only specific roles (e.g. all roles except the ones already in cards). ' +
+        'Use excludeRoleNames to include everything except the named roles. ' +
+        'Omit both to include all roles and text-blocks in schema order. ' +
+        'Pass insertAtIndex to place the segment at a specific timeline position.',
+      schema: z.object({
+        label:             z.string().describe('Human-readable timeline label (e.g. "Main Credits")'),
+        durationInSeconds: z.number().describe('Scroll duration in seconds (e.g. 120)'),
+        roleNames: z.array(z.string()).optional()
+          .describe(
+            'Ordered list of role titles to include (from CREDIT ROLES & ENTRIES context). ' +
+            'Omit to include all roles. Use exact titles.',
+          ),
+        excludeRoleNames: z.array(z.string()).optional()
+          .describe(
+            'Role titles to exclude. Useful when certain roles are already shown in card segments. ' +
+            'Applied after roleNames filter.',
+          ),
+        insertAtIndex: z.number().int().optional()
+          .describe('Zero-based position in the sequence array. Omit to append at the end.'),
+      }),
+      handler: handleAddScrollSegment,
+      ctx,
+    }),
+
+    makeTool({
       name: 'update_sequence',
       description:
         'Update or convert an existing sequence in the video timeline. ' +
         'Use to convert a scroll segment to a card, change card type (card/opening-card/end-card), ' +
         'update duration, position, role binding, or visual overrides. ' +
+        'For scroll sequences: use roleNames to replace the renderManifest with specific roles, ' +
+        'or excludeRoleNames to remove certain roles from the existing manifest. ' +
         'Identify the sequence by its label (preferred) or current type.',
       schema: z.object({
         sequenceLabel:     z.string().optional().describe('Label of the sequence to update (preferred identifier)'),
@@ -317,12 +348,22 @@ export function buildDirectorTools(ctx: ActionContext) {
           .describe('Card layout position — provide when converting to or repositioning a card'),
         backgroundColor:   z.string().optional(),
         animationType:     z.enum(['fade', 'slide', 'zoom']).optional(),
-        roleName:          z.string().optional().describe('Role title from credits to bind live data'),
+        roleName:          z.string().optional().describe('Role title from credits to bind live data (card sequences)'),
         staticTitle:       z.string().optional().describe('Static label above entries (e.g. "A Film By")'),
         staticSubtitle:    z.string().optional(),
         titleColor:        z.string().optional(),
         entryColor:        z.string().optional(),
         fontFamily:        z.string().optional(),
+        roleNames: z.array(z.string()).optional()
+          .describe(
+            'Scroll sequences only: replace the renderManifest with exactly these role titles. ' +
+            'Use exact titles from CREDIT ROLES & ENTRIES context.',
+          ),
+        excludeRoleNames: z.array(z.string()).optional()
+          .describe(
+            'Scroll sequences only: remove these roles from the existing renderManifest. ' +
+            'Use when certain roles have been moved to card segments.',
+          ),
       }),
       handler: handleUpdateSequence,
       ctx,

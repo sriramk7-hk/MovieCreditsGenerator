@@ -196,7 +196,9 @@ const ProjectModelSchema = new Schema(
       type: String,
       enum: ['active', 'archived'],
       default: 'active'
-    }
+    },
+    directorBrief: { type: String },
+    referenceUrls: { type: [String] },
   },
   { timestamps: true }
 );

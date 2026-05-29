@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { upload } from '../utils/upload';
-import { uploadFile, loadMockCredits, chatTemplate, runConsistencyCheck, getParseResult, confirmIngest } from '../controllers/ingestion.controller';
+import { memoryUpload } from '../middleware/memoryUpload';
+import { uploadFile, uploadReference, loadMockCredits, chatTemplate, runConsistencyCheck, getParseResult, confirmIngest } from '../controllers/ingestion.controller';
 
 const WITH_TOKEN = (base: string, router: Router) => {
   router.post(`${base}/upload`, upload.single('file'), uploadFile);
+  router.post(`${base}/upload-reference`, memoryUpload.single('file'), uploadReference);
   router.post(`${base}/mock`, loadMockCredits);
   router.get(`${base}/parse-result/:jobId`, getParseResult);
   router.post(`${base}/confirm`, confirmIngest);

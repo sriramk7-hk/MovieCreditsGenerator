@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn } from '@/lib/auth-client';
+import { AuthLayout } from '@/components/auth/AuthLayout';
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 
 export default function SignInPage() {
@@ -33,32 +34,17 @@ export default function SignInPage() {
   };
 
   return (
-    <main style={{ minHeight: '100vh', background: '#0d0d0f', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-      <div style={{ position: 'absolute', top: 20, right: 24, fontSize: 12, color: '#555', letterSpacing: '0.08em', display: 'flex', gap: 8, alignItems: 'center' }}>
-        <span>AUTH</span>
-        <span style={{ opacity: 0.5 }}>•</span>
-        <span>SIGN IN</span>
-      </div>
+    <AuthLayout
+      mode="sign-in"
+      title="Welcome back"
+      subtitle="Sign in to pick up where you left off."
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <SocialAuthButtons mode="sign-in" callbackURL="/projects" />
 
-      <div style={{
-        width: '100%', maxWidth: 520, padding: '48px 48px',
-        background: '#18182a', border: '1px solid rgba(255,255,255,0.06)',
-        borderRadius: 24, boxShadow: '0 8px 40px rgba(0,0,0,0.5)',
-      }}>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/crewlist-logo.png" alt="" width={64} height={64} style={{ display: 'block', margin: '0 auto 10px', objectFit: 'contain' }} />
-          <div style={{ fontSize: 20, marginBottom: 16, letterSpacing: '0.01em' }}>
-            <span style={{ color: '#ffffff', fontWeight: 400 }}>Crew</span>
-            <span style={{ color: '#c9a227', fontStyle: 'italic', fontWeight: 400 }}>List</span>
-          </div>
-          <h1 style={{ fontSize: 32, fontWeight: 700, color: '#ffffff', margin: 0 }}>Welcome back</h1>
-          <p style={{ fontSize: 14, color: '#888', margin: '8px 0 0' }}>Sign in to CrewList</p>
-        </div>
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ fontSize: 13, color: '#888', display: 'block', marginBottom: 8 }}>
+            <label style={{ fontSize: 13, color: '#777', display: 'block', marginBottom: 7 }}>
               Email
             </label>
             <input
@@ -72,7 +58,7 @@ export default function SignInPage() {
           </div>
 
           <div>
-            <label style={{ fontSize: 13, color: '#888', display: 'block', marginBottom: 8 }}>
+            <label style={{ fontSize: 13, color: '#777', display: 'block', marginBottom: 7 }}>
               Password
             </label>
             <input
@@ -83,6 +69,11 @@ export default function SignInPage() {
               placeholder="••••••••"
               style={inputStyle}
             />
+            <div style={{ textAlign: 'right', marginTop: 6 }}>
+              <a href="/forgot-password" style={{ fontSize: 13, color: '#c9a227', textDecoration: 'none' }}>
+                Forgot password?
+              </a>
+            </div>
           </div>
 
           {error && (
@@ -104,17 +95,13 @@ export default function SignInPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: 20 }}>
-          <SocialAuthButtons callbackURL="/projects" />
-        </div>
-
-        <p style={{ textAlign: 'center', marginTop: 28, fontSize: 13, color: '#666' }}>
+        <p style={{ textAlign: 'center', marginTop: 4, fontSize: 13, color: '#555' }}>
           Don&apos;t have an account?{' '}
           <a href="/sign-up" style={{ color: '#c9a227', textDecoration: 'none', fontWeight: 600 }}>
             Sign up
           </a>
         </p>
       </div>
-    </main>
+    </AuthLayout>
   );
 }

@@ -486,6 +486,8 @@ export async function handleUpdateSequence(args: Record<string, any>, ctx: Actio
     titleColor    = '#AAAAAA',
     entryColor    = '#FFFFFF',
     fontFamily,
+    roleNames,        // string[] — replace scroll renderManifest with these roles
+    excludeRoleNames, // string[] — remove these roles from the scroll renderManifest
   } = args;
 
   const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
@@ -580,6 +582,42 @@ export async function handleUpdateSequence(args: Record<string, any>, ctx: Actio
     }
   }
 
+  // Update renderManifest for scroll sequences when role filters are provided
+  if (targetType === 'scroll' && (roleNames || excludeRoleNames)) {
+    const creditDoc = ctx.creditId ? await CreditModel.findById(ctx.creditId).lean() : null;
+    if (creditDoc) {
+      let newManifest: { targetId: string; itemType: string; order: number; textContent?: string }[];
+
+      if (roleNames && (roleNames as string[]).length > 0) {
+        // Replace entire manifest with the specified roles (throws on unknown names)
+        newManifest = buildManifestFromCredit(creditDoc, { roleNames, excludeRoleNames });
+      } else {
+        // Filter existing manifest — resolve exclusion IDs gracefully (skip unknown names)
+        const excludeIds = new Set<string>();
+        for (const dept of (creditDoc as any).departments ?? []) {
+          for (const role of dept.roles ?? []) {
+            if (role.itemType !== 'text-block') {
+              const roleLower = (role.title ?? '').toLowerCase();
+              for (const name of (excludeRoleNames as string[])) {
+                const nameLower = name.toLowerCase();
+                if (roleLower === nameLower || roleLower.includes(nameLower) || nameLower.includes(roleLower)) {
+                  excludeIds.add(String(role._id));
+                }
+              }
+            }
+          }
+        }
+        const existingManifest: any[] = existing.renderManifest ?? [];
+        newManifest = existingManifest
+          .filter((item: any) => !excludeIds.has(item.targetId))
+          .map((item: any, idx: number) => ({ ...item, order: idx }));
+      }
+
+      $set[`${base}.renderManifest`] = newManifest;
+      $set[`${base}.isSelectiveScroll`] = true;
+    }
+  }
+
   if (Object.keys($set).length === 0) throw createError('No update fields provided', 400);
 
   await ProjectModel.findByIdAndUpdate(ctx.projectId, { $set });
@@ -590,6 +628,130 @@ export async function handleUpdateSequence(args: Record<string, any>, ctx: Actio
     success: true,
     actionType: ChatActionType.MODIFICATIONS_UPDATED,
     modifications: { updatedSequence: { seqIdx, ...args } },
+    message,
+    assistantContent: message,
+  };
+}
+
+// ── Shared helper: resolve role names → manifest items from a Credit document ──────────────────
+
+function buildManifestFromCredit(
+  creditDoc: any,
+  opts: {
+    roleNames?: string[];       // include only these roles (undefined = all)
+    excludeRoleNames?: string[]; // names to remove (applied after roleNames filter)
+  },
+): { targetId: string; itemType: string; order: number; textContent?: string }[] {
+  const allRoles: { id: string; title: string }[] = [];
+  const allItems: { id: string; title?: string; itemType: string; textContent?: string }[] = [];
+
+  for (const dept of (creditDoc as any).departments ?? []) {
+    for (const item of dept.roles ?? []) {
+      allItems.push({
+        id: String(item._id),
+        title: item.title ?? '',
+        itemType: item.itemType === 'text-block' ? 'text-block' : 'role',
+        textContent: item.textContent,
+      });
+      if (item.itemType !== 'text-block') {
+        allRoles.push({ id: String(item._id), title: item.title ?? '' });
+      }
+    }
+  }
+
+  // Case-insensitive exact match, then partial fallback
+  function resolveId(name: string): string | null {
+    const lower = name.toLowerCase();
+    let m = allRoles.find((r) => r.title.toLowerCase() === lower);
+    if (!m) m = allRoles.find((r) => r.title.toLowerCase().includes(lower) || lower.includes(r.title.toLowerCase()));
+    return m ? m.id : null;
+  }
+
+  let items: typeof allItems;
+  if (opts.roleNames && opts.roleNames.length > 0) {
+    // Explicit list — text-blocks are not included unless user names them
+    const notFound: string[] = [];
+    items = [];
+    for (const name of opts.roleNames) {
+      const id = resolveId(name);
+      if (id) {
+        const found = allItems.find((i) => i.id === id);
+        if (found) items.push(found);
+      } else {
+        notFound.push(name);
+      }
+    }
+    if (notFound.length > 0) {
+      throw new Error(`Role(s) not found: ${notFound.join(', ')}. Use exact role titles from CREDIT ROLES & ENTRIES context.`);
+    }
+  } else {
+    // All items (roles + text-blocks) in schema order
+    items = allItems;
+  }
+
+  // Apply exclusions (only affects roles, not text-blocks)
+  if (opts.excludeRoleNames && opts.excludeRoleNames.length > 0) {
+    const excludeIds = new Set(
+      opts.excludeRoleNames.map(resolveId).filter(Boolean) as string[],
+    );
+    items = items.filter((i) => !excludeIds.has(i.id));
+  }
+
+  return items.map((item, idx) => ({
+    targetId: item.id,
+    itemType: item.itemType,
+    order: idx,
+    ...(item.itemType === 'text-block' ? { textContent: item.textContent ?? '' } : {}),
+  }));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function handleAddScrollSegment(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const {
+    label            = 'Credits Roll',
+    durationInSeconds = 120,
+    roleNames,
+    excludeRoleNames,
+    insertAtIndex,
+  } = args;
+
+  const creditDoc = ctx.creditId ? await CreditModel.findById(ctx.creditId).lean() : null;
+
+  let renderManifest: ReturnType<typeof buildManifestFromCredit> = [];
+  if (creditDoc) {
+    renderManifest = buildManifestFromCredit(creditDoc, { roleNames, excludeRoleNames });
+  }
+
+  const newSequence = {
+    id: uuidv4(),
+    type: 'scroll',
+    label,
+    durationInSeconds,
+    isSelectiveScroll: true,
+    renderManifest,
+    sequenceOverrides: {},
+  };
+
+  const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
+  if (!projectDoc) throw createError('Project not found', 404);
+  const videoIdx = (projectDoc.videos as any[]).findIndex((v: any) => String(v._id) === ctx.videoId);
+  if (videoIdx === -1) throw createError('Video not found', 404);
+
+  const pushValue: Record<string, any> = insertAtIndex !== undefined
+    ? { $each: [newSequence], $position: Number(insertAtIndex) }
+    : newSequence;
+
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, {
+    $push: { [`videos.${videoIdx}.sequences`]: pushValue },
+  });
+
+  const posMsg = insertAtIndex !== undefined ? ` at index ${insertAtIndex}` : '';
+  const message = `Added scroll segment "${label}" with ${renderManifest.length} items${posMsg}`;
+  return {
+    success: true,
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { addedSequence: newSequence },
     message,
     assistantContent: message,
   };

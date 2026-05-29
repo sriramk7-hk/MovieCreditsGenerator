@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signUp } from '@/lib/auth-client';
+import { AuthLayout } from '@/components/auth/AuthLayout';
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 
 export default function SignUpPage() {
@@ -39,49 +40,56 @@ export default function SignUpPage() {
   };
 
   return (
-    <main style={{ minHeight: '100vh', background: '#0d0d0f', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-      <div style={{ position: 'absolute', top: 20, right: 24, fontSize: 12, color: '#555', letterSpacing: '0.08em', display: 'flex', gap: 8, alignItems: 'center' }}>
-        <span>AUTH</span>
-        <span style={{ opacity: 0.5 }}>•</span>
-        <span>SIGN UP</span>
-      </div>
+    <AuthLayout
+      mode="sign-up"
+      title="Create account"
+      subtitle="Join CrewList · 10 free renders, no card."
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <SocialAuthButtons mode="sign-up" callbackURL="/projects" />
 
-      <div style={{
-        width: '100%', maxWidth: 520, padding: '48px 48px',
-        background: '#18182a', border: '1px solid rgba(255,255,255,0.06)',
-        borderRadius: 24, boxShadow: '0 8px 40px rgba(0,0,0,0.5)',
-      }}>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/crewlist-logo.png" alt="" width={64} height={64} style={{ display: 'block', margin: '0 auto 10px', objectFit: 'contain' }} />
-          <div style={{ fontSize: 20, marginBottom: 16, letterSpacing: '0.01em' }}>
-            <span style={{ color: '#ffffff', fontWeight: 400 }}>Crew</span>
-            <span style={{ color: '#c9a227', fontStyle: 'italic', fontWeight: 400 }}>List</span>
-          </div>
-          <h1 style={{ fontSize: 32, fontWeight: 700, color: '#ffffff', margin: 0 }}>Create account</h1>
-          <p style={{ fontSize: 14, color: '#888', margin: '8px 0 0' }}>Join CrewList · 10 free renders, no card</p>
-        </div>
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <label style={{ fontSize: 13, color: '#888', display: 'block', marginBottom: 8 }}>
+            <label style={{ fontSize: 13, color: '#777', display: 'block', marginBottom: 7 }}>
               Name
             </label>
-            <input type="text" value={name} onChange={e => setName(e.target.value)} required placeholder="Your name" style={inputStyle} />
+            <input
+              type="text"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              required
+              placeholder="Your name"
+              style={inputStyle}
+            />
           </div>
 
           <div>
-            <label style={{ fontSize: 13, color: '#888', display: 'block', marginBottom: 8 }}>
+            <label style={{ fontSize: 13, color: '#777', display: 'block', marginBottom: 7 }}>
               Email
             </label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="you@example.com" style={inputStyle} />
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              required
+              placeholder="you@example.com"
+              style={inputStyle}
+            />
           </div>
 
           <div>
-            <label style={{ fontSize: 13, color: '#888', display: 'block', marginBottom: 8 }}>
+            <label style={{ fontSize: 13, color: '#777', display: 'block', marginBottom: 7 }}>
               Password
             </label>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)} required placeholder="••••••••" minLength={8} style={inputStyle} />
+            <input
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              required
+              placeholder="••••••••"
+              minLength={8}
+              style={inputStyle}
+            />
           </div>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
@@ -91,7 +99,7 @@ export default function SignUpPage() {
               onChange={e => setAgreed(e.target.checked)}
               style={{ width: 16, height: 16, accentColor: '#c9a227', cursor: 'pointer', flexShrink: 0 }}
             />
-            <span style={{ fontSize: 13, color: '#888' }}>
+            <span style={{ fontSize: 13, color: '#777' }}>
               I agree to the{' '}
               <a href="/terms" style={{ color: '#c9a227', textDecoration: 'none' }}>Terms</a>
               {' '}and{' '}
@@ -118,17 +126,13 @@ export default function SignUpPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: 20 }}>
-          <SocialAuthButtons callbackURL="/projects" />
-        </div>
-
-        <p style={{ textAlign: 'center', marginTop: 28, fontSize: 13, color: '#666' }}>
+        <p style={{ textAlign: 'center', marginTop: 4, fontSize: 13, color: '#555' }}>
           Already have an account?{' '}
           <a href="/sign-in" style={{ color: '#c9a227', textDecoration: 'none', fontWeight: 600 }}>
             Sign in
           </a>
         </p>
       </div>
-    </main>
+    </AuthLayout>
   );
 }

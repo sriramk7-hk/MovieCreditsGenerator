@@ -14,6 +14,7 @@ import {
 } from '@/lib/socket';
 import type { ParseResult } from '@shared/types/job.types';
 import { FileDropzone } from '@/components/upload/FileDropzone';
+import { DirectorBriefPanel } from '@/components/upload/DirectorBriefPanel';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSideNav } from '@/components/workspace/WorkspaceSideNav';
 import { ProjectCard } from '@/components/projects/ProjectCard';
@@ -34,6 +35,12 @@ export default function ProjectsDashboard() {
   const [projects, setProjects] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [state, setState] = useState<PageState>({ mode: 'workspace' });
+  const [directorBrief, setDirectorBrief] = useState('');
+  const [referenceFiles, setReferenceFiles] = useState<File[]>([]);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const fetchProjects = useCallback(async () => {
     try {
@@ -104,17 +111,51 @@ export default function ProjectsDashboard() {
   }, []);
 
   const handleConfirm = useCallback(async (result: ParseResult, projectName: string) => {
-    const data = await api.ingest.confirmIngest(result, projectName);
+    let referenceUrls: string[] = [];
+    if (referenceFiles.length > 0) {
+      const uploads = await Promise.all(referenceFiles.map((f) => api.ingest.uploadReference(f)));
+      referenceUrls = uploads.map((u) => u.url);
+    }
+    const data = await api.ingest.confirmIngest(
+      result,
+      projectName,
+      directorBrief.trim() || undefined,
+      referenceUrls.length > 0 ? referenceUrls : undefined,
+    );
     await fetchProjects();
     router.push(`/editor/${data.projectId}/${data.videoId}`);
-  }, [router, fetchProjects]);
+  }, [router, fetchProjects, directorBrief, referenceFiles]);
+
+  const handleStartParsing = useCallback(async () => {
+    if (!selectedFile) return;
+    setUploadError(null);
+    setIsUploading(true);
+    setUploadProgress(0);
+    try {
+      const result = await api.ingest.uploadFile(selectedFile, setUploadProgress);
+      handleJobStarted(result.jobId, result.fileName);
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : 'Upload failed');
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(null);
+    }
+  }, [selectedFile, handleJobStarted]);
 
   const handleCancel = useCallback(() => {
     setState({ mode: 'workspace' });
+    setDirectorBrief('');
+    setReferenceFiles([]);
+    setSelectedFile(null);
+    setUploadError(null);
     fetchProjects();
   }, [fetchProjects]);
 
   const handleNewProject = useCallback(() => {
+    setDirectorBrief('');
+    setReferenceFiles([]);
+    setSelectedFile(null);
+    setUploadError(null);
     setState({ mode: 'new-project' });
   }, []);
 
@@ -153,7 +194,7 @@ export default function ProjectsDashboard() {
               </Button>
             )}
             {state.mode === 'new-project' && (
-              <Button variant="secondary" onClick={() => setState({ mode: 'workspace' })}>
+              <Button variant="secondary" onClick={handleCancel}>
                 Cancel
               </Button>
             )}
@@ -161,26 +202,111 @@ export default function ProjectsDashboard() {
 
           {/* New project panel */}
           {(state.mode === 'new-project' || state.mode === 'parsing') && (
-            <div style={{
-              background: 'var(--bg-card)',
-              borderRadius: 'var(--r-xl)',
-              border: '1px solid var(--border-subtle)',
-              marginBottom: 40,
-              overflow: 'hidden',
-              boxShadow: 'var(--shadow-lg)',
-            }}>
+            <div style={{ marginBottom: 40 }}>
+              {/* Step indicator */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20, fontSize: 12, color: 'var(--text-muted)' }}>
+                {[
+                  { n: 1, label: 'Upload & brief', active: state.mode === 'new-project' },
+                  { n: 2, label: 'Parse', active: state.mode === 'parsing' },
+                  { n: 3, label: 'Review', active: false },
+                  { n: 4, label: "Director's cut", active: false },
+                ].map((step, i, arr) => (
+                  <React.Fragment key={step.n}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{
+                        width: 20, height: 20, borderRadius: '50%',
+                        background: step.active ? 'var(--gold-30)' : 'var(--bg-elevated)',
+                        border: `1px solid ${step.active ? 'var(--gold-30)' : 'var(--border-subtle)'}`,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: 10, fontWeight: 700,
+                        color: step.active ? 'var(--bg-canvas)' : 'var(--text-muted)',
+                        flexShrink: 0,
+                      }}>{step.n}</span>
+                      <span style={{ color: step.active ? 'var(--text-primary)' : 'var(--text-muted)', fontWeight: step.active ? 600 : 400 }}>
+                        {step.label}
+                      </span>
+                    </div>
+                    {i < arr.length - 1 && (
+                      <span style={{ color: 'var(--border-subtle)', fontSize: 14, userSelect: 'none' }}>→</span>
+                    )}
+                  </React.Fragment>
+                ))}
+              </div>
+
+              {/* Panel content */}
               {state.mode === 'parsing' ? (
-                <ParseProgress
-                  progress={state.progress}
-                  message={state.message}
-                  fileName={state.fileName}
-                />
-              ) : (
-                <div style={{ padding: 40 }}>
-                  <FileDropzone
-                    onJobStarted={handleJobStarted}
-                    onMockLoaded={handleMockLoaded}
+                <div style={{
+                  background: 'var(--bg-card)',
+                  borderRadius: 'var(--r-xl)',
+                  border: '1px solid var(--border-subtle)',
+                  overflow: 'hidden',
+                  boxShadow: 'var(--shadow-lg)',
+                }}>
+                  <ParseProgress
+                    progress={state.progress}
+                    message={state.message}
+                    fileName={state.fileName}
                   />
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+                    {/* Left: file upload */}
+                    <div style={{
+                      background: 'var(--bg-card)',
+                      borderRadius: 'var(--r-xl)',
+                      border: '1px solid var(--border-subtle)',
+                      padding: 32,
+                      boxShadow: 'var(--shadow-lg)',
+                    }}>
+                      <div style={{ marginBottom: 20 }}>
+                        <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>New Project</h2>
+                        <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                          Drop your crew list, then tell the Director how the credits should feel.
+                        </p>
+                      </div>
+                      <FileDropzone
+                        selectedFile={selectedFile}
+                        onFileSelected={setSelectedFile}
+                        onMockLoaded={handleMockLoaded}
+                      />
+                    </div>
+
+                    {/* Right: director's brief */}
+                    <DirectorBriefPanel
+                      brief={directorBrief}
+                      onBriefChange={setDirectorBrief}
+                      referenceFiles={referenceFiles}
+                      onAddReferenceFile={(file) => setReferenceFiles((prev) => [...prev, file])}
+                      onRemoveReferenceFile={(idx) => setReferenceFiles((prev) => prev.filter((_, i) => i !== idx))}
+                    />
+                  </div>
+
+                  {/* Parse & continue */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    <Button
+                      variant="gold"
+                      onClick={handleStartParsing}
+                      disabled={!selectedFile || isUploading}
+                      style={{ gap: 8, minWidth: 180 }}
+                    >
+                      {isUploading ? (
+                        <>Uploading{uploadProgress !== null ? ` ${uploadProgress}%` : '…'}</>
+                      ) : (
+                        <><span style={{ fontSize: 13 }}>✦</span> Parse &amp; continue</>
+                      )}
+                    </Button>
+                    {!selectedFile && !isUploading && (
+                      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                        Attach a crew list to continue.
+                      </span>
+                    )}
+                    {uploadError && (
+                      <span style={{ fontSize: 13, color: 'var(--error)' }}>
+                        ⚠️ {uploadError}
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

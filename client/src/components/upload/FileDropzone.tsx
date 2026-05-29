@@ -5,32 +5,43 @@ import { api } from '../../lib/api';
 import type { ParseResult } from '@shared/types/job.types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 interface FileDropzoneProps {
-  onJobStarted: (jobId: string, fileName: string) => void;
+  selectedFile: File | null;
+  onFileSelected: (file: File | null) => void;
   onMockLoaded: (parseResult: ParseResult) => void;
 }
 
-export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) {
+function getFileIcon(filename: string): string {
+  const ext = filename.split('.').pop()?.toLowerCase();
+  if (ext === 'pdf') return '📄';
+  if (ext === 'xlsx' || ext === 'xls') return '📊';
+  if (ext === 'csv') return '📋';
+  return '📁';
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function FileDropzone({ selectedFile, onFileSelected, onMockLoaded }: FileDropzoneProps) {
   const [isDragging, setIsDragging] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoadingMock, setIsLoadingMock] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleFile = useCallback(async (file: File) => {
+  const handleFile = useCallback((file: File) => {
     setError(null);
-    setUploadProgress(0);
-    try {
-      const result = await api.ingest.uploadFile(file, setUploadProgress);
-      onJobStarted(result.jobId, result.fileName);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed');
-      setUploadProgress(null);
+    const ext = '.' + (file.name.split('.').pop()?.toLowerCase() ?? '');
+    const allowed = ['.pdf', '.xlsx', '.xls', '.csv'];
+    if (!allowed.includes(ext)) {
+      setError(`Unsupported file type: ${ext}. Allowed: PDF, Excel, CSV`);
+      return;
     }
-  }, [onJobStarted]);
+    onFileSelected(file);
+  }, [onFileSelected]);
 
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -42,6 +53,7 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
   const onInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) handleFile(file);
+    e.target.value = '';
   }, [handleFile]);
 
   const loadMock = async () => {
@@ -64,49 +76,100 @@ export function FileDropzone({ onJobStarted, onMockLoaded }: FileDropzoneProps) 
         onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => { if (!selectedFile) inputRef.current?.click(); }}
         style={{
-          border: `2px dashed ${isDragging ? 'var(--gold-30)' : 'var(--border-default)'}`,
+          border: `2px dashed ${selectedFile ? 'var(--gold-30)' : isDragging ? 'var(--gold-30)' : 'var(--border-default)'}`,
           borderRadius: 'var(--r-xl)',
-          padding: '56px 32px',
+          padding: selectedFile ? '20px 24px' : '56px 32px',
           textAlign: 'center',
-          cursor: 'pointer',
-          background: isDragging ? 'var(--gold-glow)' : 'var(--bg-elevated)',
+          cursor: selectedFile ? 'default' : 'pointer',
+          background: selectedFile ? 'var(--gold-glow)' : isDragging ? 'var(--gold-glow)' : 'var(--bg-elevated)',
           transition: 'all 220ms cubic-bezier(0.4, 0, 0.2, 1)',
-          boxShadow: isDragging ? 'var(--shadow-gold)' : 'none',
+          boxShadow: (selectedFile || isDragging) ? 'var(--shadow-gold)' : 'none',
         }}
       >
         <input ref={inputRef} type="file" accept=".pdf,.xlsx,.xls,.csv" onChange={onInputChange} style={{ display: 'none' }} />
 
-        <div style={{
-          width: 64, height: 64, borderRadius: '50%',
-          background: 'var(--gold-glow)',
-          border: '1px solid var(--border-gold)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          margin: '0 auto 20px',
-          fontSize: 28,
-          transition: 'all 220ms cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: isDragging ? 'scale(1.1)' : 'scale(1)',
-        }}>
-          🎬
-        </div>
-
-        <p style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
-          Drop your crew list here
-        </p>
-        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
-          Supports PDF, Excel (.xlsx), and CSV files
-        </p>
-        <Badge variant="gold">AI-Powered Parsing</Badge>
-
-        {uploadProgress !== null && (
-          <div style={{ marginTop: 20, maxWidth: 300, marginLeft: 'auto', marginRight: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Uploading...</span>
-              <span style={{ fontSize: 11, color: 'var(--gold-30)' }}>{uploadProgress}%</span>
+        {selectedFile ? (
+          /* File selected state */
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{
+              width: 48, height: 48, borderRadius: 10, flexShrink: 0,
+              background: 'rgba(255,200,80,0.12)',
+              border: '1px solid var(--border-gold, var(--gold-30))',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 24,
+            }}>
+              {getFileIcon(selectedFile.name)}
             </div>
-            <Progress value={uploadProgress} className="[&_[data-slot=progress-track]]:bg-[var(--bg-elevated)] [&_[data-slot=progress-indicator]]:bg-gradient-to-r [&_[data-slot=progress-indicator]]:from-gold-40 [&_[data-slot=progress-indicator]]:to-gold-20" />
+            <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
+              <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {selectedFile.name}
+              </p>
+              <p style={{ fontSize: 12, color: 'var(--gold-30)', margin: '2px 0 0' }}>
+                {formatFileSize(selectedFile.size)} &middot; Ready to parse
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+              <button
+                onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
+                style={{
+                  background: 'none', border: '1px solid var(--border-default)',
+                  borderRadius: 'var(--r-sm)',
+                  padding: '4px 8px', fontSize: 11, fontWeight: 500,
+                  color: 'var(--text-secondary)', cursor: 'pointer',
+                  transition: 'border-color 0.15s, color 0.15s',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--border-gold)'; e.currentTarget.style.color = 'var(--gold-30)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-default)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
+                title="Replace file"
+              >
+                Replace
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); onFileSelected(null); }}
+                style={{
+                  background: 'none', border: 'none',
+                  cursor: 'pointer', color: 'var(--text-muted)',
+                  fontSize: 18, lineHeight: 1, padding: '2px 6px',
+                  borderRadius: 'var(--r-sm)',
+                  opacity: 0.6,
+                  transition: 'opacity 0.15s, color 0.15s',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.color = 'var(--error)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.6'; e.currentTarget.style.color = 'var(--text-muted)'; }}
+                title="Remove file"
+              >
+                ×
+              </button>
+            </div>
           </div>
+        ) : (
+          /* Default empty state */
+          <>
+            <div style={{
+              width: 64, height: 64, borderRadius: '50%',
+              background: 'var(--gold-glow)',
+              border: '1px solid var(--border-gold)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              margin: '0 auto 20px',
+              fontSize: 28,
+              transition: 'all 220ms cubic-bezier(0.4, 0, 0.2, 1)',
+              transform: isDragging ? 'scale(1.1)' : 'scale(1)',
+            }}>
+              🎬
+            </div>
+            <p style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
+              Drop your crew list here
+            </p>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 4 }}>
+              PDF, Excel (.xlsx), or CSV · up to 10MB
+            </p>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16 }}>
+              (click to load the sample dataset)
+            </p>
+            <Badge variant="gold">AI-powered parsing · departments, roles &amp; names extracted automatically</Badge>
+          </>
         )}
       </div>
 

@@ -52,13 +52,25 @@ export const api = {
         xhr.send(formData);
       });
     },
+    uploadReference: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch(`${BASE_URL}/ingest/upload-reference`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      });
+      const json = (await res.json()) as ApiResponse<{ url: string }>;
+      if (!json.success) throw new Error(json.error?.message ?? 'Reference upload failed');
+      return json.data;
+    },
     loadMock: () => request<{ parseResult: ParseResult }>('/ingest/mock', { method: 'POST' }),
     getParseResult: (jobId: string) =>
       request<{ status: string; parseResult?: ParseResult; progress?: number; message?: string; error?: string }>(`/ingest/parse-result/${jobId}`),
-    confirmIngest: (parseResult: ParseResult, projectName: string) =>
+    confirmIngest: (parseResult: ParseResult, projectName: string, directorBrief?: string, referenceUrls?: string[]) =>
       request<{ creditId: string; projectId: string; videoId: string }>('/ingest/confirm', {
         method: 'POST',
-        body: JSON.stringify({ parseResult, projectName }),
+        body: JSON.stringify({ parseResult, projectName, directorBrief, referenceUrls }),
       }),
     chat: (prompt: string, projectId?: string, videoId?: string) =>
       request<{ template: Record<string, unknown>; project: Record<string, unknown>; templateId: string; message: string }>('/ingest/chat', {

@@ -50,9 +50,10 @@ const ENABLED_PROVIDERS = new Set(
 
 interface SocialAuthButtonsProps {
   callbackURL?: string;
+  mode?: 'sign-in' | 'sign-up';
 }
 
-export function SocialAuthButtons({ callbackURL = '/projects' }: SocialAuthButtonsProps) {
+export function SocialAuthButtons({ callbackURL = '/projects', mode = 'sign-in' }: SocialAuthButtonsProps) {
   const [loading, setLoading] = useState<Provider | null>(null);
 
   const visibleProviders = PROVIDERS.filter(({ id }) => ENABLED_PROVIDERS.has(id));
@@ -70,42 +71,59 @@ export function SocialAuthButtons({ callbackURL = '/projects' }: SocialAuthButto
     }
   }
 
+  const verb = mode === 'sign-up' ? 'Sign up' : 'Sign in';
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* Divider */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
-        <div style={{ flex: 1, height: 1, background: 'var(--border-subtle)' }} />
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>or continue with</span>
-        <div style={{ flex: 1, height: 1, background: 'var(--border-subtle)' }} />
+    <>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {visibleProviders.map(({ id, label, icon }) => (
+          <button
+            key={id}
+            type="button"
+            disabled={!!loading}
+            onClick={() => handleSocial(id)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              width: '100%',
+              padding: '13px 16px',
+              background: '#ffffff',
+              border: 'none',
+              borderRadius: 10,
+              color: '#1a1412',
+              fontSize: 15,
+              fontWeight: 500,
+              cursor: loading ? 'not-allowed' : 'pointer',
+              opacity: loading && loading !== id ? 0.5 : loading === id ? 0.7 : 1,
+              transition: 'opacity 0.15s',
+            }}
+          >
+            {loading === id ? (
+              <span style={{
+                width: 18,
+                height: 18,
+                border: '2px solid #ccc',
+                borderTopColor: '#555',
+                borderRadius: '50%',
+                display: 'inline-block',
+                animation: 'spin 0.7s linear infinite',
+              }} />
+            ) : icon}
+            {verb} with {label}
+          </button>
+        ))}
       </div>
-      {visibleProviders.map(({ id, label, icon }) => (
-        <button
-          key={id}
-          type="button"
-          disabled={!!loading}
-          onClick={() => handleSocial(id)}
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-            width: '100%', padding: '10px 0',
-            background: 'var(--bg-canvas)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--r-sm)',
-            color: 'var(--text-primary)',
-            fontSize: 14, fontWeight: 500,
-            cursor: loading ? 'not-allowed' : 'pointer',
-            opacity: loading && loading !== id ? 0.5 : 1,
-            transition: 'border-color 0.15s, background 0.15s',
-          }}
-          onMouseEnter={(e) => { if (!loading) e.currentTarget.style.borderColor = 'var(--border-default)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-subtle)'; }}
-        >
-          {loading === id ? (
-            <span style={{ width: 18, height: 18, border: '2px solid var(--border-default)', borderTopColor: 'var(--gold-30)', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
-          ) : icon}
-          Continue with {label}
-        </button>
-      ))}
+
+      {/* OR divider — separates social buttons from the email/password form */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+        <span style={{ fontSize: 12, color: '#444', letterSpacing: '0.08em' }}>OR</span>
+        <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+      </div>
+
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </>
   );
 }

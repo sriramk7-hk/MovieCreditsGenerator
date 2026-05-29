@@ -48,6 +48,14 @@ interface ProjectState {
   addCardFreeElement: (seqId: string, el: FreeElement) => void;
   updateCardFreeElement: (seqId: string, elId: string, patch: Partial<FreeElement>) => void;
   removeCardFreeElement: (seqId: string, elId: string) => void;
+
+  // Cross-segment element moves
+  moveVideoFreeElementToCard: (elId: string, targetSeqId: string) => void;
+  moveCardElementToVideo: (
+    srcSeqId: string, elId: string, isText: boolean,
+    element: CardTextElement | FreeElement,
+    cardStartTime: number, cardDuration: number
+  ) => void;
 }
 
 export const useProjectStore = create<ProjectState>()(
@@ -327,6 +335,82 @@ export const useProjectStore = create<ProjectState>()(
           const seq = video?.sequences?.find(s => s.id === seqId);
           if (!seq?.sequenceOverrides?.freeElements) return;
           seq.sequenceOverrides.freeElements = seq.sequenceOverrides.freeElements.filter((e: any) => e.id !== elId);
+          state.isDirty = true;
+        }),
+
+      moveVideoFreeElementToCard: (elId, targetSeqId) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          if (!video) return;
+          const el = video.freeElements?.find((e: any) => e.id === elId);
+          if (!el) return;
+          const seq = video.sequences?.find(s => s.id === targetSeqId);
+          if (!seq) return;
+          // Remove from video level
+          video.freeElements = video.freeElements!.filter((e: any) => e.id !== elId) as any;
+          if (video.layerOrder) video.layerOrder = video.layerOrder.filter(entry => entry !== elId);
+          // Strip timeline-only fields, add to card
+          const { startTime: _st, durationInSeconds: _dur, ...cardEl } = el as any;
+          if (!seq.sequenceOverrides) seq.sequenceOverrides = {};
+          if (!seq.sequenceOverrides.freeElements) seq.sequenceOverrides.freeElements = [];
+          seq.sequenceOverrides.freeElements.push(cardEl);
+          state.isDirty = true;
+        }),
+
+      moveCardElementToVideo: (srcSeqId, elId, isText, element, cardStartTime, cardDuration) =>
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          if (!video) return;
+          const seq = video.sequences?.find(s => s.id === srcSeqId);
+          if (!seq) return;
+
+          let newFreeEl: FreeElement;
+
+          if (isText) {
+            // Remove from card text elements
+            if (seq.sequenceOverrides?.textElements) {
+              seq.sequenceOverrides.textElements = seq.sequenceOverrides.textElements.filter((e: any) => e.id !== elId);
+            }
+            // Convert CardTextElement → FreeElement
+            const te = element as CardTextElement;
+            const { color, fontSize, fontWeight, fontFamily, fontStyle,
+                    textDecoration, textDecorationStyle, textDecorationColor,
+                    textDecorationThickness, underlineOffset, letterSpacing,
+                    textTransform, textAlign, isHighlighted,
+                    textShadowOffsetX, textShadowOffsetY, textShadowBlur, textShadowColor } = te as any;
+            newFreeEl = {
+              id: te.id, type: 'text', text: te.text,
+              x: te.x, y: te.y, width: te.width,
+              fontConfig: {
+                color, fontSize, fontWeight, fontFamily, fontStyle,
+                textDecoration, textDecorationStyle, textDecorationColor,
+                textDecorationThickness, underlineOffset, letterSpacing,
+                textTransform, textAlign, isHighlighted,
+                textShadowOffsetX, textShadowOffsetY, textShadowBlur, textShadowColor,
+              },
+              fixed: false,
+              startTime: cardStartTime,
+              durationInSeconds: cardDuration,
+            };
+          } else {
+            // Remove from card free elements
+            if (seq.sequenceOverrides?.freeElements) {
+              seq.sequenceOverrides.freeElements = seq.sequenceOverrides.freeElements.filter((e: any) => e.id !== elId);
+            }
+            // Clone with timing derived from card position
+            newFreeEl = { ...(element as FreeElement), startTime: cardStartTime, durationInSeconds: cardDuration };
+          }
+
+          if (!video.freeElements) video.freeElements = [];
+          video.freeElements.push(newFreeEl as any);
+          // Add to layerOrder below sequences
+          if (!video.layerOrder) {
+            video.layerOrder = ['sequences', ...video.freeElements.map((e: any) => e.id)];
+          } else if (!video.layerOrder.includes(newFreeEl.id)) {
+            video.layerOrder.push(newFreeEl.id);
+          }
           state.isDirty = true;
         }),
     }))

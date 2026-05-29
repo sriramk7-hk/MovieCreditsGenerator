@@ -108,6 +108,9 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
 
     // Build context block for the agent
     const contextBlock = [
+      (project as any).directorBrief
+        ? `DIRECTOR'S BRIEF (the user's original design intent — always honor this):\n${(project as any).directorBrief}`
+        : '',
       relevantAssets.length > 0
         ? `AVAILABLE ASSETS (use assetId from these when calling add_free_element):\n${JSON.stringify(
             relevantAssets.map((a: any) => ({

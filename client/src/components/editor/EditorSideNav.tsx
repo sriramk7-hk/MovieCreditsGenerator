@@ -18,9 +18,51 @@ type Tab = 'credits' | 'templates' | 'uploads' | 'elements' | 'tools';
 
 const CARD_TYPES = new Set(['card', 'opening-card', 'name-card', 'end-card']);
 
-// ── CardToolsPanel ─────────────────────────────────────────────────────────
+// ── SegmentToolsPanel ──────────────────────────────────────────────────────
+// Single unified panel that shows card or scroll tools based on selected segment.
 
-function CardToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
+function SegmentToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
+  const { project, activeVideoId, selectedSequenceId } = useProjectStore();
+  const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+  const activeSeq = activeVideo?.sequences?.find(s => s.id === selectedSequenceId);
+
+  if (!activeSeq) {
+    return (
+      <div style={{ padding: '20px 16px' }}>
+        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.6 }}>
+          Select a sequence in the timeline to add elements.
+        </span>
+      </div>
+    );
+  }
+
+  const isCard   = CARD_TYPES.has(activeSeq.type);
+  const isScroll = activeSeq.type === 'scroll';
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {isCard   && <CardInnerTools   onSwitchTab={onSwitchTab} />}
+      {isScroll && <ScrollInnerTools onSwitchTab={onSwitchTab} />}
+      <div style={{ padding: '0 16px 16px' }}>
+        <button
+          style={{
+            width: '100%', padding: '10px 16px', fontSize: 13, fontWeight: 500,
+            border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)',
+            background: 'var(--bg-elevated)', color: 'var(--text-primary)',
+            cursor: 'pointer', textAlign: 'left', transition: 'background 0.15s',
+          }}
+          onClick={() => onSwitchTab('uploads')}
+        >
+          + Add Image (from Uploads)
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── CardInnerTools (card-specific items only, no image button) ─────────────
+
+function CardInnerTools({ onSwitchTab: _ }: { onSwitchTab: (tab: Tab) => void }) {
   const schema = useCreditsStore((s) => s.schema);
   const {
     project, activeVideoId,
@@ -104,18 +146,13 @@ function CardToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
     transition: 'background 0.15s',
   };
 
-  if (!isCardActive) {
-    return (
-      <div style={{ padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.5 }}>
-          Select a card sequence in the timeline to add text and images.
-        </span>
-      </div>
-    );
-  }
+  if (!isCardActive) return null;
 
   return (
-    <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ padding: '16px 16px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <p style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 2px' }}>
+        Card Elements
+      </p>
       <button style={btnStyle} onClick={handleAddText}>
         + Add Text
       </button>
@@ -159,20 +196,16 @@ function CardToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
         </div>
       )}
 
-      <button style={btnStyle} onClick={() => onSwitchTab('uploads')}>
-        + Add Image (from Uploads)
-      </button>
-
-      <span style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 4 }}>
-        Tip: drag any image from the Uploads tab directly onto the card canvas.
+      <span style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 2 }}>
+        Tip: drag any image from Uploads directly onto the card canvas.
       </span>
     </div>
   );
 }
 
-// ── ScrollToolsPanel ───────────────────────────────────────────────────────────
+// ── ScrollInnerTools (scroll-specific items, no image button) ─────────────
 
-function ScrollToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) {
+function ScrollInnerTools({ onSwitchTab: _ }: { onSwitchTab: (tab: Tab) => void }) {
   const schema = useCreditsStore((s) => s.schema);
   const { project, activeVideoId, selectedSequenceId, updateSequenceManifest } = useProjectStore();
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
@@ -305,11 +338,6 @@ function ScrollToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void }) 
         </div>
       )}
 
-      {/* Image */}
-      <button style={btnStyle} onClick={() => onSwitchTab('uploads')}>
-        + Add Image (from Uploads)
-      </button>
-
       <span style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 2 }}>
         Tip: drag items directly onto the canvas — they go to the manifest automatically.
       </span>
@@ -420,13 +448,7 @@ export function EditorSideNav() {
                 {currentTab === 'templates' && <TemplateFinder />}
                 {currentTab === 'uploads' && <UploadsPanel />}
                 {currentTab === 'elements' && <ElementsPanel />}
-                {currentTab === 'tools' && (
-                  <>
-                    <CardToolsPanel onSwitchTab={setActiveTab} />
-                    <div style={{ borderTop: '1px solid var(--border-subtle)', margin: '0 16px' }} />
-                    <ScrollToolsPanel onSwitchTab={setActiveTab} />
-                  </>
-                )}
+                {currentTab === 'tools' && <SegmentToolsPanel onSwitchTab={setActiveTab} />}
               </div>
             </div>
           </motion.div>

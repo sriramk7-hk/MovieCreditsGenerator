@@ -4,8 +4,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../../store/projectStore';
 import { useTemplateStore } from '../../store/templateStore';
 import { useMergedTemplate } from '../../hooks/useMergedTemplate';
-import type { FreeElement, VideoSequence, SequenceType } from '@shared/types/project.types';
+import type { FreeElement, VideoSequence, SequenceType, CardTextElement } from '@shared/types/project.types';
+import { CARD_TYPES as CARD_TYPES_ARRAY } from '@shared/types/project.types';
 import { generateObjectId } from '@shared/utils/positionUtils';
+
+const CARD_TYPES = new Set(CARD_TYPES_ARRAY);
 
 const PX_PER_SECOND = 8;
 const MIN_DURATION  = 0.5;
@@ -14,7 +17,8 @@ const RULER_H       = 14;
 const SEQ_TRACK_H   = 52;
 const FREE_TRACK_H  = 36;
 const DROP_ZONE_H   = 28;
-const BODY_MAX_H    = RULER_H + DROP_ZONE_H + SEQ_TRACK_H + 4 * FREE_TRACK_H; // cap before vertical scroll
+const CARD_EL_TRACK_H = FREE_TRACK_H; // card sub-element track height
+const BODY_MAX_H    = RULER_H + DROP_ZONE_H + SEQ_TRACK_H + 4 * FREE_TRACK_H + 4 * CARD_EL_TRACK_H;
 const EDGE_ZONE     = 60;   // px from left/right edge to trigger auto-scroll
 const MAX_SCROLL_SPD = 14;  // px per animation frame at full speed
 
@@ -35,6 +39,14 @@ const FREE_EL_META = {
   animation: { bg: 'rgba(168,85,247,0.15)', border: 'rgba(168,85,247,0.5)', textColor: 'rgba(192,132,252,0.9)', icon: '✦'  },
   text:      { bg: 'rgba(234,179,8,0.15)',   border: 'rgba(234,179,8,0.5)',   textColor: 'rgba(253,224,71,0.9)',   icon: 'T'  },
 };
+
+function isCardTextEl(el: any): el is CardTextElement {
+  return el && typeof el.text === 'string' && !('url' in el) && typeof el.x === 'number' && !('type' in el);
+}
+
+function truncateLabel(s: string, max = 10): string {
+  return s.length > max ? s.slice(0, max) + '…' : s;
+}
 
 function formatTime(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -134,6 +146,7 @@ export function TimelineEditor({
   const {
     selectedSequenceId, setSelectedSequenceId, reorderSequences, updateSequence,
     selectedFreeElementId, setSelectedFreeElement, updateFreeElement, addFreeElement, setLayerOrder,
+    moveVideoFreeElementToCard, moveCardElementToVideo,
     project, activeVideoId,
   } = useProjectStore();
   const { template: baseTemplate } = useTemplateStore();
@@ -141,6 +154,18 @@ export function TimelineEditor({
 
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
   const freeElements: FreeElement[] = activeVideo?.freeElements ?? [];
+
+  // Card sub-element data (only when a card sequence is selected)
+  const selectedCardSeq = useMemo(() => {
+    const seq = sequences.find(s => s.id === selectedSequenceId);
+    return seq && CARD_TYPES.has(seq.type) ? seq : null;
+  }, [sequences, selectedSequenceId]);
+  const cardTextElements: CardTextElement[] = selectedCardSeq?.sequenceOverrides?.textElements ?? [];
+  const cardFreeElements: FreeElement[]     = selectedCardSeq?.sequenceOverrides?.freeElements ?? [];
+  const allCardElements = useMemo(
+    () => [...cardTextElements.map(e => ({ ...e, _isText: true })), ...cardFreeElements.map(e => ({ ...e, _isText: false }))],
+    [cardTextElements, cardFreeElements],
+  );
 
   // Effective stacking order (index 0 = top / highest z-index)
   const effectiveLayerOrder = useMemo(() => {
@@ -558,6 +583,29 @@ export function TimelineEditor({
             );
           })}
 
+          {/* Card sub-track label rows — only when a card seq is selected */}
+          {selectedCardSeq && allCardElements.map((el) => {
+            const _isText = el._isText;
+            const label = _isText
+              ? truncateLabel((el as CardTextElement).text ?? 'Text', 14)
+              : truncateLabel((el as FreeElement).type ?? 'element', 14);
+            const icon = _isText ? 'T' : (FREE_EL_META[(el as FreeElement).type]?.icon ?? '⬜');
+            return (
+              <div
+                key={el.id}
+                style={{
+                  height: CARD_EL_TRACK_H, flexShrink: 0,
+                  display: 'flex', alignItems: 'center', gap: 4, paddingLeft: 18,
+                  borderBottom: '1px solid var(--border-subtle)',
+                  background: 'rgba(120,80,220,0.06)',
+                }}
+              >
+                <span style={{ fontSize: 9, color: 'rgba(180,130,255,0.7)', lineHeight: 1, fontWeight: 600 }}>{icon}</span>
+                <span style={{ fontSize: 8, color: 'rgba(200,170,255,0.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1 }}>{label}</span>
+              </div>
+            );
+          })}
+
         </div>
 
         {/* RIGHT: scrollable content column — horizontal + vertical */}
@@ -616,6 +664,13 @@ export function TimelineEditor({
                       setElapsed(getSeekTime(e.clientX));
                       if (isPlaying) setIsPlaying(false);
                     }}
+                    onDragOver={(e) => {
+                      if (e.dataTransfer.types.includes('application/x-card-element')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+                    }}
+                    onDrop={(e) => {
+                      const raw = e.dataTransfer.getData('application/x-card-element');
+                      if (raw) { e.preventDefault(); const d = JSON.parse(raw); moveCardElementToVideo(d.seqId, d.elId, d.isText, d.element, d.cardStartTime, d.cardDuration); }
+                    }}
                   >
                     {sequences.map((seq, i) => {
                       const meta = TYPE_META[seq.type];
@@ -628,8 +683,20 @@ export function TimelineEditor({
                           data-block-id={seq.id}
                           draggable
                           onDragStart={(e) => handleDragStart(e, seq.id)}
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={(e) => { e.stopPropagation(); handleDrop(e, seq.id); }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = e.dataTransfer.types.includes('application/x-free-element') && CARD_TYPES.has(seq.type) ? 'move' : 'copy';
+                          }}
+                          onDrop={(e) => {
+                            e.stopPropagation();
+                            const freeRaw = e.dataTransfer.getData('application/x-free-element');
+                            if (freeRaw && CARD_TYPES.has(seq.type)) {
+                              const { elId } = JSON.parse(freeRaw);
+                              moveVideoFreeElementToCard(elId, seq.id);
+                              return;
+                            }
+                            handleDrop(e, seq.id);
+                          }}
                           onClick={(e) => { e.stopPropagation(); setSelectedFreeElement(null); setSelectedSequenceId(isSelected ? null : seq.id); }}
                           title={`${seq.label ?? meta.label} — ${seq.durationInSeconds}s`}
                           style={{
@@ -684,12 +751,21 @@ export function TimelineEditor({
                     if (isPlaying) setIsPlaying(false);
                   }}
                   onDragOver={(e) => e.preventDefault()}
-                  onDrop={handleMediaDrop}
+                  onDrop={(e) => {
+                    const cardRaw = e.dataTransfer.getData('application/x-card-element');
+                    if (cardRaw) {
+                      e.preventDefault();
+                      const d = JSON.parse(cardRaw);
+                      moveCardElementToVideo(d.seqId, d.elId, d.isText, d.element, d.cardStartTime, d.cardDuration);
+                      return;
+                    }
+                    handleMediaDrop(e);
+                  }}
                 >
                   <div
                     data-free-el-id={el.id}
                     onMouseDown={(e) => handleFreeElBodyMouseDown(e, el.id)}
-                    title={`${el.type === 'image' ? 'Image' : 'Animation'} — ${elDur}s @ ${elStart}s`}
+                    title={`${el.type === 'image' ? 'Image' : el.type} — ${elDur}s @ ${elStart}s`}
                     style={{
                       position: 'absolute', top: 4, left: leftPx, width: widthPx, height: FREE_TRACK_H - 8,
                       background: meta.bg, border: `1px solid ${isSelected ? 'var(--gold-30)' : meta.border}`,
@@ -701,6 +777,24 @@ export function TimelineEditor({
                   >
                     <span style={{ fontSize: 8, color: isSelected ? 'var(--gold-20)' : meta.textColor, pointerEvents: 'none', letterSpacing: '0.04em' }}>{meta.icon}</span>
                     {widthPx > 36 && <span style={{ fontSize: 8, color: isSelected ? 'var(--gold-20)' : meta.textColor, pointerEvents: 'none' }}>{elDur}s</span>}
+                    {/* Drag-to-card handle — separate draggable so it doesn't conflict with mousedown repositioning */}
+                    {widthPx > 28 && (
+                      <div
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('application/x-free-element', JSON.stringify({ elId: el.id }));
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        title="Drag onto a card sequence to move element there"
+                        style={{
+                          position: 'absolute', top: 2, right: 10, width: 10, height: 10,
+                          cursor: 'grab', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          zIndex: 15, opacity: 0.5, fontSize: 8, color: meta.textColor,
+                        }}
+                      >⇱</div>
+                    )}
                     <div onMouseDown={(e) => handleFreeElLeftResize(e, el.id)} onClick={(e) => e.stopPropagation()}
                       style={{ position: 'absolute', left: 0, top: 0, width: 8, height: '100%', cursor: 'col-resize', background: 'linear-gradient(to left, transparent, rgba(255,255,255,0.12))', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       {resizeHandleDots}
@@ -713,6 +807,52 @@ export function TimelineEditor({
                 </div>
               );
             })}
+
+            {/* Card sub-track content rows */}
+            {selectedCardSeq && (() => {
+              const cardIdx = sequences.findIndex(s => s.id === selectedSequenceId);
+              const cardStartPx = (segmentStarts[cardIdx] ?? 0) * PX_PER_SECOND;
+              const cardWidthPx = Math.max(selectedCardSeq.durationInSeconds * PX_PER_SECOND - 2, 20);
+              return allCardElements.map((el) => {
+                const _isText = el._isText;
+                const icon = _isText ? 'T' : (FREE_EL_META[(el as FreeElement).type]?.icon ?? '⬜');
+                const label = _isText
+                  ? truncateLabel((el as CardTextElement).text ?? 'Text', 12)
+                  : truncateLabel((el as FreeElement).type ?? 'element', 12);
+                return (
+                  <div
+                    key={el.id}
+                    style={{ height: CARD_EL_TRACK_H, position: 'relative', borderBottom: '1px solid var(--border-subtle)', background: 'rgba(120,80,220,0.04)' }}
+                  >
+                    <div
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('application/x-card-element', JSON.stringify({
+                          seqId: selectedSequenceId,
+                          elId: el.id,
+                          isText: _isText,
+                          element: el,
+                          cardStartTime: segmentStarts[cardIdx] ?? 0,
+                          cardDuration: selectedCardSeq.durationInSeconds,
+                        }));
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      title={`${_isText ? 'Text' : 'Element'}: ${label}`}
+                      style={{
+                        position: 'absolute', top: 4, left: cardStartPx, width: cardWidthPx, height: CARD_EL_TRACK_H - 8,
+                        background: 'rgba(140,90,255,0.25)', border: '1px solid rgba(180,130,255,0.5)',
+                        borderRadius: 'var(--r-sm)', cursor: 'grab',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, overflow: 'hidden',
+                        userSelect: 'none',
+                      }}
+                    >
+                      <span style={{ fontSize: 9, color: 'rgba(220,190,255,0.9)', pointerEvents: 'none', fontWeight: 600 }}>{icon}</span>
+                      {cardWidthPx > 40 && <span style={{ fontSize: 8, color: 'rgba(200,170,255,0.7)', pointerEvents: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: cardWidthPx - 24 }}>{label}</span>}
+                    </div>
+                  </div>
+                );
+              });
+            })()}
 
             {/* Playhead */}
             <div style={{ position: 'absolute', top: 0, left: playheadX, width: 1, height: '100%', background: 'var(--gold-30)', pointerEvents: 'none', zIndex: 20 }}>

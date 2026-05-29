@@ -170,6 +170,8 @@ export interface ProjectSchema {
   isBuiltIn?: boolean;
   videos: VideoDeliverable[];
   status: 'active' | 'archived';
+  directorBrief?: string;
+  referenceUrls?: string[];
   createdAt: string;
   updatedAt: string;
 }

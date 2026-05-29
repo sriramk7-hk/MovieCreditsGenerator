@@ -31,11 +31,22 @@ Tool selection guidance:
   Use staticTitle for a custom label (e.g. "A Film By") above the live entries.
   Use cardType=opening-card for intro cards (auto-inserted at index 0), cardType=end-card for closing cards (auto-appended last), cardType=card for mid-sequence cards.
   Pass insertAtIndex to place a card at a specific position in the timeline (e.g. "add it as the second segment" → insertAtIndex=1).
+- Use add_scroll_segment to create a new scroll segment with a precise renderManifest.
+  Pass roleNames (array of exact role titles) to include only those roles in the scroll.
+  Pass excludeRoleNames to include all roles EXCEPT the named ones (e.g. roles already in card segments).
+  Omit both to create a full-credits scroll with every role in schema order.
+  Example: "the rest should be a scroll" after adding cards → call add_scroll_segment with
+    excludeRoleNames listing the roles already promoted to cards.
 - Use update_sequence to modify or convert an existing sequence in the timeline.
   Identify by sequenceLabel (preferred) or sequenceType (fallback — finds the first match).
   Use newType to convert a scroll to a card, or change card variants (card/opening-card/end-card).
   When converting to a card type, pass position and optionally roleName/staticTitle to set up text layout.
+  For scroll sequences: pass roleNames to replace the renderManifest entirely, or excludeRoleNames to
+    remove specific roles from the existing manifest (e.g. after moving those roles into card segments).
   Also use update_sequence for: changing duration, backgroundColor, animationType, or rebinding a role.
+- Typical pattern for "first N roles as cards, rest as scroll":
+    1. add_card_segment for each named role (insertAtIndex 0, 1, 2… in order)
+    2. add_scroll_segment with excludeRoleNames=[those same role titles] to fill the rest
 
 Font size guidance:
 - departmentHeader: 52–64px
@@ -100,6 +111,7 @@ export async function runDirectorAgent(params: {
   videoId: string;
   creditId?: string;
   userId?: string;
+  referenceUrls?: string[];
 }): Promise<{
   content: string;
   toolResults: ToolResult[];
@@ -145,8 +157,17 @@ export async function runDirectorAgent(params: {
     ? `${params.contextBlock}\n\n${params.userPrompt}`
     : params.userPrompt;
 
+  const humanMessage = params.referenceUrls?.length
+    ? new HumanMessage({
+        content: [
+          { type: 'text', text: inputText },
+          ...params.referenceUrls.map((url) => ({ type: 'image_url', image_url: { url } })),
+        ],
+      })
+    : new HumanMessage(inputText);
+
   const result = await agent.invoke(
-    { messages: [new HumanMessage(inputText)] },
+    { messages: [humanMessage] },
     config,
   );
 
