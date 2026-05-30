@@ -4,6 +4,7 @@ import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { CardTextElement, FreeElement, ElementOverride, VideoSequence, CARD_TYPES } from '@shared/types/project.types';
 import { CreditsRoll } from './CreditsRoll';
+import { SplitScreenLayout } from './SplitScreenLayout';
 import { GlobalFreeElementLayer } from './GlobalFreeElementLayer';
 import { buildTextEffectStyle } from '@shared/utils/textEffects';
 
@@ -155,7 +156,27 @@ function renderSegment(
     );
   }
 
-  // New free-canvas card type 
+  if (seg.type === 'split-screen') {
+    return (
+      <SplitScreenLayout
+        creditId={overrides.creditId}
+        templateId={overrides.templateId}
+        template={template}
+        totalHeightPx={overrides.totalHeightPx}
+        scrollSpeed={overrides.scrollSpeed || template.layout.scrollSpeed}
+        fps={overrides.fps}
+        departments={departments}
+        departmentOverrides={overrides.departmentOverrides}
+        roleOverrides={overrides.roleOverrides}
+        entryOverrides={overrides.entryOverrides}
+        isSelectiveScroll={seg.isSelectiveScroll}
+        renderManifest={seg.renderManifest}
+        splitScreenConfig={seg.splitScreenConfig}
+      />
+    );
+  }
+
+  // New free-canvas card type
   if (CARD_TYPES_.has(seg.type)) {
     return <CardSegment seg={seg} segFrames={segFrames} template={template} departments={departments} />;
   }

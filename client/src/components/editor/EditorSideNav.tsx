@@ -37,7 +37,7 @@ function SegmentToolsPanel({ onSwitchTab }: { onSwitchTab: (tab: Tab) => void })
   }
 
   const isCard   = CARD_TYPES.has(activeSeq.type);
-  const isScroll = activeSeq.type === 'scroll';
+  const isScroll = activeSeq.type === 'scroll' || activeSeq.type === 'split-screen';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -207,10 +207,11 @@ function CardInnerTools({ onSwitchTab: _ }: { onSwitchTab: (tab: Tab) => void })
 
 function ScrollInnerTools({ onSwitchTab: _ }: { onSwitchTab: (tab: Tab) => void }) {
   const schema = useCreditsStore((s) => s.schema);
-  const { project, activeVideoId, selectedSequenceId, updateSequenceManifest } = useProjectStore();
+  const { project, activeVideoId, selectedSequenceId, updateSequenceManifest, updateSequence } = useProjectStore();
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
   const activeSeq = activeVideo?.sequences?.find(s => s.id === selectedSequenceId);
-  const isScrollActive = activeSeq?.type === 'scroll';
+  const isScrollActive = activeSeq?.type === 'scroll' || activeSeq?.type === 'split-screen';
+  const isSplitScreen = activeSeq?.type === 'split-screen';
 
   const [selectedRoleId, setSelectedRoleId] = useState('');
   const [showRolePicker, setShowRolePicker] = useState(false);
@@ -341,6 +342,33 @@ function ScrollInnerTools({ onSwitchTab: _ }: { onSwitchTab: (tab: Tab) => void 
       <span style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 2 }}>
         Tip: drag items directly onto the canvas — they go to the manifest automatically.
       </span>
+
+      {/* Divider */}
+      <div style={{ borderTop: '1px solid var(--border-subtle)', marginTop: 4 }} />
+
+      <p style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 2 }}>
+        Layout
+      </p>
+
+      <button
+        style={{
+          ...btnStyle,
+          background: isSplitScreen ? 'var(--gold-glow)' : 'var(--bg-elevated)',
+          color: isSplitScreen ? 'var(--gold-20)' : 'var(--text-primary)',
+          border: `1px solid ${isSplitScreen ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
+        }}
+        onClick={() => {
+          if (!selectedSequenceId) return;
+          if (isSplitScreen) {
+            updateSequence(selectedSequenceId, { type: 'scroll', splitScreenConfig: undefined });
+          } else {
+            updateSequence(selectedSequenceId, { type: 'split-screen', splitScreenConfig: { position: 'right', brollRatio: 0.5 } });
+          }
+        }}
+        title={isSplitScreen ? 'Disable split-screen layout' : 'Enable split-screen layout'}
+      >
+        {isSplitScreen ? '⊠ Split Screen (on)' : '⊡ Split Screen'}
+      </button>
     </div>
   );
 }

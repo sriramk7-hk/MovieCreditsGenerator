@@ -6,8 +6,9 @@ import type { TemplateObject } from '../../types/template.types';
 import type { VideoSequence } from '@shared/types/project.types';
 import { CARD_TYPES as CAD_TY } from '@shared/types/project.types';
 import type { OverrideMap } from '@shared/utils/resolveOverride';
-import { ScrollPreview, ManifestScrollContent } from './ScrollPreview';
+import { ScrollContentPreview } from './ScrollPreview';
 import { CardSequencePreview } from './CardSequencePreview';
+import { SplitScreenPreview } from './SplitScreenPreview';
 
 const CARD_TYPES = new Set(CAD_TY);
 
@@ -92,30 +93,41 @@ export function SequencePreview({
   if (seq.type === 'scroll') {
     const currentY = segElapsed * template.layout.scrollSpeed;
     const columns = template.layout.columns;
-
-    // Manifest mode: render only the listed items (or empty-state placeholder)
-    if (seq.renderManifest !== undefined) {
-      return (
-        <ManifestScrollContent
-          schema={schema}
-          template={template}
-          currentY={currentY}
-          renderManifest={seq.renderManifest}
-          overrideMap={overrideMap}
-          columns={columns}
-          selectedItem={selectedItem}
-          onItemSelect={onItemSelect}
-        />
-      );
-    }
-
     return (
-      <ScrollPreview
+      <ScrollContentPreview
         schema={schema}
         template={template}
         currentY={currentY}
         columns={columns}
         overrideMap={overrideMap}
+        renderManifest={seq.renderManifest}
+        scale={scale}
+        canvasRef={canvasRef}
+        selectedItem={selectedItem}
+        onImageDrag={onImageDrag}
+        onItemSelect={onItemSelect}
+        onRoleReorder={onRoleReorder}
+        onRoleMakeInline={onRoleMakeInline}
+        onRoleToggleLayout={onRoleToggleLayout}
+        onAddScrollTextBlock={onAddScrollTextBlock}
+        onAddEntryTextBlock={onAddEntryTextBlock}
+      />
+    );
+  }
+
+  if (seq.type === 'split-screen') {
+    const currentY = segElapsed * template.layout.scrollSpeed;
+    const columns = template.layout.columns;
+    return (
+      <SplitScreenPreview
+        schema={schema}
+        template={template}
+        currentY={currentY}
+        columns={columns}
+        elapsed={segElapsed}
+        overrideMap={overrideMap}
+        splitScreenConfig={seq.splitScreenConfig}
+        renderManifest={seq.renderManifest}
         scale={scale}
         canvasRef={canvasRef}
         selectedItem={selectedItem}

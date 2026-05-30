@@ -107,7 +107,7 @@ const VideoSequenceSchema = new Schema(
     id: { type: String, required: true },
     type: {
       type: String,
-      enum: ['card', 'opening-card', 'name-card', 'scroll', 'end-card'],
+      enum: ['card', 'opening-card', 'name-card', 'scroll', 'end-card', 'split-screen'],
       required: true,
     },
     durationInSeconds: { type: Number, required: true, min: 0.5 },
@@ -130,6 +130,10 @@ const VideoSequenceSchema = new Schema(
         imageOpacity: Number,
       },
     ],
+    splitScreenConfig: {
+      position: { type: String, enum: ['left', 'right', 'top', 'bottom'] },
+      brollRatio: { type: Number, min: 0.2, max: 0.8 },
+    },
   },
   { _id: false }
 );

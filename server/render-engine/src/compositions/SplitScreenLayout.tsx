@@ -4,7 +4,7 @@ import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { CreditsRoll } from './CreditsRoll';
 import { HorizontalTicker } from '../components/HorizontalTicker';
-import { ElementOverride } from '@shared/types/project.types';
+import { ElementOverride, ManifestItem, SplitScreenConfig } from '@shared/types/project.types';
 
 export interface SplitScreenProps {
   creditId: string;
@@ -17,13 +17,16 @@ export interface SplitScreenProps {
   departmentOverrides?: ElementOverride[];
   roleOverrides?: ElementOverride[];
   entryOverrides?: ElementOverride[];
+  isSelectiveScroll?: boolean;
+  renderManifest?: ManifestItem[];
+  splitScreenConfig?: SplitScreenConfig;
 }
 
 export const SplitScreenLayout: React.FC<SplitScreenProps> = (props) => {
   const { template, scrollSpeed, departments } = props;
-  
-  const position = template.layout.splitPosition || 'right';
-  const ratio = template.layout.splitRatio || 0.5;
+
+  const position = props.splitScreenConfig?.position ?? (template.layout as any).splitPosition ?? 'right';
+  const ratio = props.splitScreenConfig?.brollRatio ?? (template.layout as any).splitRatio ?? 0.5;
 
   const isHorizontal = position === 'top' || position === 'bottom';
   const visualFlex = ratio;
@@ -67,16 +70,29 @@ export const SplitScreenLayout: React.FC<SplitScreenProps> = (props) => {
           height: isHorizontal ? 'auto' : '100%',
       }}>
         {isHorizontal ? (
-           <HorizontalTicker 
-              departments={departments} 
-              template={template} 
+           <HorizontalTicker
+              departments={departments}
+              template={template}
               scrollSpeed={scrollSpeed * 2}
               departmentOverrides={props.departmentOverrides}
               roleOverrides={props.roleOverrides}
               entryOverrides={props.entryOverrides}
             />
         ) : (
-           <CreditsRoll {...props} />
+           <CreditsRoll
+              creditId={props.creditId}
+              templateId={props.templateId}
+              template={template}
+              totalHeightPx={props.totalHeightPx}
+              scrollSpeed={scrollSpeed}
+              fps={props.fps}
+              departments={departments}
+              departmentOverrides={props.departmentOverrides}
+              roleOverrides={props.roleOverrides}
+              entryOverrides={props.entryOverrides}
+              isSelectiveScroll={props.isSelectiveScroll}
+              renderManifest={props.renderManifest}
+            />
         )}
         
         {/* Subtle vignette for the credits side */}

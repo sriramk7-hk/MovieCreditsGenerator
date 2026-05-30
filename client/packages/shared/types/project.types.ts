@@ -1,6 +1,6 @@
 import { TemplateObject } from './template.types';
 
-export type SequenceType = 'card' | 'opening-card' | 'name-card' | 'scroll' | 'end-card';
+export type SequenceType = 'card' | 'opening-card' | 'name-card' | 'scroll' | 'end-card' | 'split-screen';
 
 export const FONT_WEIGHT = [100, 200, 300, 400, 500, 600, 700, 800, 900]
 
@@ -67,6 +67,11 @@ export interface ManifestItem {
   imageOpacity?: number;
 }
 
+export interface SplitScreenConfig {
+  position: 'left' | 'right' | 'top' | 'bottom';
+  brollRatio: number; // fraction of screen for b-roll panel, 0.2–0.8
+}
+
 export interface VideoSequence {
   id: string;
   type: SequenceType;
@@ -76,6 +81,7 @@ export interface VideoSequence {
   sequenceOverrides?: SequenceCardStyle;
   isSelectiveScroll?: boolean;
   renderManifest?: ManifestItem[];
+  splitScreenConfig?: SplitScreenConfig;
 }
 
 // Standalone element placed freely, not tied to any credit entry.

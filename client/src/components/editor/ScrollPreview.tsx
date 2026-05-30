@@ -834,3 +834,66 @@ export function ScrollPreview({
     </>
   );
 }
+
+// ── ScrollContentPreview ──────────────────────────────────────────────────────
+// Unified component: switches between ManifestScrollContent (when renderManifest
+// is defined) and ScrollPreview (full schema mode). Use this everywhere instead
+// of branching between the two manually.
+
+export interface ScrollContentPreviewProps {
+  schema: CreditSchema;
+  template: TemplateObject;
+  currentY: number;
+  columns: number;
+  overrideMap: OverrideMap;
+  renderManifest?: ManifestItem[];
+  scale?: number;
+  canvasRef?: React.RefObject<HTMLDivElement | null>;
+  selectedItem?: SelectedItem;
+  onImageDrag?: (entryId: string, offsetX: number, offsetY: number) => void;
+  onItemSelect?: (item: SelectedItem) => void;
+  onRoleReorder?: (draggedId: string, targetId: string, position: 'before' | 'after') => void;
+  onRoleMakeInline?: (roleId: string) => void;
+  onRoleToggleLayout?: (roleId: string) => void;
+  onAddScrollTextBlock?: (deptId: string, afterIndex: number) => void;
+  onAddEntryTextBlock?: (roleId: string, afterIndex: number) => void;
+}
+
+export function ScrollContentPreview(props: ScrollContentPreviewProps) {
+  const dummyCanvasRef = useRef<HTMLDivElement>(null);
+
+  if (props.renderManifest !== undefined) {
+    return (
+      <ManifestScrollContent
+        schema={props.schema}
+        template={props.template}
+        currentY={props.currentY}
+        renderManifest={props.renderManifest}
+        overrideMap={props.overrideMap}
+        columns={props.columns}
+        selectedItem={props.selectedItem}
+        onItemSelect={props.onItemSelect}
+      />
+    );
+  }
+
+  return (
+    <ScrollPreview
+      schema={props.schema}
+      template={props.template}
+      currentY={props.currentY}
+      columns={props.columns}
+      overrideMap={props.overrideMap}
+      scale={props.scale ?? 1}
+      canvasRef={props.canvasRef ?? dummyCanvasRef}
+      selectedItem={props.selectedItem}
+      onImageDrag={props.onImageDrag}
+      onItemSelect={props.onItemSelect}
+      onRoleReorder={props.onRoleReorder}
+      onRoleMakeInline={props.onRoleMakeInline}
+      onRoleToggleLayout={props.onRoleToggleLayout}
+      onAddScrollTextBlock={props.onAddScrollTextBlock}
+      onAddEntryTextBlock={props.onAddEntryTextBlock}
+    />
+  );
+}

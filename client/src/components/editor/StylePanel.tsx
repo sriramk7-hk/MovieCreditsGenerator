@@ -15,6 +15,7 @@ import type { ManifestItem } from '@shared/types/project.types';
 // Modular Settings Components
 import { ScrollSettings } from './settings/ScrollSettings';
 import { SpacingSettings } from './settings/SpacingSettings';
+import { SplitScreenSettings } from './settings/SplitScreenSettings';
 import { ColorField, NumberField } from './settings/sharedControls';
 const GOOGLE_FONTS = ALL_FONT_NAMES;
 
@@ -29,9 +30,10 @@ export function StylePanel() {
   const schema = useCreditsStore((s) => s.schema);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
 
-  const { project, activeVideoId, updateTemplateModifications, setElementOverride, clearElementOverride, updateSequence, updateSequenceManifest } = useProjectStore();
+  const { project, activeVideoId, selectedSequenceId, updateTemplateModifications, setElementOverride, clearElementOverride, updateSequence, updateSequenceManifest } = useProjectStore();
 
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
+  const activeSeq = activeVideo?.sequences?.find(s => s.id === selectedSequenceId);
 
   // Derive active selection context
   const activeSelection = useMemo(() => {
@@ -485,6 +487,42 @@ export function StylePanel() {
           A → Z  Sort All Entries Alphabetically
         </Button>
       </div>
+
+      {/* Split Screen Settings — shown when the selected sequence uses split-screen layout */}
+      {activeSeq?.type === 'split-screen' && (
+        <>
+          <p className="section-label" style={{ marginBottom: 12 }}>Split Screen</p>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+            <SplitScreenSettings
+              currentLayout={{
+                ...currentLayout,
+                splitPosition: activeSeq.splitScreenConfig?.position ?? 'right',
+                splitRatio: activeSeq.splitScreenConfig?.brollRatio ?? 0.5,
+              } as any}
+              updateLayout={(newLayout) => {
+                if (!activeSeq.id) return;
+                updateSequence(activeSeq.id, {
+                  splitScreenConfig: {
+                    position: (newLayout as any).splitPosition ?? 'right',
+                    brollRatio: (newLayout as any).splitRatio ?? 0.5,
+                  },
+                });
+              }}
+            />
+            <Button
+              size="sm"
+              variant="secondary"
+              style={{ width: '100%', marginTop: 16, fontSize: 11 }}
+              onClick={() => {
+                if (!activeSeq.id) return;
+                updateSequence(activeSeq.id, { type: 'scroll', splitScreenConfig: undefined });
+              }}
+            >
+              ← Back to Scroll
+            </Button>
+          </div>
+        </>
+      )}
 
       {/* Template Modifications Section (Project Level) */}
       <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>

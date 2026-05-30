@@ -28,10 +28,11 @@ const TYPE_META: Record<SequenceType, { bg: string; border: string; label: strin
   'name-card':    { bg: 'rgba(168,85,247,0.08)',  border: 'rgba(168,85,247,0.3)',   label: 'Name',    textColor: 'rgba(192,132,252,0.9)' },
   'scroll':       { bg: 'rgba(255,255,255,0.04)', border: 'rgba(255,255,255,0.1)',  label: 'Roll',    textColor: 'var(--text-primary)' },
   'end-card':     { bg: 'rgba(20,184,166,0.08)',  border: 'rgba(20,184,166,0.25)', label: 'End',     textColor: 'rgba(94,234,212,0.85)' },
+  'split-screen': { bg: 'rgba(56,189,248,0.08)',  border: 'rgba(56,189,248,0.25)', label: 'Split',   textColor: 'rgba(125,211,252,0.9)' },
 };
 
 const DEFAULT_DURATIONS: Record<SequenceType, number> = {
-  'card': 5, 'opening-card': 5, 'name-card': 4, 'scroll': 60, 'end-card': 5,
+  'card': 5, 'opening-card': 5, 'name-card': 4, 'scroll': 60, 'end-card': 5, 'split-screen': 60,
 };
 
 const FREE_EL_META = {
@@ -146,6 +147,7 @@ export function TimelineEditor({
   const {
     selectedSequenceId, setSelectedSequenceId, reorderSequences, updateSequence,
     selectedFreeElementId, setSelectedFreeElement, updateFreeElement, addFreeElement, setLayerOrder,
+    selectedCardElementId, setSelectedCardElementId,
     moveVideoFreeElementToCard, moveCardElementToVideo,
     project, activeVideoId,
   } = useProjectStore();
@@ -553,6 +555,7 @@ export function TimelineEditor({
             return (
               <div
                 key={el.id}
+                onClick={() => { setSelectedFreeElement(isSelectedEl ? null : el.id); setSelectedSequenceId(null); setSelectedCardElementId(null); }}
                 style={{
                   height: FREE_TRACK_H, flexShrink: 0,
                   display: 'flex', alignItems: 'center', gap: 4, paddingLeft: 6,
@@ -562,11 +565,12 @@ export function TimelineEditor({
                   position: 'relative',
                   background: isSelectedEl ? 'rgba(255,215,0,0.04)' : 'transparent',
                   transition: 'opacity 0.12s',
+                  cursor: 'pointer',
                 }}
               >
                 {dropIdx === visualIdx && <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: 'var(--gold-30)', zIndex: 10 }} />}
                 <span
-                  onMouseDown={(e) => handleTrackMouseDown(e, el.id)}
+                  onMouseDown={(e) => { e.stopPropagation(); handleTrackMouseDown(e, el.id); }}
                   title="Drag to reorder layer"
                   style={{ cursor: 'grab', fontSize: 10, color: 'rgba(255,255,255,0.25)', userSelect: 'none', lineHeight: 1 }}
                 >⠿</span>
@@ -590,18 +594,22 @@ export function TimelineEditor({
               ? truncateLabel((el as CardTextElement).text ?? 'Text', 14)
               : truncateLabel((el as FreeElement).type ?? 'element', 14);
             const icon = _isText ? 'T' : (FREE_EL_META[(el as FreeElement).type]?.icon ?? '⬜');
+            const isCardElSelected = selectedCardElementId === el.id;
             return (
               <div
                 key={el.id}
+                onClick={() => { setSelectedCardElementId(isCardElSelected ? null : el.id); setSelectedFreeElement(null); }}
                 style={{
                   height: CARD_EL_TRACK_H, flexShrink: 0,
                   display: 'flex', alignItems: 'center', gap: 4, paddingLeft: 18,
                   borderBottom: '1px solid var(--border-subtle)',
-                  background: 'rgba(120,80,220,0.06)',
+                  borderLeft: isCardElSelected ? '2px solid rgba(168,85,247,0.8)' : '2px solid transparent',
+                  background: isCardElSelected ? 'rgba(120,80,220,0.15)' : 'rgba(120,80,220,0.06)',
+                  cursor: 'pointer',
                 }}
               >
-                <span style={{ fontSize: 9, color: 'rgba(180,130,255,0.7)', lineHeight: 1, fontWeight: 600 }}>{icon}</span>
-                <span style={{ fontSize: 8, color: 'rgba(200,170,255,0.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1 }}>{label}</span>
+                <span style={{ fontSize: 9, color: isCardElSelected ? 'rgba(220,180,255,1)' : 'rgba(180,130,255,0.7)', lineHeight: 1, fontWeight: 600 }}>{icon}</span>
+                <span style={{ fontSize: 8, color: isCardElSelected ? 'rgba(220,180,255,0.9)' : 'rgba(200,170,255,0.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1 }}>{label}</span>
               </div>
             );
           })}
@@ -819,13 +827,20 @@ export function TimelineEditor({
                 const label = _isText
                   ? truncateLabel((el as CardTextElement).text ?? 'Text', 12)
                   : truncateLabel((el as FreeElement).type ?? 'element', 12);
+                const isCardElSelected = selectedCardElementId === el.id;
                 return (
                   <div
                     key={el.id}
-                    style={{ height: CARD_EL_TRACK_H, position: 'relative', borderBottom: '1px solid var(--border-subtle)', background: 'rgba(120,80,220,0.04)' }}
+                    style={{ height: CARD_EL_TRACK_H, position: 'relative', borderBottom: '1px solid var(--border-subtle)', background: isCardElSelected ? 'rgba(120,80,220,0.12)' : 'rgba(120,80,220,0.04)' }}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[data-card-el-id]')) return;
+                      setElapsed(getSeekTime(e.clientX));
+                    }}
                   >
                     <div
+                      data-card-el-id={el.id}
                       draggable
+                      onClick={(e) => { e.stopPropagation(); setSelectedCardElementId(isCardElSelected ? null : el.id); setSelectedFreeElement(null); }}
                       onDragStart={(e) => {
                         e.dataTransfer.setData('application/x-card-element', JSON.stringify({
                           seqId: selectedSequenceId,
@@ -840,14 +855,16 @@ export function TimelineEditor({
                       title={`${_isText ? 'Text' : 'Element'}: ${label}`}
                       style={{
                         position: 'absolute', top: 4, left: cardStartPx, width: cardWidthPx, height: CARD_EL_TRACK_H - 8,
-                        background: 'rgba(140,90,255,0.25)', border: '1px solid rgba(180,130,255,0.5)',
-                        borderRadius: 'var(--r-sm)', cursor: 'grab',
+                        background: isCardElSelected ? 'rgba(168,85,247,0.35)' : 'rgba(140,90,255,0.25)',
+                        border: `1px solid ${isCardElSelected ? 'var(--gold-30)' : 'rgba(180,130,255,0.5)'}`,
+                        borderRadius: 'var(--r-sm)', cursor: 'pointer',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, overflow: 'hidden',
+                        boxShadow: isCardElSelected ? '0 0 0 2px var(--gold-40)' : 'none',
                         userSelect: 'none',
                       }}
                     >
-                      <span style={{ fontSize: 9, color: 'rgba(220,190,255,0.9)', pointerEvents: 'none', fontWeight: 600 }}>{icon}</span>
-                      {cardWidthPx > 40 && <span style={{ fontSize: 8, color: 'rgba(200,170,255,0.7)', pointerEvents: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: cardWidthPx - 24 }}>{label}</span>}
+                      <span style={{ fontSize: 9, color: isCardElSelected ? 'var(--gold-20)' : 'rgba(220,190,255,0.9)', pointerEvents: 'none', fontWeight: 600 }}>{icon}</span>
+                      {cardWidthPx > 40 && <span style={{ fontSize: 8, color: isCardElSelected ? 'var(--gold-20)' : 'rgba(200,170,255,0.7)', pointerEvents: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: cardWidthPx - 24 }}>{label}</span>}
                     </div>
                   </div>
                 );

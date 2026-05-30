@@ -20,7 +20,7 @@ export function SplitScreenSettings({ currentLayout, updateLayout }: SplitScreen
       <div style={{ marginBottom: 16 }}>
         <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8 }}>Credits Position</p>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-          {(['left', 'right', 'top', 'bottom'] as const).map((pos) => (
+          {(['left', 'right'] as const).map((pos) => (
             <Button 
               key={pos} 
               size="sm" 
