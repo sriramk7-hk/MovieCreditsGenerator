@@ -19,6 +19,7 @@ import morgan from 'morgan';
 // ---- App Setup ----
 const app = express();
 const httpServer = createServer(app);
+app.set('trust proxy', 1);
 
 const CLIENT_URL: string = process.env.CLIENT_URL ?? 'http://localhost:3000';
 const PORT = process.env.SERVER_PORT;

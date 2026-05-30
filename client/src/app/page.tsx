@@ -43,9 +43,9 @@ function Nav() {
           background: 'none', border: 'none', cursor: 'pointer', padding: 0,
         }}
       >
-        <img src="/assets/crewlist-logo.png" alt="CrewList" style={{ width: 30, height: 30, objectFit: 'contain' }} />
+        <img src="/assets/crewlist-logo.png" alt="CineQList" style={{ width: 30, height: 30, objectFit: 'contain' }} />
         <span style={{ fontSize: 17, fontWeight: 600, color: '#fff', letterSpacing: '-0.01em' }}>
-          CrewList
+          CineQList
         </span>
       </button>
 

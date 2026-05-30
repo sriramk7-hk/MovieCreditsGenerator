@@ -3,7 +3,7 @@
 import React from 'react';
 import {
   LogOut, Settings, BarChart2, Bell, CreditCard,
-  Film, SlidersHorizontal, ChevronRight, Trash2,
+  Film, SlidersHorizontal, Trash2,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from '@/lib/auth-client';
@@ -52,15 +52,13 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
 function StatBar({
   label, used, max, unit = '', color = '#4ade80',
 }: { label: string; used: number; max: number; unit?: string; color?: string }) {
-  const unlimited = max >= 999;
+  const unlimited = max >= 1_000_000;
   const pct = unlimited ? 0 : Math.min(100, (used / max) * 100);
   const barColor = pct > 80 ? 'var(--error)' : color;
   const fmtVal = (v: number) =>
-    unit === 'k'  ? `${(v / 1000).toFixed(v >= 1000 ? 0 : 1)}k`
-    : unit === 'GB' ? `${v.toFixed(2)} GB`
-    : String(v);
+    unit === 'GB' ? `${v.toFixed(2)} GB` : String(v);
   const usedFmt = fmtVal(used);
-  const maxFmt  = unit === 'GB' ? `${max} GB` : unit === 'k' ? `${(max / 1000).toFixed(max >= 1000 ? 0 : 1)}k` : String(max);
+  const maxFmt  = unit === 'GB' ? `${max} GB` : String(max);
 
   return (
     <div className="flex flex-col gap-2 !p-4 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
@@ -144,15 +142,17 @@ function SettingsTab({ user, onSignOut }: { user: any; onSignOut: () => void }) 
             <Toggle checked={emailNotifs} onChange={setEmailNotifs} />
           </div> */}
 
-          {/* Billing & Plan */}
-          <button className="flex items-center gap-3 w-full !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-card)] transition-all text-left cursor-pointer">
+          {/* Billing & Plan — Stripe not yet integrated */}
+          <div className="flex items-center gap-3 !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
             <CreditCard className="size-4 text-[var(--text-muted)] shrink-0" />
             <div className="flex flex-col gap-0.5 flex-1">
               <span className="text-sm text-[var(--text-primary)]">Billing & Plan</span>
               <span className="text-xs text-[var(--text-secondary)]">{planLabel}</span>
             </div>
-            <ChevronRight className="size-4 text-[var(--text-muted)]" />
-          </button>
+            <span className="text-[10px] font-semibold !px-2 !py-0.5 rounded-full border" style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}>
+              Coming soon
+            </span>
+          </div>
 
           {/* Default template */}
           {/* <button className="flex items-center gap-3 w-full !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-card)] transition-all text-left cursor-pointer">
@@ -196,14 +196,16 @@ function SettingsTab({ user, onSignOut }: { user: any; onSignOut: () => void }) 
   );
 }
 
-function UsageTab({ user, onViewPlans }: { user: any; onViewPlans: () => void }) {
+function UsageTab({ user }: { user: any }) {
   const plan = (user?.plan as string) ?? 'free';
   const isPro = plan === 'pro';
   const meta = getPlanMeta(plan);
 
-  const rendersUsed   = (user?.rendersUsed       as number) ?? 0;
-  const aiUsed        = (user?.aiCreditsUsed      as number) ?? 0;
-  const storageUsed   = (user?.storageUsedGb      as number) ?? 0;
+  const rendersUsed    = (user?.rendersUsed    as number) ?? 0;
+  const aiTokensUsed   = (user?.aiCreditsUsed  as number) ?? 0;
+  const aiCreditsUsed  = Math.floor(aiTokensUsed / 1000);
+  const aiCreditsMax   = Math.floor(meta.monthlyAiCredits / 1000);
+  const storageUsed    = (user?.storageUsedGb  as number) ?? 0;
   const [projectCount, setProjectCount] = React.useState<number>(0);
 
   React.useEffect(() => {
@@ -211,12 +213,6 @@ function UsageTab({ user, onViewPlans }: { user: any; onViewPlans: () => void })
       .then((d: any) => setProjectCount((d.projects as unknown[]).length))
       .catch(() => {});
   }, []);
-
-  const MOCK_INVOICES = [
-    { month: 'May 2026', tier: meta.badge, amount: '$0.00' },
-    { month: 'Apr 2026', tier: meta.badge, amount: '$0.00' },
-    { month: 'Mar 2026', tier: meta.badge, amount: '$0.00' },
-  ];
 
   return (
     <div className="flex flex-col gap-5">
@@ -241,16 +237,12 @@ function UsageTab({ user, onViewPlans }: { user: any; onViewPlans: () => void })
           </div>
           <p className="text-xs text-[var(--text-secondary)] !mb-3">{meta.desc}</p>
           {!isPro && (
-            <button
-              onClick={onViewPlans}
-              className="w-full !py-2.5 text-sm font-semibold rounded-[var(--r-md)] transition-all hover:opacity-90 active:scale-[0.98]"
-              style={{
-                background: 'linear-gradient(135deg, var(--gold-40), var(--gold-30))',
-                color: '#07070F',
-              }}
+            <div
+              className="w-full !py-2.5 text-sm font-semibold text-center rounded-[var(--r-md)] border select-none"
+              style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)', opacity: 0.6, cursor: 'not-allowed' }}
             >
-              View Plans · Upgrade
-            </button>
+              Paid plans coming soon
+            </div>
           )}
         </div>
       </section>
@@ -264,34 +256,10 @@ function UsageTab({ user, onViewPlans }: { user: any; onViewPlans: () => void })
           <StatBar label="Projects"            used={projectCount} max={meta.maxProjects}    color="#4ade80" />
           <StatBar label="Renders this month"  used={rendersUsed}  max={meta.monthlyRenders} color="#4ade80" />
           <StatBar label="Storage used"        used={storageUsed}  max={meta.storageLimitGb} color="#4ade80" unit="GB" />
-          <StatBar label="AI tokens (Gemini)"  used={aiUsed}       max={meta.monthlyAiCredits} color="var(--gold-30)" unit="k" />
+          <StatBar label="AI credits"           used={aiCreditsUsed} max={aiCreditsMax}          color="var(--gold-30)" />
         </div>
       </section>
 
-      {/* RECENT INVOICES */}
-      <section>
-        <h3 className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.12em] !mb-3">
-          Recent Invoices
-        </h3>
-        <div className="rounded-[var(--r-lg)] border border-[var(--border-subtle)] overflow-hidden">
-          {MOCK_INVOICES.map((inv, i) => (
-            <div
-              key={inv.month}
-              className="flex items-center justify-between !px-4 !py-3 text-sm"
-              style={{
-                borderBottom: i < MOCK_INVOICES.length - 1 ? '1px solid var(--border-subtle)' : 'none',
-                background: 'var(--bg-elevated)',
-              }}
-            >
-              <span className="text-[var(--text-primary)] font-medium">{inv.month}</span>
-              <div className="flex items-center gap-4">
-                <span className="text-xs text-[var(--text-muted)] capitalize">{inv.tier.toLowerCase().replace('_', ' ')}</span>
-                <span className="text-sm font-semibold text-[var(--text-primary)]">{inv.amount}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
@@ -373,7 +341,7 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
               <SettingsTab user={user} onSignOut={handleSignOut} />
             </TabsContent>
             <TabsContent value="usage" className="!m-0 !px-6 !py-5">
-              <UsageTab user={user} onViewPlans={() => { onOpenChange(false); router.push('/plans'); }} />
+              <UsageTab user={user} />
             </TabsContent>
           </div>
         </Tabs>

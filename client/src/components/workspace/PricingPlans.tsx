@@ -6,7 +6,6 @@ import { PLANS_CONFIG, type PlanConfig } from '@shared/config/plans.config';
 
 interface PricingPlansProps {
   currentPlan?: string;
-  onUpgrade?: (plan: 'basic' | 'pro') => void;
 }
 
 interface PlanCardProps {
@@ -14,10 +13,9 @@ interface PlanCardProps {
   config: PlanConfig;
   isCurrent: boolean;
   isPopular: boolean;
-  onUpgrade?: () => void;
 }
 
-function PlanCard({ planKey, config, isCurrent, isPopular, onUpgrade }: PlanCardProps) {
+function PlanCard({ planKey, config, isCurrent, isPopular }: PlanCardProps) {
   const isHighlighted = isPopular;
 
   return (
@@ -114,24 +112,12 @@ function PlanCard({ planKey, config, isCurrent, isPopular, onUpgrade }: PlanCard
               Current Plan
             </div>
           ) : (
-            <button
-              onClick={onUpgrade}
-              className="w-full !py-2.5 text-sm font-semibold rounded-[var(--r-md)] transition-all hover:opacity-90 active:scale-[0.98]"
-              style={
-                isHighlighted
-                  ? {
-                      background: 'linear-gradient(135deg, var(--gold-40), var(--gold-30))',
-                      color: '#07070F',
-                    }
-                  : {
-                      background: 'var(--bg-canvas)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--border-default)',
-                    }
-              }
+            <div
+              className="w-full !py-2.5 text-sm font-semibold text-center rounded-[var(--r-md)] border select-none"
+              style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)', opacity: 0.55, cursor: 'not-allowed' }}
             >
-              {planKey === 'basic' ? 'Upgrade to Basic' : `Upgrade to Pro`}
-            </button>
+              Coming Soon
+            </div>
           )}
         </div>
       </div>
@@ -139,7 +125,7 @@ function PlanCard({ planKey, config, isCurrent, isPopular, onUpgrade }: PlanCard
   );
 }
 
-export function PricingPlans({ currentPlan = 'free', onUpgrade }: PricingPlansProps) {
+export function PricingPlans({ currentPlan = 'free' }: PricingPlansProps) {
   const planEntries = (Object.entries(PLANS_CONFIG) as Array<['free' | 'basic' | 'pro', PlanConfig]>);
 
   return (
@@ -150,10 +136,10 @@ export function PricingPlans({ currentPlan = 'free', onUpgrade }: PricingPlansPr
           className="text-2xl font-extrabold tracking-tight"
           style={{ fontFamily: 'Cinzel, serif', color: 'var(--text-primary)' }}
         >
-          Choose Your Plan
+          Plans
         </h2>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Upgrade anytime. Downgrade or cancel whenever you want.
+          Paid plans coming soon. You are on the free plan during our beta.
         </p>
       </div>
 
@@ -166,15 +152,14 @@ export function PricingPlans({ currentPlan = 'free', onUpgrade }: PricingPlansPr
             config={config}
             isCurrent={currentPlan === key}
             isPopular={key === 'pro'}
-            onUpgrade={key !== 'free' ? () => onUpgrade?.(key) : undefined}
           />
         ))}
       </div>
 
       {/* Footer note */}
       <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>
-        All plans include SSL, automatic backups, and 24/7 infrastructure monitoring.
-        Prices in USD. Cancel anytime.
+        All plans will include SSL, automatic backups, and 24/7 infrastructure monitoring.
+        Prices in USD.
       </p>
     </div>
   );

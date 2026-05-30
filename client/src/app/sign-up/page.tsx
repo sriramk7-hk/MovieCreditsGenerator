@@ -43,7 +43,7 @@ export default function SignUpPage() {
     <AuthLayout
       mode="sign-up"
       title="Create account"
-      subtitle="Join CrewList · 10 free renders, no card."
+      subtitle="Join CineQList · 10 free renders, no card."
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <SocialAuthButtons mode="sign-up" callbackURL="/projects" />

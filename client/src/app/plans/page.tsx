@@ -11,18 +11,6 @@ export default function PlansPage() {
   const { data: session } = useSession();
   const currentPlan = (session?.user as any)?.plan ?? 'free';
 
-  async function handleUpgrade(plan: 'basic' | 'pro') {
-    // TODO: wire to Stripe checkout when keys are configured
-    // const res = await fetch(`${process.env.NEXT_PUBLIC_SERVER_URL}/api/billing/checkout`, {
-    //   method: 'POST', credentials: 'include', body: JSON.stringify({ plan }),
-    //   headers: { 'Content-Type': 'application/json' },
-    // });
-    // const json = await res.json();
-    // if (json.data?.url) window.location.href = json.data.url;
-    void plan;
-    alert('Stripe billing coming soon. Configure STRIPE_SECRET_KEY to enable.');
-  }
-
   return (
     <div style={{ display: 'flex', height: '100vh', background: 'var(--bg-canvas)', overflow: 'hidden' }}>
       <WorkspaceSideNav />
@@ -37,7 +25,7 @@ export default function PlansPage() {
             ← Back
           </button>
 
-          <PricingPlans currentPlan={currentPlan} onUpgrade={handleUpgrade} />
+          <PricingPlans currentPlan={currentPlan} />
         </div>
       </main>
     </div>

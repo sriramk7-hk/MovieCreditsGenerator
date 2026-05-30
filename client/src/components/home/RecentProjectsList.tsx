@@ -57,7 +57,7 @@ const RecentProjectsList = ({ projects, isLoading }: RecentProjectsListProps) =>
                                     {/* Credits preview */}
                                     <div style={{ textAlign: 'center', padding: '0 30px' }}>
                                         <p style={{ color: 'var(--gold-30)', fontSize: 12, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase' }}>
-                                            CrewList
+                                            CineQList
                                         </p>
                                         <p style={{ color: '#fff', fontSize: 14, fontWeight: 600, marginTop: 4, opacity: 0.9, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                             {project.projectName}

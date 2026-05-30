@@ -133,7 +133,7 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/assets/crewlist-logo.png"
-            alt="CrewList"
+            alt="CineQList"
             width={34}
             height={34}
             style={{ objectFit: 'contain' }}
