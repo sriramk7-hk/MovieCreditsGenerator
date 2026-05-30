@@ -149,7 +149,7 @@ export function StylePanel() {
     characterPosition: mods.layout?.characterPosition ?? template?.layout?.characterPosition ?? 'right',
     resolution: mods.layout?.resolution ?? template?.layout.resolution ?? { width: 1920, height: 1080 },
     roleTitlePosition: mods.layout?.roleTitlePosition ?? template?.layout?.roleTitlePosition ?? 'top'
-  } as any; // Cast to any or LayoutConfig to satisfy settings components
+  };
   const currentSpacing = {
     lineHeight: mods.spacing?.lineHeight ?? template?.spacing.lineHeight ?? 48,
     departmentGap: mods.spacing?.departmentGap ?? template?.spacing.departmentGap ?? 80,
@@ -670,7 +670,7 @@ export function StylePanel() {
               ...currentFonts,
               [activeTypographyTarget]: { ...(currentFonts as any)[activeTypographyTarget], ...patch },
             };
-            updateTemplateModifications({ fonts: newFonts });
+            updateTemplateModifications({ fonts: newFonts as any });
           }}
         />
       </div>

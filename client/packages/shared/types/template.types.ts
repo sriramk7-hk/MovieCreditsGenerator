@@ -36,8 +36,13 @@ export interface ImageStyleConfig {
 
 export interface LayoutConfig {
   columns: 1 | 2 | 3;
+  layoutType?: 'scroll' | 'card' | 'split-screen';
   scrollSpeed: number;      // pixels per second
+  secondsPerCard?: number;  // duration per card in card/split-screen layouts
   fps: 30 | 60;
+  animationType?: 'fade' | 'slide' | 'zoom';
+  splitPosition?: 'left' | 'right' | 'top' | 'bottom';
+  splitRatio?: number;      // fraction of screen for b-roll panel, 0.2–0.8
   characterPosition?: 'left' | 'right'; // whether character name is left or right of actor name
   roleTitlePosition?: 'top' | 'left';   // 'top' = title above entries; 'left' = title in its own left column
   roleTitleColumnWidth?: number;         // % width of left title column when roleTitlePosition='left', default 33

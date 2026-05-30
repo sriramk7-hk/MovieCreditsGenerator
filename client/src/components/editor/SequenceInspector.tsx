@@ -29,7 +29,7 @@ const ALIGN_OPTS: { value: NonNullable<CardTextElement['textAlign']>; label: str
   { value: 'right',  label: '→' },
 ];
 
-const TYPE_LABELS: Record<VideoSequence['type'], string> = {
+const TYPE_LABELS: Record<VideoSequence['type'] | any, string> = {
   'card':         'Card',
   'opening-card': 'Opening Card',
   'name-card':    'Name Card',

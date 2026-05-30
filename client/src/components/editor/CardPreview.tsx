@@ -8,7 +8,7 @@ import { OverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOve
 
 interface CardPreviewProps {
   departments: Department[];
-  template: TemplateObject;
+  template: TemplateObject | any;
   elapsed: number;
   setElapsed: (val: number) => void;
   isPlaying: boolean;
@@ -38,7 +38,7 @@ export function CardPreview({
 
         sequence.push({
           type: 'entry',
-          title: role.entries.map(e => e.name).join(' & '),
+          title: role.entries.map((e: any) => e.name).join(' & '),
           subtitle: role.title,
           style: {
             name: {

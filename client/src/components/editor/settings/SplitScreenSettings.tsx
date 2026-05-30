@@ -4,7 +4,7 @@ import { Slider } from '@/components/ui/slider';
 import { LayoutConfig } from '@shared/types/template.types';
 
 interface SplitScreenSettingsProps {
-  currentLayout: LayoutConfig;
+  currentLayout: Partial<LayoutConfig> | any;
   updateLayout: (layout: LayoutConfig) => void;
 }
 

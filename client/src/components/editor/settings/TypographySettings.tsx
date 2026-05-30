@@ -17,7 +17,7 @@ const GOOGLE_FONTS = ALL_FONT_NAMES;
 interface TypographySettingsProps {
   title?: string;
   style?: Partial<StyleOverride>;
-  defaultValues?: Partial<StyleOverride>;
+  defaultValues?: Partial<StyleOverride> | any;
   onStyleChange: (stylePatch: Partial<StyleOverride>) => void;
   textValue?: string;
   onTextChange?: (v: string) => void;

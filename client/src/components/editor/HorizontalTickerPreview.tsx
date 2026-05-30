@@ -43,10 +43,10 @@ export function HorizontalTickerPreview({
       dept.roles.forEach((item) => {
         if (isTextBlock(item)) return;
         const role = item as Role;
-        const entryNames = role.entries.map((entry) => (
+        const entryNames = role.entries.map((entry: any) => (
           <span key={entry.id} style={{
             color: template.colors.entryName,
-            fontFamily: getFontFamily(template.fonts.entryName.family),
+            fontFamily: getFontFamily(template.fonts.entryName.fontFamily || ""),
             fontWeight: 400,
           }}>
             {entry.name}
@@ -57,7 +57,7 @@ export function HorizontalTickerPreview({
           <span key={`role-${role.id}`} style={{ marginRight: 40, display: 'inline-block' }}>
             <span style={{
               color: template.colors.roleTitle,
-              fontFamily: getFontFamily(template.fonts.roleTitle.family),
+              fontFamily: getFontFamily(template.fonts.roleTitle.fontFamily || ""),
               fontWeight: 400,
               fontStyle: 'italic',
               marginRight: 16
@@ -108,7 +108,7 @@ export function HorizontalTickerPreview({
         // We use left: 100% to start at the right edge, then transform: translateX(-currentX)
         left: '100%',
         transform: `translateX(-${currentX}px)`,
-        fontSize: template.fonts.entryName.size,
+        fontSize: template.fonts.entryName.fontSize || 0,
         willChange: 'transform'
       }}>
         {tickerElements}

@@ -101,13 +101,13 @@ export function RenderPreviewModal({ render, versionNumber, deliverableName, pro
   }
 
   async function handleCopyLink() {
-    await navigator.clipboard.writeText(render.url);
+    await navigator.clipboard.writeText(render.url || "");
     setLinkCopied(true);
     setTimeout(() => setLinkCopied(false), 2000);
   }
 
   async function handleCopyShare() {
-    await navigator.clipboard.writeText(render.url);
+    await navigator.clipboard.writeText(render.url || "");
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -116,7 +116,7 @@ export function RenderPreviewModal({ render, versionNumber, deliverableName, pro
   const codecDisp = codecDisplay(render.codec);
   const subHeader = [
     render.createdAt ? `Rendered ${timeAgo(render.createdAt)}` : '',
-    formatSize(render.fileSizeGb),
+    formatSize(render.fileSizeGb || 0),
     resLabel && codecDisp ? `${resLabel} ${codecDisp}` : '',
     render.totalFrames ? `${render.totalFrames.toLocaleString()} frames` : '',
     render.fps ? `@ ${render.fps}fps` : '',
@@ -342,7 +342,7 @@ export function RenderPreviewModal({ render, versionNumber, deliverableName, pro
                 marginBottom: 10,
               }}
             >
-              Download · {formatSize(render.fileSizeGb)}
+              Download · {formatSize(render.fileSizeGb || 0)}
             </a>
             <div style={{ display: 'flex', gap: 8 }}>
               <button
@@ -382,7 +382,7 @@ export function RenderPreviewModal({ render, versionNumber, deliverableName, pro
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
               {[
                 ['Duration', render.durationSeconds != null ? formatDuration(render.durationSeconds) : '—'],
-                ['File size', formatSize(render.fileSizeGb)],
+                ['File size', formatSize(render.fileSizeGb || 0)],
                 ['Codec', codecDisp || '—'],
                 ['Resolution', render.width && render.height ? `${render.width}×${render.height}` : '—'],
                 ['Frame rate', render.fps ? `${render.fps} fps` : '—'],

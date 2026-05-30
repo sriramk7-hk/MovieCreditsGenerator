@@ -562,14 +562,14 @@ function PricingSection() {
   const { data: session } = useSession();
   const currentPlan = (session?.user as any)?.plan ?? 'free';
 
-  function handleUpgrade(plan: 'basic' | 'pro') {
-    if (!session?.user) {
-      router.push('/sign-up');
-      return;
-    }
-    void plan;
-    alert('Stripe billing coming soon. Configure STRIPE_SECRET_KEY to enable.');
-  }
+  // function handleUpgrade(plan: 'basic' | 'pro') {
+  //   if (!session?.user) {
+  //     router.push('/sign-up');
+  //     return;
+  //   }
+  //   void plan;
+  //   alert('Stripe billing coming soon. Configure STRIPE_SECRET_KEY to enable.');
+  // }
 
   return (
     <section
@@ -581,7 +581,7 @@ function PricingSection() {
       }}
     >
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        <PricingPlans currentPlan={currentPlan} onUpgrade={handleUpgrade} />
+        <PricingPlans currentPlan={currentPlan} />
       </div>
     </section>
   );

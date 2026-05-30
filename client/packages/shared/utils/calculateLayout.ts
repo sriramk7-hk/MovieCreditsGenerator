@@ -104,8 +104,8 @@ export function calculateTotalHeight(
       );
       const columns = roleOverride?.columns || layout.columns;
 
-      const textEntries = entries.filter(e => e.type !== 'image');
-      const imageEntries = entries.filter(e => e.type === 'image');
+      const textEntries = entries.filter((e: any) => e.type !== 'image');
+      const imageEntries = entries.filter((e: any) => e.type === 'image');
 
       let textH = 0;
       if (textEntries.length > 0) {

@@ -267,7 +267,7 @@ function UsageTab({ user }: { user: any }) {
 function TeamTab() {
   return (
     <div className="flex flex-col items-center justify-center !py-16 gap-3">
-      <Users className="size-10 text-[var(--text-muted)] opacity-40" />
+      {/* <Users className="size-10 text-[var(--text-muted)] opacity-40" /> */}
       <p className="text-sm font-medium text-[var(--text-secondary)]">Team collaboration</p>
       <p className="text-xs text-[var(--text-muted)] text-center max-w-[220px]">
         Invite team members to collaborate on projects. Available on Pro plan.

@@ -5,16 +5,13 @@ import { useTemplateStore } from '../../store/templateStore';
 import { useProjectStore } from '../../store/projectStore';
 import { api } from '../../lib/api';
 import type { TemplateObject } from '../../types/template.types';
-import type { ProjectSchema } from '@shared/types/project.types';
+import type { ProjectSchema, VideoDeliverable } from '@shared/types/project.types';
 import { Search, CheckCircle2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 interface BuiltInProject extends ProjectSchema {
-  videos: Array<{
-    baseTemplateId: TemplateObject;
-    [key: string]: unknown;
-  }>;
+  videos: Array<Omit<VideoDeliverable, 'baseTemplateId'> & { baseTemplateId: TemplateObject }>;
 }
 
 export function TemplateFinder() {

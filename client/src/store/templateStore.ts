@@ -73,7 +73,7 @@ export const useTemplateStore = create<TemplateState>()(
       root.style.setProperty('--credit-text-color', template.colors.entryName);
       root.style.setProperty('--credit-role-color', template.colors.roleTitle);
       root.style.setProperty('--credit-dept-color', template.colors.departmentHeader);
-      root.style.setProperty('--credit-font-family', `'${template.fonts.entryName.family}', serif`);
+      root.style.setProperty('--credit-font-family', `'${template.fonts.entryName.fontFamily}', serif`);
       root.style.setProperty('--credit-line-height', String(template.spacing.lineHeight / 16));
     },
   }))
