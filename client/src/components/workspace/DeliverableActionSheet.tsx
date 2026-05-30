@@ -220,7 +220,7 @@ export function DeliverableActionSheet({ project, video, onClose, onProjectRefre
   function handleDownloadLatest() {
     if (!lastRender) return;
     const a = document.createElement('a');
-    a.href = lastRender.url;
+    a.href = lastRender.url || "";
     a.download = `${video.videoName}_v${renders.length}.${lastRender.format}`;
     a.click();
   }
