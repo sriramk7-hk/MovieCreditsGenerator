@@ -458,7 +458,7 @@ export function EditorSideNav() {
                 {currentTab === 'credits' && (
                   <div className="flex items-center gap-3">
                     <button onClick={() => setIsFlowModalOpen(true)} className="text-[11px] font-medium text-[var(--gold-30)] bg-transparent border border-[var(--gold-40)] !px-2 !py-1 rounded-[var(--r-xs)] cursor-pointer hover:bg-[var(--gold-glow)] transition-colors">
-                      Flow Editor
+                      Sequence Flow
                     </button>
                     <span className="text-[10px] text-[var(--text-muted)] font-medium bg-[var(--bg-card)] !px-2 !py-0.5 rounded-full border border-[var(--border-subtle)]">
                       {schema?.totalEntries ?? 0}
