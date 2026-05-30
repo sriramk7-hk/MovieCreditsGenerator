@@ -312,7 +312,9 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
                 if (textContent === undefined) return null;
                 return (
                   <div key={idStr} style={{
-                    flex: '1 1 100%',
+                    ...(item.width
+                      ? { flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }
+                      : { flex: '1 1 100%' }),
                     padding: '12px 0',
                     ...buildTextEffectStyle({ ...fonts.entryName, ...(blk?.styleOverride ?? {}), ...(item.styleOverride ?? {}) }, { projectTextColor: colors.entryName }),
                   }}>
@@ -324,7 +326,13 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
               const role = rolesMap.get(idStr);
               if (!role) return null;
               const roleOverride = getOverride(overrideMap, 'role', idStr);
-              return makeRoleBlock(role, roleOverride);
+              const block = makeRoleBlock(role, roleOverride);
+              if (!block) return null;
+              return item.width != null ? (
+                <div key={idStr} style={{ flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }}>
+                  {block}
+                </div>
+              ) : block;
             })}
           </div>
           <div style={{ height: spacing.bottomPadding }} />

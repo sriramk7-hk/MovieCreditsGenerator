@@ -23,6 +23,12 @@ interface Props {
   isTitleLeft?: boolean;
 }
 
+const alignToJustify = (align: string | undefined): React.CSSProperties['justifyContent'] => {
+  if (align === 'left') return 'flex-start';
+  if (align === 'right') return 'flex-end';
+  return 'center';
+};
+
 export const CreditEntry: React.FC<Props> = ({
   entry, color = {}, lineHeight, entryGap,
   overrideStyle, wrapperStyle, templateFonts = {},
@@ -30,12 +36,14 @@ export const CreditEntry: React.FC<Props> = ({
 }) => {
   const override = overrideStyle ?? {};
 
+  const entryJustify = isTitleLeft ? 'flex-start' : alignToJustify(override.textAlign);
+
   const baseEntryStyle = {
     lineHeight: `${lineHeight}px`,
     height: entry.type === 'image' ? 'auto' : `${lineHeight}px`,
     marginBottom: `${entryGap}px`,
     display: 'flex',
-    justifyContent: isTitleLeft ? "flex-start" : 'center',
+    justifyContent: entryJustify,
     alignItems: 'baseline',
     ...wrapperStyle,
   }
@@ -75,7 +83,7 @@ export const CreditEntry: React.FC<Props> = ({
   return (
     <div style={entryStyle}>
         <>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: entryJustify, gap: 12 }}>
             {characterPosition === 'left' && entry.characterName && (() => {
               return <span style={charStyle}>{entry.characterName}</span>;
             })()}

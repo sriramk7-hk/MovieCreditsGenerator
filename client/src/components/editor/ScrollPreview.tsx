@@ -218,7 +218,10 @@ export function ManifestScrollContent({
               <div
                 key={idStr}
                 style={{
-                  flex: '1 1 100%', padding: '12px 0',
+                  ...(item.width
+                    ? { flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }
+                    : { flex: '1 1 100%' }),
+                  padding: '12px 0',
                   ...buildTextEffectStyle({ ...fonts.entryName, ...(blk?.styleOverride ?? {}), ...(item.styleOverride ?? {}) }, { projectTextColor: colors.entryName }),
                   ...selectionStyle(idStr, 'text-block'),
                 }}
@@ -239,9 +242,86 @@ export function ManifestScrollContent({
           const realEntries = role.entries.filter(e => !isTextBlock(e));
           const colGap = spacing.titleEntryGap ?? spacing.entryGap;
           const isRoleSelected = selectedItem?.id === idStr && selectedItem?.type === 'role';
+          const titlePos = roleOverride?.roleTitlePosition ?? template.layout.roleTitlePosition ?? 'top';
+          const titleColWidth = 50;
+
+          const outerStyle: React.CSSProperties = {
+            ...(item.width
+              ? { flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }
+              : { flex: '1 1 100%' }),
+            marginBottom: spacing.roleGap,
+            ...offsetTransform(roleOverride),
+          };
+
+          const entryNodes = role.entries.map((entry, idx) => {
+            if (isTextBlock(entry)) return null;
+            const entryId = entry._id || entry.id || '';
+            const entryOverride = getOverride(overrideMap, 'entry', entryId);
+            if (entryOverride?.isFixed) return null;
+            const realIdx = realEntries.indexOf(entry as any);
+            const isLastInRow = (realIdx + 1) % roleCols === 0 || (realIdx + 1) === realEntries.length;
+            const isEntrySelected = selectedItem?.id === entryId && selectedItem?.type === 'entry';
+            const charStyle: React.CSSProperties = buildTextEffectStyle(
+              { ...(fonts.characterName || fonts.entryName), ...entryOverride },
+              { projectTextColor: colors.characterName }
+            );
+            const ta = entryOverride?.textAlign;
+            const entryJustify = titlePos === 'left' ? 'flex-start' : (ta === 'left' ? 'flex-start' : ta === 'right' ? 'flex-end' : 'center');
+            return (
+              <React.Fragment key={idx}>
+                <div
+                  style={{
+                    width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
+                    height: spacing.lineHeight, lineHeight: `${spacing.lineHeight}px`,
+                    marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
+                    display: 'flex', alignItems: 'baseline', justifyContent: entryJustify, gap: 12,
+                    ...buildTextEffectStyle({ ...fonts.entryName, ...entryOverride }, { projectTextColor: colors.entryName }),
+                    ...offsetTransform(entryOverride),
+                    cursor: 'pointer', pointerEvents: 'auto',
+                    outline: isEntrySelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
+                    outlineOffset: 3,
+                  }}
+                  onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: entryId, type: 'entry' }); }}
+                >
+                  {roleCharPos === 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
+                  <span>{(entry as any).name}</span>
+                  {roleCharPos !== 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
+                </div>
+                {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
+              </React.Fragment>
+            );
+          });
+
+          if (titlePos === 'left') {
+            return (
+              <div key={idStr} style={outerStyle}>
+                <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', width: '100%', textAlign: 'left' }}>
+                  {role.title && (
+                    <div style={{ width: `${titleColWidth}%`, flexShrink: 0, paddingRight: colGap, boxSizing: 'border-box' }}>
+                      <div
+                        style={{
+                          ...buildTextEffectStyle({ ...fonts.roleTitle, ...roleOverride }, { projectTextColor: colors.roleTitle }),
+                          textAlign: 'right',
+                          ...selectionStyle(idStr, 'role'),
+                          outline: isRoleSelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
+                          outlineOffset: 3,
+                        }}
+                        onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: idStr, type: 'role' }); }}
+                      >
+                        {role.title}
+                      </div>
+                    </div>
+                  )}
+                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', alignContent: 'flex-start', textAlign: 'left' }}>
+                    {entryNodes}
+                  </div>
+                </div>
+              </div>
+            );
+          }
 
           return (
-            <div key={idStr} style={{ flex: '1 1 100%', marginBottom: spacing.roleGap, ...offsetTransform(roleOverride) }}>
+            <div key={idStr} style={outerStyle}>
               {role.title && (
                 <div
                   style={{
@@ -257,42 +337,7 @@ export function ManifestScrollContent({
                 </div>
               )}
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: roleCols > 1 ? '85%' : '100%', margin: '0 auto' }}>
-                {role.entries.map((entry, idx) => {
-                  if (isTextBlock(entry)) return null;
-                  const entryId = entry._id || entry.id || '';
-                  const entryOverride = getOverride(overrideMap, 'entry', entryId);
-                  if (entryOverride?.isFixed) return null;
-                  const realIdx = realEntries.indexOf(entry as any);
-                  const isLastInRow = (realIdx + 1) % roleCols === 0 || (realIdx + 1) === realEntries.length;
-                  const isEntrySelected = selectedItem?.id === entryId && selectedItem?.type === 'entry';
-                  const charStyle: React.CSSProperties = buildTextEffectStyle(
-                    { ...(fonts.characterName || fonts.entryName), ...entryOverride },
-                    { projectTextColor: colors.characterName }
-                  );
-                  return (
-                    <React.Fragment key={idx}>
-                      <div
-                        style={{
-                          width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
-                          height: spacing.lineHeight, lineHeight: `${spacing.lineHeight}px`,
-                          marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
-                          display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 12,
-                          ...buildTextEffectStyle({ ...fonts.entryName, ...entryOverride }, { projectTextColor: colors.entryName }),
-                          ...offsetTransform(entryOverride),
-                          cursor: 'pointer', pointerEvents: 'auto',
-                          outline: isEntrySelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
-                          outlineOffset: 3,
-                        }}
-                        onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: entryId, type: 'entry' }); }}
-                      >
-                        {roleCharPos === 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
-                        <span>{(entry as any).name}</span>
-                        {roleCharPos !== 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
-                      </div>
-                      {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
-                    </React.Fragment>
-                  );
-                })}
+                {entryNodes}
               </div>
             </div>
           );

@@ -8,6 +8,7 @@ import {
   handleApplyTemplate, handleAddCreditRole, handleAddCreditEntry,
   handleUpdateRoleStyle, handleUpdateEntryStyle, handleApplyTextEffect, handleAddFreeElement,
   handleAddCardSegment, handleUpdateSequence, handleAddScrollSegment, handleSetFontStyle,
+  handleUpdateManifestItem,
 } from './handlers';
 import { retrieveReferenceBlueprints } from '../../embedding.service';
 
@@ -406,6 +407,30 @@ export function buildDirectorTools(ctx: ActionContext) {
           ),
       }),
       handler: handleUpdateSequence,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'update_manifest_item',
+      description:
+        'Update layout constraints (width, alignment) or typography for a specific item inside a scroll segment\'s renderManifest. ' +
+        'Use for commands like "constrain the production notice to 800px and align it right". ' +
+        'Identify the item by roleName (for role-type items) or textContent (for text-block items). ' +
+        'Changes are merged into the existing styleOverride — unspecified fields are left unchanged.',
+      schema: z.object({
+        sequenceLabel: z.string().describe('Label of the scroll sequence containing the item'),
+        roleName:      z.string().optional().describe('Exact role title — use for role-type manifest items'),
+        textContent:   z.string().optional().describe('Text to match — use to identify text-block manifest items'),
+        width:         z.number().optional().describe('Max-width in px for the item container (e.g. 800). Omit to keep full width.'),
+        textAlign:     z.enum(['left', 'center', 'right']).optional(),
+        color:         z.string().optional(),
+        fontSize:      z.number().optional(),
+        fontWeight:    z.number().optional(),
+        fontFamily:    z.string().optional(),
+        letterSpacing: z.number().optional(),
+        textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+      }),
+      handler: handleUpdateManifestItem,
       ctx,
     }),
 

@@ -90,33 +90,99 @@ export function TypographySettings({
         <NumberField label="Letter Spacing" value={effectiveStyle.letterSpacing ?? 0} min={-5} max={10}
             onChange={(v) => onStyleChange({ letterSpacing: v })} />
 
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-            <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 400 }}>Font Weight</p>
-            <Select value={effectiveStyle.fontWeight?.toString()}
-                onValueChange={(val: any) => onStyleChange({ fontWeight: parseInt(val) })}>
-                <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                <SelectValue placeholder="Select Font Weight" />
-                </SelectTrigger>
-                <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
-                {FONT_WEIGHT.map(w => <SelectItem key={w} value={w.toString()}>{w}</SelectItem>)}
-                </SelectContent>
-            </Select>
-            </div>
+        <div style={{ marginBottom: 12 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 400 }}>Font Weight</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {FONT_WEIGHT.map((w) => {
+              const active = (effectiveStyle.fontWeight ?? 400) === w;
+              return (
+                <button
+                  key={w}
+                  onClick={() => onStyleChange({ fontWeight: w })}
+                  style={{
+                    padding: '3px 6px',
+                    fontSize: 11,
+                    fontWeight: w,
+                    border: '1px solid',
+                    borderColor: active ? 'var(--gold-30)' : 'var(--border-default)',
+                    background: active ? 'var(--gold-glow)' : 'transparent',
+                    color: active ? 'var(--gold-20)' : 'var(--text-muted)',
+                    borderRadius: 'var(--r-xs)',
+                    cursor: 'pointer',
+                    lineHeight: 1.4,
+                    minWidth: 36,
+                    textAlign: 'center',
+                  }}
+                >
+                  {"Text"}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div style={{ marginBottom: 16 }}>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 2, fontWeight: 400 }}>Text Transform</p>
-            <Select value={effectiveStyle.textTransform ?? 'none'} onValueChange={(val: any) => onStyleChange({ textTransform: val })}>
-            <SelectTrigger style={{ height: 26, background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}>
-                <SelectValue placeholder="Select Text Transform" />
-            </SelectTrigger>
-            <SelectContent style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="uppercase">Uppercase</SelectItem>
-                <SelectItem value="lowercase">Lowercase</SelectItem>
-                <SelectItem value="capitalize">Capitalize</SelectItem>
-            </SelectContent>
-            </Select>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 400 }}>Text Transform</p>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {([
+              { value: 'none', label: 'Aa' },
+              { value: 'uppercase', label: 'AA' },
+              { value: 'lowercase', label: 'aa' },
+              { value: 'capitalize', label: 'Aa.' },
+            ] as const).map(({ value, label }) => {
+              const active = (effectiveStyle.textTransform ?? 'none') === value;
+              return (
+                <button
+                  key={value}
+                  title={value}
+                  onClick={() => onStyleChange({ textTransform: value })}
+                  style={{
+                    flex: 1,
+                    padding: '4px 0',
+                    fontSize: 12,
+                    border: '1px solid',
+                    borderColor: active ? 'var(--gold-30)' : 'var(--border-default)',
+                    background: active ? 'var(--gold-glow)' : 'transparent',
+                    color: active ? 'var(--gold-20)' : 'var(--text-muted)',
+                    borderRadius: 'var(--r-xs)',
+                    cursor: 'pointer',
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 16 }}>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, fontWeight: 400 }}>Text Align</p>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {(['left', 'center', 'right'] as const).map((align) => {
+                const icon: Record<string, string> = { left: '←', center: '↔', right: '→' };
+                const active = (effectiveStyle.textAlign ?? 'center') === align;
+                return (
+                  <button
+                    key={align}
+                    title={align}
+                    onClick={() => onStyleChange({ textAlign: align })}
+                    style={{
+                      flex: 1,
+                      padding: '4px 0',
+                      fontSize: 14,
+                      border: '1px solid',
+                      borderColor: active ? 'var(--gold-30)' : 'var(--border-default)',
+                      background: active ? 'var(--gold-glow)' : 'transparent',
+                      color: active ? 'var(--gold-20)' : 'var(--text-muted)',
+                      borderRadius: 'var(--r-xs)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {icon[align]}
+                  </button>
+                );
+              })}
+            </div>
         </div>
 
         <div style={{ marginBottom: 16 }}>

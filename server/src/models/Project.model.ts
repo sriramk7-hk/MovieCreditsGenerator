@@ -122,6 +122,7 @@ const VideoSequenceSchema = new Schema(
         order: { type: Number, required: true },
         textContent: String,
         styleOverride: { type: Schema.Types.Mixed },
+        width: { type: Number },
         imageUrl: String,
         imageWidth: Number,
         imageHeight: Number,

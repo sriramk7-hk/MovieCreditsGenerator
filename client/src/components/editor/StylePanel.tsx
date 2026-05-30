@@ -315,8 +315,100 @@ export function StylePanel() {
                         ))}
                       </div>
                     </div>
+                    {(() => {
+                      const roleId = activeSelection.data._id || activeSelection.data.id;
+                      let roleManifestItem: ManifestItem | undefined;
+                      let roleManifestSeqId: string | undefined;
+                      for (const seq of activeVideo?.sequences ?? []) {
+                        const found = seq.renderManifest?.find(m => m.targetId === roleId && m.itemType === 'role');
+                        if (found) { roleManifestItem = found; roleManifestSeqId = seq.id; break; }
+                      }
+                      if (!roleManifestItem || !roleManifestSeqId) return null;
+                      const seqId = roleManifestSeqId;
+                      const patchRoleManifest = (patch: Partial<ManifestItem>) => {
+                        const seq = activeVideo?.sequences?.find(s => s.id === seqId);
+                        if (!seq?.renderManifest) return;
+                        updateSequenceManifest(seqId, seq.renderManifest.map(m =>
+                          m.targetId === roleId && m.itemType === 'role' ? { ...m, ...patch } : m
+                        ));
+                      };
+                      return (
+                        <div style={{ marginTop: 12 }}>
+                          <NumberField
+                            label="Width (px)"
+                            value={roleManifestItem.width ?? 1920}
+                            min={100}
+                            max={1920}
+                            onChange={(v) => patchRoleManifest({ width: v })}
+                          />
+                          {roleManifestItem.width !== undefined && (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              style={{ fontSize: 10, marginTop: -6, marginBottom: 8, padding: '2px 8px' }}
+                              onClick={() => patchRoleManifest({ width: undefined })}
+                            >
+                              ↺ Reset to full width
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
+
+                {activeSelection.type === 'entry' && (activeSelection.data as any).type !== 'image' && (() => {
+                  const entryId = activeSelection.data._id || activeSelection.data.id;
+                  let parentRoleId: string | null = null;
+                  for (const dept of schema?.departments ?? []) {
+                    for (const item of dept.roles) {
+                      if (isTextBlock(item)) continue;
+                      const role = item as Role;
+                      if (role.entries.some(e => !isTextBlock(e as any) && ((e as any)._id || e.id) === entryId)) {
+                        parentRoleId = role._id || role.id;
+                        break;
+                      }
+                    }
+                    if (parentRoleId) break;
+                  }
+                  if (!parentRoleId) return null;
+                  let roleManifestItem: ManifestItem | undefined;
+                  let roleManifestSeqId: string | undefined;
+                  for (const seq of activeVideo?.sequences ?? []) {
+                    const found = seq.renderManifest?.find(m => m.targetId === parentRoleId && m.itemType === 'role');
+                    if (found) { roleManifestItem = found; roleManifestSeqId = seq.id; break; }
+                  }
+                  if (!roleManifestItem || !roleManifestSeqId) return null;
+                  const seqId = roleManifestSeqId;
+                  const patchRoleManifest = (patch: Partial<ManifestItem>) => {
+                    const seq = activeVideo?.sequences?.find(s => s.id === seqId);
+                    if (!seq?.renderManifest) return;
+                    updateSequenceManifest(seqId, seq.renderManifest.map(m =>
+                      m.targetId === parentRoleId && m.itemType === 'role' ? { ...m, ...patch } : m
+                    ));
+                  };
+                  return (
+                    <div style={{ marginTop: 12, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+                      <NumberField
+                        label="Width (px)"
+                        value={roleManifestItem.width ?? 1920}
+                        min={100}
+                        max={1920}
+                        onChange={(v) => patchRoleManifest({ width: v })}
+                      />
+                      {roleManifestItem.width !== undefined && (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          style={{ fontSize: 10, marginTop: -6, marginBottom: 8, padding: '2px 8px' }}
+                          onClick={() => patchRoleManifest({ width: undefined })}
+                        >
+                          ↺ Reset to full width
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {activeSelection.type === 'entry' && (activeSelection.data as any).type === 'image' && (
                   <div style={{ marginTop: 12, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
@@ -457,6 +549,23 @@ export function StylePanel() {
             </div>
             <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, border: '1px solid var(--border-gold)' }}>
               <p style={{ fontSize: 10, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>text-block</p>
+              <NumberField
+                label="Width (px)"
+                value={manifestItem.width ?? 1920}
+                min={100}
+                max={1920}
+                onChange={(v) => patchManifest({ width: v })}
+              />
+              {manifestItem.width !== undefined && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  style={{ fontSize: 10, marginTop: -6, marginBottom: 8, padding: '2px 8px' }}
+                  onClick={() => patchManifest({ width: undefined })}
+                >
+                  ↺ Reset to full width
+                </Button>
+              )}
               <TypographySettings
                 title="Typography"
                 style={manifestItem.styleOverride ?? {}}

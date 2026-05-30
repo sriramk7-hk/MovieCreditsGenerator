@@ -892,3 +892,91 @@ export async function handleAddFreeElement(args: Record<string, any>, ctx: Actio
     assistantContent: `Placed "${(asset as any).name}" at (${args.x}, ${args.y})`,
   };
 }
+
+export async function handleUpdateManifestItem(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const {
+    sequenceLabel,
+    roleName,
+    textContent: matchText,
+    width,
+    textAlign,
+    color,
+    fontSize,
+    fontWeight,
+    fontFamily,
+    letterSpacing,
+    textTransform,
+  } = args;
+
+  if (!roleName && !matchText) {
+    throw createError('Provide either roleName (for role items) or textContent (for text-block items)', 400);
+  }
+
+  const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
+  if (!projectDoc) throw createError('Project not found', 404);
+  const videos = (projectDoc as any).videos as any[];
+  const videoIdx = videos.findIndex((v: any) => String(v._id) === ctx.videoId);
+  if (videoIdx === -1) throw createError('Video not found', 404);
+
+  const sequences: any[] = videos[videoIdx].sequences ?? [];
+  const seqIdx = sequences.findIndex(
+    (s: any) => s.label?.toLowerCase() === String(sequenceLabel).toLowerCase(),
+  );
+  if (seqIdx === -1) throw createError(`Sequence "${sequenceLabel}" not found`, 404);
+
+  const manifest: any[] = sequences[seqIdx].renderManifest ?? [];
+  let itemIdx = -1;
+
+  if (roleName && ctx.creditId) {
+    const credit = await CreditModel.findById(ctx.creditId).lean();
+    if (credit) {
+      let roleId: string | undefined;
+      for (const dept of (credit as any).departments) {
+        const match = (dept.roles as any[]).find(
+          (r: any) => r.title?.toLowerCase() === String(roleName).toLowerCase(),
+        );
+        if (match) { roleId = String(match._id); break; }
+      }
+      if (!roleId) throw createError(`Role "${roleName}" not found in credits`, 404);
+      itemIdx = manifest.findIndex((m: any) => String(m.targetId) === roleId);
+    }
+  }
+
+  if (itemIdx === -1 && matchText) {
+    itemIdx = manifest.findIndex((m: any) =>
+      m.textContent?.toLowerCase().includes(String(matchText).toLowerCase()),
+    );
+  }
+
+  if (itemIdx === -1) throw createError(
+    `Manifest item not found — tried roleName "${roleName ?? ''}" and textContent "${matchText ?? ''}"`,
+    404,
+  );
+
+  const base = `videos.${videoIdx}.sequences.${seqIdx}.renderManifest.${itemIdx}`;
+  const $set: Record<string, any> = {};
+
+  if (width !== undefined) $set[`${base}.width`] = width;
+
+  const styleFields: Record<string, any> = { textAlign, color, fontSize, fontWeight, fontFamily, letterSpacing, textTransform };
+  for (const [key, val] of Object.entries(styleFields)) {
+    if (val !== undefined) $set[`${base}.styleOverride.${key}`] = val;
+  }
+
+  if (Object.keys($set).length === 0) {
+    throw createError('No changes provided — supply at least one of: width, textAlign, color, fontSize, etc.', 400);
+  }
+
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, { $set });
+
+  const changed = Object.keys($set).map(k => k.split('.').pop()).join(', ');
+  const label = roleName ?? matchText;
+  const message = `Updated manifest item "${label}": ${changed}`;
+  return {
+    success: true,
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { manifestItemUpdate: { seqIdx, itemIdx, changes: $set } },
+    message,
+    assistantContent: message,
+  };
+}

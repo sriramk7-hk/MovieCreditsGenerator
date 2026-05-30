@@ -59,6 +59,7 @@ export interface ManifestItem {
   order: number;             // explicit render position within this scroll segment
   textContent?: string;      // for inline text-block items not referencing the credits schema
   styleOverride?: StyleOverride; // per-item typography override for text-block items
+  width?: number;            // max-width in px for text-block/role items; undefined = full container width
   imageUrl?: string;         // for image items
   imageWidth?: number;       // max-width in px
   imageHeight?: number;      // max-height in px

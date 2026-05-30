@@ -351,33 +351,65 @@ function ScrollManifestEditor({ seq }: { seq: VideoSequence }) {
             const info = allItems.find(a => a.id === m.targetId);
             const label = info?.label ?? m.targetId;
             const isRole = m.itemType === 'role';
+            const patchWidth = (val: number | undefined) =>
+              updateSequenceManifest(seq.id, manifest.map(mi =>
+                mi.targetId === m.targetId ? { ...mi, width: val } : mi
+              ));
             return (
               <div key={m.targetId} style={{
-                display: 'flex', alignItems: 'center', gap: 6,
                 padding: '5px 8px', borderRadius: 'var(--r-sm)',
                 background: 'var(--bg-input)', border: '1px solid var(--border-gold)',
                 fontSize: 11,
               }}>
-                <span style={{ color: isRole ? 'var(--gold-20)' : 'var(--text-muted)', flexShrink: 0, fontSize: 10 }}>
-                  {isRole ? '▸' : 'T'}
-                </span>
-                <span style={{ flex: 1, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {label}
-                </span>
-                <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
-                  <button onClick={() => moveItem(m.targetId, -1)} disabled={i === 0}
-                    style={{ padding: '1px 5px', fontSize: 10, cursor: i === 0 ? 'default' : 'pointer', opacity: i === 0 ? 0.3 : 1, background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', color: 'var(--text-muted)' }}>
-                    ↑
-                  </button>
-                  <button onClick={() => moveItem(m.targetId, 1)} disabled={i === sortedManifest.length - 1}
-                    style={{ padding: '1px 5px', fontSize: 10, cursor: i === sortedManifest.length - 1 ? 'default' : 'pointer', opacity: i === sortedManifest.length - 1 ? 0.3 : 1, background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', color: 'var(--text-muted)' }}>
-                    ↓
-                  </button>
-                  <button onClick={() => toggleItem(m.targetId, m.itemType)}
-                    style={{ padding: '1px 5px', fontSize: 10, cursor: 'pointer', background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', color: 'var(--text-muted)' }}>
-                    ✕
-                  </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ color: isRole ? 'var(--gold-20)' : 'var(--text-muted)', flexShrink: 0, fontSize: 10 }}>
+                    {isRole ? '▸' : 'T'}
+                  </span>
+                  <span style={{ flex: 1, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {label}
+                  </span>
+                  <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+                    <button onClick={() => moveItem(m.targetId, -1)} disabled={i === 0}
+                      style={{ padding: '1px 5px', fontSize: 10, cursor: i === 0 ? 'default' : 'pointer', opacity: i === 0 ? 0.3 : 1, background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', color: 'var(--text-muted)' }}>
+                      ↑
+                    </button>
+                    <button onClick={() => moveItem(m.targetId, 1)} disabled={i === sortedManifest.length - 1}
+                      style={{ padding: '1px 5px', fontSize: 10, cursor: i === sortedManifest.length - 1 ? 'default' : 'pointer', opacity: i === sortedManifest.length - 1 ? 0.3 : 1, background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', color: 'var(--text-muted)' }}>
+                      ↓
+                    </button>
+                    <button onClick={() => toggleItem(m.targetId, m.itemType)}
+                      style={{ padding: '1px 5px', fontSize: 10, cursor: 'pointer', background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', color: 'var(--text-muted)' }}>
+                      ✕
+                    </button>
+                  </div>
                 </div>
+                {m.itemType !== 'image' && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 5 }}>
+                    <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>Width</span>
+                    <input
+                      type="number"
+                      value={m.width ?? ''}
+                      placeholder="auto"
+                      min={100}
+                      max={1920}
+                      onChange={(e) => patchWidth(e.target.value !== '' ? parseInt(e.target.value) : undefined)}
+                      style={{
+                        width: 62, background: 'var(--bg-canvas)',
+                        border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-xs)',
+                        fontSize: 10, padding: '2px 5px', color: 'var(--text-primary)',
+                      }}
+                    />
+                    <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>px</span>
+                    {m.width != null && (
+                      <button
+                        onClick={() => patchWidth(undefined)}
+                        style={{ fontSize: 9, padding: '1px 5px', cursor: 'pointer', background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', color: 'var(--text-muted)' }}
+                      >
+                        auto
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
