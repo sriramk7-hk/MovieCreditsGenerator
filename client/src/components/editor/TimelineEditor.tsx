@@ -116,9 +116,8 @@ function AddSequenceForm({ onClose }: { onClose: () => void }) {
               type: (isScroll ? 'scroll' : 'card') as SequenceType,
               durationInSeconds: duration,
               label: choice === 'opening-card' ? 'Opening Card' : choice === 'closing-card' ? 'Closing Card' : undefined,
-              ...(isScroll
-                ? { renderManifest: [] }
-                : { sequenceOverrides: { backgroundColor: 'transparent' } }),
+              sequenceOverrides: { backgroundColor: 'transparent' },
+              ...(isScroll ? { renderManifest: [] } : {}),
             };
             addSequence(seq, choice === 'opening-card' ? 'front' : 'back');
             onClose();
