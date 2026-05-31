@@ -1,1 +1,1 @@
-export { VideoDeliverable, ProjectSchema, ElementOverride, StyleOverride } from '@shared/types/project.types';
+export { VideoDeliverable, ProjectSchema, ElementOverride, StyleOverride, VideoSequence } from '@shared/types/project.types';

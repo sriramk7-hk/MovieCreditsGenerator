@@ -3,13 +3,15 @@
   "version": "1.0.0",
   "description": "AI-Powered Movie Credits Generator — Express + BullMQ Backend",
   "type": "commonjs",
-  "main": "dist/index.js",
+  "main": "dist/server/src/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc --project tsconfig.json",
-    "start": "node dist/index.js",
     "worker:parse": "tsx watch src/jobs/parse.worker.ts",
     "worker:render": "tsx watch src/jobs/render.worker.ts",
+    "build": "tsc --project tsconfig.json && tsc-alias -p tsconfig.json",
+    "start": "node dist/server/src/index.js",
+    "start:worker:parse": "node dist/server/src/jobs/parse.worker.js",
+    "start:worker:render": "node dist/server/src/jobs/render.worker.js",
     "type-check": "tsc --noEmit",
     "postinstall": "patch-package"
   },
@@ -45,11 +47,13 @@
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
+    "@types/morgan": "^1.9.10",
     "@types/multer": "^1.4.12",
     "@types/node": "^22.0.0",
     "@types/pdf-parse": "^1.1.5",
     "@types/uuid": "^10.0.0",
     "patch-package": "^8.0.1",
+    "tsc-alias": "^1.8.17",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }

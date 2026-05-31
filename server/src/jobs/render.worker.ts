@@ -20,11 +20,14 @@ import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
 import { execSync } from 'child_process';
 
+import dotenv from 'dotenv';
+dotenv.config();
+
 const outputDir = process.env.OUTPUT_DIR ?? './output';
 if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 
 // --- Pre-bundle the Remotion project once at startup (with lock) ---
-const entryPoint = path.join(__dirname, '../../render-engine/src/Root.tsx');
+const entryPoint = process.env.RENDER_ENGINE_ENTRY ?? path.join(__dirname, '../../render-engine/src/Root.tsx');
 let bundlePromise: Promise<string> | null = null;
 
 async function ensureBundle() {
@@ -123,6 +126,8 @@ const chunkWorker = new Worker<RenderChunkJobData>(
 
     const compositionId = 'SequenceTimeline';
 
+    const browserpath = process.env.REMOTION_BROWSER_PATH
+
     const composition = await selectComposition({
       serveUrl: currentBundle,
       id: compositionId,
@@ -142,11 +147,8 @@ const chunkWorker = new Worker<RenderChunkJobData>(
         freeElements: video.freeElements,
         layerOrder: video.layerOrder,
       },
-      browserExecutable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      browserExecutable: browserpath,
     });
-
-    // Force system FFmpeg
-    process.env.REMOTION_FFMPEG_PATH = 'C:\\Users\\srira\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.1-full_build\\bin\\ffmpeg.exe';
 
     // Throttle: emit at most once every 1.5 s to avoid flooding Redis
     let lastEmitAt = 0;
@@ -159,7 +161,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
       frameRange: [startFrame, endFrame],
       scale: job.data.scale ?? 1,
       pixelFormat: codec === 'prores4444' ? 'yuva444p10le' : 'yuv420p',
-      browserExecutable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      browserExecutable: browserpath,
       chromiumOptions: { disableWebSecurity: true },
       onProgress: ({ renderedFrames }) => {
         const now = Date.now();

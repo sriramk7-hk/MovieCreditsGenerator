@@ -1,1 +1,16 @@
-/node_modules
+node_modules/
+**/node_modules/
+
+# Build output
+server/dist/
+server/render-engine/build/
+client/.next/
+
+# Env files
+.env
+.env.local
+.env.production
+
+# Runtime artifacts
+server/output/
+server/uploads/

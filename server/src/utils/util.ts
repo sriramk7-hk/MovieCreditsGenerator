@@ -235,7 +235,7 @@ async function seedBuiltInMediaAssets(): Promise<void> {
 
   // Phase 2: upload in concurrent batches to balance throughput vs rate limits
   const BATCH_SIZE = 5;
-  const records: Parameters<typeof MediaModel.insertMany>[0] = [];
+  const records: any = [];
 
   for (let i = 0; i < assets.length; i += BATCH_SIZE) {
     const batch = assets.slice(i, i + BATCH_SIZE);

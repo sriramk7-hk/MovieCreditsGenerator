@@ -4,6 +4,7 @@
     "private": true,
     "exports": {
         "./types/*": "./types/*",
-        "./config/*": "./config/*"
+        "./config/*": "./config/*",
+        "./utils/*": "./utils/*"
     }
 }

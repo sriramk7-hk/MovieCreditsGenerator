@@ -8,6 +8,9 @@ import { runIngestionAgent } from '../services/agents/ingestion-agent';
 import { ParseJobData, ParseResult } from '../types/job.types';
 import { redisConnectionOptions } from '../utils/redis';
 
+import dotenv from 'dotenv';
+dotenv.config();
+
 async function extractText(filePath: string, fileType: ParseJobData['fileType']): Promise<string> {
   if (fileType === 'pdf') {
     const buffer = fs.readFileSync(filePath);

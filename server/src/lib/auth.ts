@@ -8,7 +8,7 @@ let _auth: any = null;
 export function initAuth(): void {
   _auth = betterAuth({
     secret: process.env.BETTER_AUTH_SECRET ?? 'dev-secret-change-in-production',
-    baseURL: process.env.SERVER_URL ?? `http://localhost:${process.env.SERVER_PORT ?? 5000}`,
+    baseURL: process.env.BETTER_AUTH_REDIRECT ?? `http://localhost:${process.env.SERVER_PORT ?? 5000}`,
     trustedOrigins: [process.env.CLIENT_URL ?? 'http://localhost:3000'],
     database: mongodbAdapter(mongoose.connection.db!),
     emailAndPassword: {

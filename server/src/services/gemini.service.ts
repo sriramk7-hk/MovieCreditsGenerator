@@ -134,7 +134,7 @@ export class GeminiService {
     const totalEntries =
       parsed.departments?.reduce(
         (total, dept) =>
-          total + dept.roles.reduce((roleTotal, role) => roleTotal + role.entries.length, 0),
+          total + dept.roles.reduce((roleTotal, role: any) => roleTotal + role.entries.length, 0),
         0
       ) ?? 0;
 
@@ -225,7 +225,7 @@ export class GeminiService {
    */
   async runConsistencyCheck(schema: CreditSchema): Promise<ConsistencyWarning[]> {
     const entries = schema.departments.flatMap((dept) =>
-      dept.roles.flatMap((role) => role.entries.map((e) => ({ id: (e as any)._id?.toString() || e.id || '', name: e.name })))
+      dept.roles.flatMap((role: any) => role.entries.map((e: any) => ({ id: (e as any)._id?.toString() || e.id || '', name: e.name })))
     );
 
     // Map used to resolve names back to IDs after AI returns name-based entryIds
