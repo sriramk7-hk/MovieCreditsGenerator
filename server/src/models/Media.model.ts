@@ -2,6 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 import { MediaCategory } from '../constants/mediaCategory';
 
 export interface IMedia {
+  userId?: string;
   url: string;
   r2Key: string;
   filename: string;
@@ -19,6 +20,7 @@ export interface MediaDocument extends IMedia, Document {}
 
 const MediaSchema = new Schema<MediaDocument>(
   {
+    userId:   { type: String, index: true },
     url:      { type: String, required: true },
     r2Key:    { type: String, required: true },
     filename: { type: String, required: true },

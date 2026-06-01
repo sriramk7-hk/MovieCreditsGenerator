@@ -30,6 +30,7 @@ async function uploadMedia(req: Request, res: Response): Promise<void> {
     const inferredCategory: MediaCategory = category ?? (isAnimation ? MediaCategory.Animation : MediaCategory.Image);
 
     const media = await MediaModel.create({
+      userId: (req as any).userId as string,
       url,
       r2Key,
       filename: req.file.originalname,
@@ -79,9 +80,17 @@ async function uploadMedia(req: Request, res: Response): Promise<void> {
 
 async function listMedia(req: Request, res: Response) {
   try {
+    const userId = (req as any).userId as string;
     const { source, category, type } = req.query as Record<string, string | undefined>;
-    const filter: Record<string, string> = {};
-    if (source) filter.source = source;
+
+    let filter: Record<string, any>;
+    if (source === 'preinstalled') {
+      filter = { source: 'preinstalled' };
+    } else if (source === 'user_upload') {
+      filter = { source: 'user_upload', userId };
+    } else {
+      filter = { $or: [{ source: 'preinstalled' }, { source: 'user_upload', userId }] };
+    }
     if (category) filter.category = category;
     if (type) filter.type = type;
 
@@ -95,9 +104,11 @@ async function listMedia(req: Request, res: Response) {
 
 async function deleteMedia(req: Request, res: Response): Promise<void> {
   try {
+    const userId = (req as any).userId as string;
     const media = await MediaModel.findById(req.params.id);
     if (!media) { res.status(404).json({ error: 'Not found' }); return; }
     if (media.source !== 'user_upload') { res.status(403).json({ error: 'Cannot delete pre-installed media' }); return; }
+    if (media.userId !== userId) { res.status(403).json({ error: 'Forbidden' }); return; }
 
     await deleteFromR2(media.r2Key);
     await media.deleteOne();

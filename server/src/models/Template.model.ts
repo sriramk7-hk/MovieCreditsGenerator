@@ -2,7 +2,9 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 import { TemplateObject } from '../types/template.types';
 import { FontConfigSchema as DefaultFontConfigSchema } from './Project.model';
 
-export interface TemplateDocument extends Omit<TemplateObject, 'id' | '_id'>, Document {}
+export interface TemplateDocument extends Omit<TemplateObject, 'id' | '_id'>, Document {
+  userId?: string;
+}
 
 const FontConfigSchema = new Schema(
   {

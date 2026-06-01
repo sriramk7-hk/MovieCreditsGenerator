@@ -41,7 +41,7 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
       throw createError('ProRes codecs require a Pro plan', 403);
     }
 
-    const project = await ProjectModel.findById(projectId).populate('creditId');
+    const project = await ProjectModel.findOne({ _id: projectId, userId: authReq.userId }).populate('creditId');
     if (!project) throw createError('Project not found', 404);
 
     const video = (project.videos as any).id(videoId);

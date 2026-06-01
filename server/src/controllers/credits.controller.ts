@@ -9,13 +9,14 @@ import { CreditSchema, Department } from '../types/credit.types';
  */
 export async function listCredits(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    const userId = (req as any).userId as string;
     const page = Math.max(1, Number(req.query.page ?? 1));
     const limit = Math.min(50, Number(req.query.limit ?? 12));
     const skip = (page - 1) * limit;
 
     const [credits, total] = await Promise.all([
-      CreditModel.find({}, { departments: 0 }).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      CreditModel.countDocuments(),
+      CreditModel.find({ userId }, { departments: 0 }).sort({ createdAt: -1 }).skip(skip).limit(limit),
+      CreditModel.countDocuments({ userId }),
     ]);
 
     res.json({ success: true, data: { credits, total, page, limit } });
@@ -30,7 +31,8 @@ export async function listCredits(req: Request, res: Response, next: NextFunctio
  */
 export async function getCreditById(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const credit = await CreditModel.findById(req.params.id).populate('templateId');
+    const userId = (req as any).userId as string;
+    const credit = await CreditModel.findOne({ _id: req.params.id, userId }).populate('templateId');
     if (!credit) throw createError('Credit not found', 404);
     res.json({ success: true, data: credit });
   } catch (error) {
@@ -44,12 +46,13 @@ export async function getCreditById(req: Request, res: Response, next: NextFunct
  */
 export async function updateCredit(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    const userId = (req as any).userId as string;
     const { departments } = req.body as Partial<CreditSchema>;
     const update: Partial<CreditSchema & { updatedAt: string }> = { updatedAt: new Date().toISOString() };
 
     if (departments) update.departments = departments;
 
-    const credit = await CreditModel.findByIdAndUpdate(req.params.id, update, { new: true });
+    const credit = await CreditModel.findOneAndUpdate({ _id: req.params.id, userId }, update, { new: true });
     if (!credit) throw createError('Credit not found', 404);
     res.json({ success: true, data: credit });
   } catch (error) {
@@ -64,7 +67,8 @@ export async function updateCredit(req: Request, res: Response, next: NextFuncti
  */
 export async function deleteCredit(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const credit = await CreditModel.findByIdAndDelete(req.params.id);
+    const userId = (req as any).userId as string;
+    const credit = await CreditModel.findOneAndDelete({ _id: req.params.id, userId });
     if (!credit) throw createError('Credit not found', 404);
     res.json({ success: true, data: { deleted: req.params.id } });
   } catch (error) {

@@ -13,6 +13,7 @@
     "start:worker:parse": "node dist/server/src/jobs/parse.worker.js",
     "start:worker:render": "node dist/server/src/jobs/render.worker.js",
     "type-check": "tsc --noEmit",
+    "migrate:userId": "tsx scripts/migrate-userId.ts",
     "postinstall": "patch-package"
   },
   "dependencies": {

@@ -15,11 +15,12 @@ import { getUserUsage, incrementUsage } from '../utils/entitlements';
 
 export async function listSessions(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    const userId = (req as any).userId as string;
     const { projectId, videoId } = req.query as { projectId?: string; videoId?: string };
     if (!projectId || !videoId) throw createError('projectId and videoId are required', 400);
 
     const sessions = await ChatSessionModel.find(
-      { projectId, videoId },
+      { projectId, videoId, userId },
       { messages: 0 },
     ).sort({ createdAt: -1 });
 
@@ -34,7 +35,7 @@ export async function createSession(req: Request, res: Response, next: NextFunct
     const { projectId, videoId, title } = req.body as { projectId?: string; videoId?: string; title?: string };
     if (!projectId || !videoId) throw createError('projectId and videoId are required', 400);
 
-    const userId = (req as any).userId ?? 'dev-user-001';
+    const userId = (req as any).userId as string;
     const session = await ChatSessionModel.create({ projectId, videoId, userId, title: title ?? 'New conversation' });
 
     res.status(201).json({ success: true, data: { session } });
@@ -45,7 +46,8 @@ export async function createSession(req: Request, res: Response, next: NextFunct
 
 export async function getSession(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const session = await ChatSessionModel.findById(req.params.sessionId);
+    const userId = (req as any).userId as string;
+    const session = await ChatSessionModel.findOne({ _id: req.params.sessionId, userId });
     if (!session) throw createError('Session not found', 404);
     res.json({ success: true, data: { session } });
   } catch (error) {
@@ -62,17 +64,17 @@ export async function sendMessage(req: Request, res: Response, next: NextFunctio
     if (!prompt?.trim())        throw createError('prompt is required', 400);
     if (!projectId || !videoId) throw createError('projectId and videoId are required', 400);
 
+    const userId = (req as any).userId as string;
+
     const [session, project] = await Promise.all([
-      ChatSessionModel.findById(sessionId),
-      ProjectModel.findById(projectId),
+      ChatSessionModel.findOne({ _id: sessionId, userId }),
+      ProjectModel.findOne({ _id: projectId, userId }),
     ]);
     if (!session) throw createError('Session not found', 404);
     if (!project) throw createError('Project not found', 404);
 
     const video = (project.videos as any).id(videoId);
     if (!video) throw createError('Video not found', 404);
-
-    const userId = (req as any).userId ?? 'dev-user-001';
     const plan   = (req as any).plan   ?? 'free';
 
     // AI quota check — enforce monthly token limit

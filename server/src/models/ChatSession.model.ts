@@ -34,7 +34,7 @@ const ChatSessionSchema = new Schema<ChatSessionDocument>(
   {
     projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true },
     videoId: { type: String, required: true },
-    userId: { type: String, default: 'dev-user-001' },
+    userId: { type: String, required: true },
     title: { type: String, default: 'New conversation' },
     totalCreditsUsed: { type: Number, default: 0 },
     messages: { type: [ChatMessageSchema], default: [] },

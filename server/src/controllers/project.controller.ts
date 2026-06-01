@@ -34,6 +34,7 @@ export async function createProject(req: Request, res: Response, next: NextFunct
 
     // Create project with one default video deliverable
     const project = new ProjectModel({
+      userId: authReq.userId,
       projectName,
       creditId,
       videos: [
@@ -66,7 +67,8 @@ export async function createProject(req: Request, res: Response, next: NextFunct
 
 export async function listProjects(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const projects = await ProjectModel.find({ status: 'active', isBuiltIn: { $ne: true } }).sort({ updatedAt: -1 }).populate('creditId', 'status totalEntries');
+    const authReq = req as AuthRequest;
+    const projects = await ProjectModel.find({ userId: authReq.userId, status: 'active', isBuiltIn: { $ne: true } }).sort({ updatedAt: -1 }).populate('creditId', 'status totalEntries');
     res.status(200).json({ success: true, data: { projects } });
   } catch (error) {
     next(error);
@@ -86,8 +88,9 @@ export async function getBuiltInProjects(req: Request, res: Response, next: Next
 
 export async function getProject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    const authReq = req as AuthRequest;
     const { projectId } = req.params;
-    const project = await ProjectModel.findById(projectId).populate('creditId');
+    const project = await ProjectModel.findOne({ _id: projectId, userId: authReq.userId }).populate('creditId');
     if (!project) throw createError('Project not found', 404);
     res.status(200).json({ success: true, data: { project } });
   } catch (error) {
@@ -97,12 +100,13 @@ export async function getProject(req: Request, res: Response, next: NextFunction
 
 export async function addVideo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    const authReq = req as AuthRequest;
     const { projectId } = req.params;
     const { videoName, baseTemplateId } = req.body;
 
     if (!videoName || !baseTemplateId) throw createError('videoName and baseTemplateId required', 400);
 
-    const project = await ProjectModel.findById(projectId);
+    const project = await ProjectModel.findOne({ _id: projectId, userId: authReq.userId });
     if (!project) throw createError('Project not found', 404);
 
     project.videos.push({
@@ -132,12 +136,13 @@ export async function addVideo(req: Request, res: Response, next: NextFunction):
 
 export async function updateProject(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    const authReq = req as AuthRequest;
     const { projectId } = req.params;
     const { projectName } = req.body as { projectName?: string };
     if (!projectName?.trim()) throw createError('projectName is required', 400);
 
-    const project = await ProjectModel.findByIdAndUpdate(
-      projectId,
+    const project = await ProjectModel.findOneAndUpdate(
+      { _id: projectId, userId: authReq.userId },
       { $set: { projectName: projectName.trim() } },
       { new: true },
     );
@@ -151,6 +156,7 @@ export async function updateProject(req: Request, res: Response, next: NextFunct
 
 export async function updateVideo(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    const authReq = req as AuthRequest;
     const { projectId, videoId } = req.params;
     const {
       templateModifications,
@@ -164,7 +170,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
       baseTemplateId
     } = req.body;
 
-    const project = await ProjectModel.findById(projectId);
+    const project = await ProjectModel.findOne({ _id: projectId, userId: authReq.userId });
     if (!project) throw createError('Project not found', 404);
 
     const video = (project.videos as any).id(videoId);
