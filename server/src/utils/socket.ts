@@ -5,6 +5,7 @@ let io: SocketIO;
 
 const init = (httpServer: any) => {
     io = new SocketIO(httpServer, {
+        path: process.env.SOCKET_PATH ?? '/socket.io',
         cors: {
             origin: process.env.CLIENT_URL || true,
             methods: ['GET', 'POST'],

@@ -11,6 +11,9 @@ import { JobType } from "../types/job.types";
 import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs';
 import path from 'path';
+import { distAwarePath } from './paths';
+
+const _srcDir = distAwarePath(__dirname, '..', '../../../../src');
 
 const generateMassiveCredits = (targetCount: number) => {
   const departments = [
@@ -77,7 +80,7 @@ async function seedMassiveCredits(): Promise<void> {
     console.log('✅ Massive credits seeded (2000 entries)');
 
     // Also update the mock-credits.json file
-    const dataPath = path.join(__dirname, '../data/mock-credits.json');
+    const dataPath = path.join(_srcDir, 'data/mock-credits.json');
     try {
         fs.writeFileSync(dataPath, JSON.stringify({ departments }, null, 2));
         console.log('✅ mock-credits.json updated with massive data');
@@ -211,7 +214,7 @@ async function seedBuiltInMediaAssets(): Promise<void> {
   const exists = await MediaModel.findOne({ source: 'preinstalled' });
   if (exists) return;
 
-  const elementsDir = path.join(__dirname, '../assets/elements');
+  const elementsDir = path.join(_srcDir, 'assets/elements');
 
   // Phase 1: collect all file metadata synchronously
   const assets: AssetMeta[] = [];

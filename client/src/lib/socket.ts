@@ -5,8 +5,9 @@ let socket: Socket | null = null;
 
 export function getSocket(): Socket {
   if (!socket) {
-    socket = ioClient('http://localhost:5000', {
+    socket = ioClient(process.env.NEXT_PUBLIC_SOCKET_URL ?? 'http://localhost:5000', {
       autoConnect: false,
+      path: process.env.NEXT_PUBLIC_SOCKET_PATH ?? '/socket.io',
       transports: ['websocket', 'polling'],
     });
   }

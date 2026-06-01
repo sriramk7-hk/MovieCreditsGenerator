@@ -7,6 +7,7 @@ import DB from '../utils/db';
 import { redisConnectionOptions } from '../utils/redis';
 import { incrementUsage, updateStorageUsed } from '../utils/entitlements';
 import { uploadToR2 } from '../utils/r2Upload';
+import { distAwarePath } from '../utils/paths';
 
 // Explicitly import models to ensure they are registered with Mongoose
 import { CreditModel, TemplateModel, ProjectModel } from '../models';
@@ -27,14 +28,20 @@ const outputDir = process.env.OUTPUT_DIR ?? './output';
 if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 
 // --- Pre-bundle the Remotion project once at startup (with lock) ---
-const entryPoint = process.env.RENDER_ENGINE_ENTRY ?? path.join(__dirname, '../../render-engine/src/Root.tsx');
+const projectRoot = distAwarePath(__dirname, '../../../', '../../../../../');
+
+const entryPoint = process.env.RENDER_ENGINE_ENTRY ??
+  path.join(projectRoot, 'server/render-engine/src/Root.tsx');
+const sharedPackagesPath = process.env.SHARED_PACKAGES_PATH ??
+  path.join(projectRoot, 'client/packages/shared');
+
 let bundlePromise: Promise<string> | null = null;
 
 async function ensureBundle() {
   if (bundlePromise) return bundlePromise;
 
   bundlePromise = (async () => {
-    console.log('📦 [RenderWorker] Bundling cinematic assets...', path.resolve(__dirname, '../../../client/packages/shared'));
+    console.log('📦 [RenderWorker] Bundling cinematic assets...', { entryPoint, sharedPackagesPath });
     return await bundle({
       entryPoint,
       onProgress: (p: any) => {
@@ -50,7 +57,7 @@ async function ensureBundle() {
           ...config.resolve,
           alias: {
             ...(config.resolve?.alias || {}),
-            '@shared': path.resolve(__dirname, '../../../client/packages/shared'),
+            '@shared': sharedPackagesPath,
           },
         },
       }),

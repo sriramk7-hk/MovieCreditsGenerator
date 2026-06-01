@@ -8,7 +8,7 @@ Config.overrideWebpackConfig((config) => {
 			...config.resolve,
 			alias: {
 				...(config.resolve?.alias ?? {}),
-				'@shared': path.resolve(process.cwd(), '../../client/packages/shared'),
+				'@shared': path.resolve(__dirname, '../../client/packages/shared'),
 			},
 		},
 	};

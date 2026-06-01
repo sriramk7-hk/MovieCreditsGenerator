@@ -1,10 +1,140 @@
 import React from 'react';
 import { Composition, registerRoot } from 'remotion';
 import { SequenceComposition } from './compositions/SequenceComposition';
-
 import { DEFAULT_TEMPLATE } from '@shared/types/template.types';
-import DATA from '../../src/data/mock-credits.json'
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
+
+const SAMPLE_DATA = [
+  {
+    "name": "Direction",
+    "order": 1,
+    "roles": [
+      {
+        "title": "Director",
+        "order": 1,
+        "layoutType": "block",
+        "entries": [
+          {
+            "name": "Sathishcc",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc80fa"
+          }
+        ],
+        "_id": "6a09cf8ef5281ecfd4bc80f9"
+      }
+    ],
+    "_id": "6a09cf8ef5281ecfd4bc80f8"
+  },
+  {
+    "name": "Writing",
+    "order": 2,
+    "roles": [
+      {
+        "title": "Screenplay",
+        "order": 1,
+        "layoutType": "block",
+        "entries": [
+          {
+            "name": "Srira",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc80fd"
+          }
+        ],
+        "_id": "6a09cf8ef5281ecfd4bc80fc"
+      }
+    ],
+    "_id": "6a09cf8ef5281ecfd4bc80fb"
+  },
+  {
+    "name": "Cast",
+    "order": 3,
+    "roles": [
+      {
+        "title": "Actor",
+        "order": 1,
+        "layoutType": "block",
+        "entries": [
+          {
+            "name": "Vicky",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc8100"
+          },
+          {
+            "name": "Venky",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc8101"
+          },
+          {
+            "name": "Nandy",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc8102"
+          },
+          {
+            "name": "Rena",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc8103"
+          }
+        ],
+        "_id": "6a09cf8ef5281ecfd4bc80ff"
+      }
+    ],
+    "_id": "6a09cf8ef5281ecfd4bc80fe"
+  },
+  {
+    "name": "Music",
+    "order": 4,
+    "roles": [
+      {
+        "title": "Music",
+        "order": 1,
+        "layoutType": "block",
+        "entries": [
+          {
+            "name": "Soni",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc8106"
+          }
+        ],
+        "_id": "6a09cf8ef5281ecfd4bc8105"
+      }
+    ],
+    "_id": "6a09cf8ef5281ecfd4bc8104"
+  },
+  {
+    "name": "Special Thanks",
+    "order": 5,
+    "roles": [
+      {
+        "title": "Thanks",
+        "order": 1,
+        "layoutType": "block",
+        "entries": [
+          {
+            "name": "Q",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc8109"
+          },
+          {
+            "name": "JJ",
+            "type": "text",
+            "flagged": false,
+            "_id": "6a09cf8ef5281ecfd4bc810a"
+          }
+        ],
+        "_id": "6a09cf8ef5281ecfd4bc8108"
+      }
+    ],
+    "_id": "6a09cf8ef5281ecfd4bc8107"
+  }
+]
 
 const defaultProps: any = {
   creditId: 'mock-001',
@@ -13,7 +143,7 @@ const defaultProps: any = {
   totalHeightPx: 0,
   scrollSpeed: 200,
   fps: 30,
-  departments: DATA.departments,
+  departments: SAMPLE_DATA,
   departmentOverrides: [],
   roleOverrides: [],
   entryOverrides: [],
@@ -21,7 +151,6 @@ const defaultProps: any = {
   freeElements: [],
   layerOrder: [],
 };
-
 
 const mergedtemplate = mergeTemplate({
   "name": "Classic Cinema",
@@ -113,137 +242,7 @@ const mergedtemplate = mergeTemplate({
 const textProps = {
   creditId: "6a09cf7a04607ae1baf14c59",
   templateId: '6a09cf3a04607ae1baf14c22',
-  departments: [
-    {
-      "name": "Direction",
-      "order": 1,
-      "roles": [
-        {
-          "title": "Director",
-          "order": 1,
-          "layoutType": "block",
-          "entries": [
-            {
-              "name": "Sathishcc",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc80fa"
-            }
-          ],
-          "_id": "6a09cf8ef5281ecfd4bc80f9"
-        }
-      ],
-      "_id": "6a09cf8ef5281ecfd4bc80f8"
-    },
-    {
-      "name": "Writing",
-      "order": 2,
-      "roles": [
-        {
-          "title": "Screenplay",
-          "order": 1,
-          "layoutType": "block",
-          "entries": [
-            {
-              "name": "Srira",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc80fd"
-            }
-          ],
-          "_id": "6a09cf8ef5281ecfd4bc80fc"
-        }
-      ],
-      "_id": "6a09cf8ef5281ecfd4bc80fb"
-    },
-    {
-      "name": "Cast",
-      "order": 3,
-      "roles": [
-        {
-          "title": "Actor",
-          "order": 1,
-          "layoutType": "block",
-          "entries": [
-            {
-              "name": "Vicky",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc8100"
-            },
-            {
-              "name": "Venky",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc8101"
-            },
-            {
-              "name": "Nandy",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc8102"
-            },
-            {
-              "name": "Rena",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc8103"
-            }
-          ],
-          "_id": "6a09cf8ef5281ecfd4bc80ff"
-        }
-      ],
-      "_id": "6a09cf8ef5281ecfd4bc80fe"
-    },
-    {
-      "name": "Music",
-      "order": 4,
-      "roles": [
-        {
-          "title": "Music",
-          "order": 1,
-          "layoutType": "block",
-          "entries": [
-            {
-              "name": "Soni",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc8106"
-            }
-          ],
-          "_id": "6a09cf8ef5281ecfd4bc8105"
-        }
-      ],
-      "_id": "6a09cf8ef5281ecfd4bc8104"
-    },
-    {
-      "name": "Special Thanks",
-      "order": 5,
-      "roles": [
-        {
-          "title": "Thanks",
-          "order": 1,
-          "layoutType": "block",
-          "entries": [
-            {
-              "name": "Q",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc8109"
-            },
-            {
-              "name": "JJ",
-              "type": "text",
-              "flagged": false,
-              "_id": "6a09cf8ef5281ecfd4bc810a"
-            }
-          ],
-          "_id": "6a09cf8ef5281ecfd4bc8108"
-        }
-      ],
-      "_id": "6a09cf8ef5281ecfd4bc8107"
-    }
-  ],
+  departments: SAMPLE_DATA,
   template: mergedtemplate,
   totalHeightPx: 0,
   scrollSpeed: 0,
