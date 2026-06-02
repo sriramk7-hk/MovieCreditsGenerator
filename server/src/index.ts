@@ -15,6 +15,8 @@ import { init as initSocket } from './utils/socket';
 import { initAuth, getAuth } from './lib/auth';
 // import { handleWebhook } from './controllers/billing.controller'; // Uncomment when Stripe keys are configured
 import morgan from 'morgan';
+import { httpMetricsMiddleware, metricsEndpoint } from './middleware/metrics.middleware';
+import { startQueueStatsCollector, METRICS_ENABLED } from './lib/metrics';
 
 // ---- App Setup ----
 const app = express();
@@ -54,6 +56,10 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 const outputDir = process.env.OUTPUT_DIR ?? './output';
 app.use('/output', express.static(path.resolve(outputDir)));
 
+// ---- Metrics (unauthenticated — registered before DB.init and route mounting) ----
+app.use(httpMetricsMiddleware);
+app.get('/metrics', metricsEndpoint);
+
 // ---- Bootstrap: connect DB → init auth → register routes → start server ----
 DB.init((err: any) => {
   if (err) {
@@ -86,5 +92,6 @@ DB.init((err: any) => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
     console.log(`📡 Socket.io ready — CORS origin: ${CLIENT_URL}`);
     InitializeServer();
+    if (METRICS_ENABLED) startQueueStatsCollector(15_000);
   });
 });

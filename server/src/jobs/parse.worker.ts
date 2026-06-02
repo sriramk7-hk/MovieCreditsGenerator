@@ -7,9 +7,14 @@ import DB from '../utils/db';
 import { runIngestionAgent } from '../services/agents/ingestion-agent';
 import { ParseJobData, ParseResult } from '../types/job.types';
 import { redisConnectionOptions } from '../utils/redis';
+import { createWorkerMetricsServer } from '../lib/workerMetrics';
 
 import dotenv from 'dotenv';
 dotenv.config();
+
+if (process.env.METRICS_ENABLED !== 'false') {
+  createWorkerMetricsServer(Number(process.env.PARSE_WORKER_METRICS_PORT ?? 9091), 'ParseWorker');
+}
 
 async function extractText(filePath: string, fileType: ParseJobData['fileType']): Promise<string> {
   if (fileType === 'pdf') {

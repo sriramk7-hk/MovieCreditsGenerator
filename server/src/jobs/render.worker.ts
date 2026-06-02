@@ -8,6 +8,11 @@ import { redisConnectionOptions } from '../utils/redis';
 import { incrementUsage, updateStorageUsed } from '../utils/entitlements';
 import { uploadToR2 } from '../utils/r2Upload';
 import { distAwarePath } from '../utils/paths';
+import { createWorkerMetricsServer } from '../lib/workerMetrics';
+
+if (process.env.METRICS_ENABLED !== 'false') {
+  createWorkerMetricsServer(Number(process.env.RENDER_WORKER_METRICS_PORT ?? 9092), 'RenderWorker');
+}
 
 // Explicitly import models to ensure they are registered with Mongoose
 import { CreditModel, TemplateModel, ProjectModel } from '../models';
