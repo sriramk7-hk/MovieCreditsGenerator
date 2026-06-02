@@ -2,8 +2,17 @@
 
 import React, { useState, useEffect } from 'react';
 
+type AuthMode = 'sign-in' | 'sign-up' | 'forgot-password' | 'reset-password';
+
+const BREADCRUMB_LABELS: Record<AuthMode, string> = {
+  'sign-in': 'SIGN IN',
+  'sign-up': 'SIGN UP',
+  'forgot-password': 'FORGOT PASSWORD',
+  'reset-password': 'RESET PASSWORD',
+};
+
 interface AuthLayoutProps {
-  mode: 'sign-in' | 'sign-up';
+  mode: AuthMode;
   title: string;
   subtitle: string;
   children: React.ReactNode;
@@ -116,7 +125,7 @@ export function AuthLayout({ mode, title, subtitle, children }: AuthLayoutProps)
       }}>
         <span>AUTH</span>
         <span style={{ opacity: 0.5 }}>·</span>
-        <span>{mode === 'sign-in' ? 'SIGN IN' : 'SIGN UP'}</span>
+        <span>{BREADCRUMB_LABELS[mode]}</span>
       </div>
 
       {/* Left panel */}

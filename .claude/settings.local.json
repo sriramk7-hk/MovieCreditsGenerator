@@ -19,7 +19,9 @@
       "Bash(Select-Object -First 5)",
       "PowerShell(Get-ChildItem C:\\\\Projects\\\\MovieCreditsGenerator\\\\client\\\\src -Depth 1 | Where-Object { $_.Name -notin @\\('node_modules', '.next'\\) } | Select-Object Name, Mode)",
       "Bash(Select-Object -ExpandProperty FullName)",
-      "Bash(grep -v \"^$\")"
+      "Bash(grep -v \"^$\")",
+      "Bash(Select-Object -First 30)",
+      "mcp__ide__getDiagnostics"
     ]
   },
   "enableAllProjectMcpServers": true,

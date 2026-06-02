@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { mongodbAdapter } from 'better-auth/adapters/mongodb';
 import mongoose from 'mongoose';
+import { sendPasswordResetEmail } from './email';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let _auth: any = null;
@@ -14,6 +15,9 @@ export function initAuth(): void {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: false,
+      sendResetPassword: async ({ user, url }: { user: { email: string }; url: string }) => {
+        await sendPasswordResetEmail(user.email, url);
+      },
     },
     account: {
       accountLinking: {

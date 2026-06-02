@@ -10,8 +10,8 @@ const getTemplates = async (req: Request, res: Response, next: NextFunction) => 
     try {
         const userId = (req as any).userId as string;
         const templates = await TemplateModel.find({
-            $or: [{ isBuiltIn: true }, { userId }],
-        }).sort({ isBuiltIn: -1, createdAt: -1 });
+            isBuiltIn: true,
+        }).sort({ createdAt: -1 });
         res.json({ success: true, data: templates });
     } catch (error) { next(error); }
 };
