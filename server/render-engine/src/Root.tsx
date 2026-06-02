@@ -314,9 +314,12 @@ export const RemotionRoot: React.FC = () => {
           const fps = (props.fps as number) || 30;
           const seqs: Array<{ durationInSeconds: number }> = props.sequences ?? [];
           const totalSec = seqs.reduce((s, seg) => s + seg.durationInSeconds, 0);
+          const res = (props.template as any)?.layout?.resolution;
           return {
             durationInFrames: Math.max(1, Math.ceil(totalSec * fps)),
             fps,
+            width: res?.width ?? 1920,
+            height: res?.height ?? 1080,
           };
         }}
       />

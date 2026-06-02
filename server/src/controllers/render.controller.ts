@@ -71,19 +71,32 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
         );
 
     // Plan-gated resolution: cap based on plan, prefer client-selected resolution within allowed range
-    const PLAN_MAX_WIDTH: Record<string, number> = { free: 1920, basic: 2560, pro: 7680 };
-    const maxWidth = PLAN_MAX_WIDTH[authReq.plan] ?? 1920;
-    const requestedWidth = clientResolution?.width ?? 1920;
-    const clampedWidth = Math.min(requestedWidth, maxWidth);
+    const templateResolution = template.layout.resolution ?? { width: 1920, height: 1080 };
+    const isPortrait = templateResolution.height > templateResolution.width;
 
-    const SCALE_MAP: Record<number, { width: number; height: number }> = {
-      1920: { width: 1920, height: 1080 },
-      2560: { width: 2560, height: 1440 },
-      3840: { width: 3840, height: 2160 },
-      7680: { width: 7680, height: 4320 },
-    };
-    const resolution = SCALE_MAP[clampedWidth] ?? { width: 1920, height: 1080 };
-    const scale = resolution.width / 1920;
+    let resolution: { width: number; height: number };
+    let scale: number;
+
+    if (isPortrait) {
+      // Portrait (9:16, 1:1): use template resolution directly at native scale.
+      // All plan tiers get 1080-wide mobile (same pixel budget as 1080p landscape).
+      resolution = { width: templateResolution.width, height: templateResolution.height };
+      scale = 1;
+    } else {
+      const PLAN_MAX_WIDTH: Record<string, number> = { free: 1920, basic: 2560, pro: 7680 };
+      const maxWidth = PLAN_MAX_WIDTH[authReq.plan] ?? 1920;
+      const requestedWidth = clientResolution?.width ?? 1920;
+      const clampedWidth = Math.min(requestedWidth, maxWidth);
+
+      const SCALE_MAP: Record<number, { width: number; height: number }> = {
+        1920: { width: 1920, height: 1080 },
+        2560: { width: 2560, height: 1440 },
+        3840: { width: 3840, height: 2160 },
+        7680: { width: 7680, height: 4320 },
+      };
+      resolution = SCALE_MAP[clampedWidth] ?? { width: 1920, height: 1080 };
+      scale = resolution.width / 1920;
+    }
 
     // Quota check — pre-flight before queueing
     const incomingMinutes = layout.totalDurationSeconds / 60;

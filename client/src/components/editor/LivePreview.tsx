@@ -152,19 +152,27 @@ export function LivePreview({
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
 
+  const baseW = template?.layout?.resolution?.width ?? 1920;
+  const baseH = template?.layout?.resolution?.height ?? 1080;
+  const isPortrait = baseH > baseW;
+  const arLabel = baseH > baseW ? '9:16' : baseW === baseH ? '1:1' : '16:9';
+
   useEffect(() => {
     if (!containerRef.current) return;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const width = entry.contentRect.width;
-        if (width > 0) {
-          setScale(width / 1920);
+        const w = entry.contentRect.width;
+        const h = entry.contentRect.height;
+        if (w > 0 && h > 0) {
+          setScale(Math.min(w / baseW, h / baseH));
+        } else if (w > 0) {
+          setScale(w / baseW);
         }
       }
     });
     observer.observe(containerRef.current);
     return () => observer.disconnect();
-  }, []);
+  }, [baseW, baseH]);
 
   const handleDropLivePreview = (e: any) => {
     e.preventDefault();
@@ -215,7 +223,7 @@ export function LivePreview({
     setLayerOrder([newId, ...effectiveLayerOrder]);
   }
 
-  if (!schema || !template) return <div style={{ width: '100%', aspectRatio: '16/9', background: '#000' }} />;
+  if (!schema || !template) return <div style={{ width: '100%', aspectRatio: `${baseW}/${baseH}`, background: '#000' }} />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 12 }}>
@@ -226,8 +234,10 @@ export function LivePreview({
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
         onDrop={handleDropLivePreview}
         style={{
-          width: '100%',
-          aspectRatio: '16/9',
+          ...(isPortrait
+            ? { height: '70vh', width: 'auto', aspectRatio: `${baseW} / ${baseH}`, margin: '0 auto' }
+            : { width: '100%', aspectRatio: `${baseW} / ${baseH}` }
+          ),
           background: template.colors.background,
           borderRadius: 'var(--r-md)',
           overflow: 'hidden',
@@ -310,13 +320,13 @@ export function LivePreview({
           background: 'rgba(0,0,0,0.5)', padding: '2px 8px', borderRadius: 'var(--r-sm)',
           fontSize: 9, color: 'rgba(255,255,255,0.6)', letterSpacing: '0.1em', textTransform: 'uppercase', backdropFilter: 'blur(4px)'
         }}>
-          Live Render (1080p Scoped)
+          {arLabel} · {baseW} × {baseH}
         </div>
 
         {/* Scaled Preview Canvas — three z-index layers */}
         <div style={{
-            width: 1920,
-            height: 1080,
+            width: baseW,
+            height: baseH,
             transform: `scale(${scale})`,
             transformOrigin: 'top left',
             pointerEvents: 'none',

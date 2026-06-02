@@ -47,8 +47,8 @@ export interface LayoutConfig {
   roleTitlePosition?: 'top' | 'left';   // 'top' = title above entries; 'left' = title in its own left column
   roleTitleColumnWidth?: number;         // % width of left title column when roleTitlePosition='left', default 33
   resolution: {
-    width: 1920 | 3840 | 7680;
-    height: 1080 | 2160 | 4320;
+    width: 1080 | 1920 | 3840 | 7680;
+    height: 1080 | 1920 | 2160 | 4320;
   };
 }
 

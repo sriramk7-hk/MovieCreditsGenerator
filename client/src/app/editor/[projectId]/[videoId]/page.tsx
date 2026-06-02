@@ -273,7 +273,13 @@ export default function ScopedEditorPage() {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: 24, gap: 20, overflow: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
             <p className="section-label">Live Preview ({activeVideo?.videoName})</p>
-            <Badge variant="outline" className="text-[9px]">CSS Variables · Instant</Badge>
+            {(() => {
+              const res = mergedTemplate?.layout?.resolution ?? { width: 1920, height: 1080 };
+              const arLabel = res.height > res.width ? '9:16' : res.width === res.height ? '1:1' : '16:9';
+              return (
+                <Badge variant="outline" className="text-[9px]">{arLabel} · {res.width} × {res.height}</Badge>
+              );
+            })()}
           </div>
           <LivePreview
             customTemplate={mergedTemplate}

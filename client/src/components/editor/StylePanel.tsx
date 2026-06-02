@@ -13,6 +13,7 @@ import { useProjectStore } from '../../store/projectStore';
 import type { ManifestItem } from '@shared/types/project.types';
 
 // Modular Settings Components
+import { AspectRatioSettings } from './settings/AspectRatioSettings';
 import { ScrollSettings } from './settings/ScrollSettings';
 import { SpacingSettings } from './settings/SpacingSettings';
 import { SplitScreenSettings } from './settings/SplitScreenSettings';
@@ -633,6 +634,13 @@ export function StylePanel() {
         </>
       )}
 
+      {/* Layout Size Selector */}
+      <AspectRatioSettings
+        currentLayout={currentLayout}
+        currentSpacing={currentSpacing}
+        updateTemplateModifications={updateTemplateModifications}
+      />
+
       {/* Template Modifications Section (Project Level) */}
       <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
@@ -677,19 +685,24 @@ export function StylePanel() {
 
       <p className="section-label" style={{ marginBottom: 12 }}>Timing &amp; Layout</p>
       <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        <div style={{ marginBottom: 16 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Default Columns</p>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {([1, 2, 3] as const).map((c) => (
-              <Button key={c} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
-                variant={currentLayout.columns === c ? 'gold' : 'secondary'}
-                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, columns: c } as any })}
-              >
-                {c} col
-              </Button>
-            ))}
-          </div>
-        </div>
+        {(() => {
+          const isNonLandscape = currentLayout.resolution.height >= currentLayout.resolution.width;
+          return (
+            <div style={{ marginBottom: 16, opacity: isNonLandscape ? 0.4 : 1, pointerEvents: isNonLandscape ? 'none' : 'auto' }}>
+              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Default Columns</p>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {([1, 2, 3] as const).map((c) => (
+                  <Button key={c} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
+                    variant={currentLayout.columns === c ? 'gold' : 'secondary'}
+                    onClick={() => updateTemplateModifications({ layout: { ...currentLayout, columns: c } as any })}
+                  >
+                    {c} col
+                  </Button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         <div style={{ marginBottom: 16 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Name Position</p>
