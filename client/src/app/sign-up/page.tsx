@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signUp } from '@/lib/auth-client';
+import { sendGAEvent } from '@next/third-parties/google';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 
@@ -28,6 +29,7 @@ export default function SignUpPage() {
     if (result.error) {
       setError(result.error.message ?? 'Sign up failed');
     } else {
+      sendGAEvent({ event: 'sign_up', method: 'email' });
       router.push('/projects');
     }
   }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { sendGAEvent } from '@next/third-parties/google';
 import type { ProjectSchema, VideoDeliverable, RenderRecord } from '@shared/types/project.types';
 import { useRenderJob } from '@/hooks/useRenderJob';
 import { api } from '@/lib/api';
@@ -219,6 +220,7 @@ export function DeliverableActionSheet({ project, video, onClose, onProjectRefre
 
   function handleDownloadLatest() {
     if (!lastRender) return;
+    sendGAEvent({ event: 'video_downloaded', codec: lastRender.codec ?? 'unknown', resolution: resLabel(lastRender.width) || 'unknown' });
     const a = document.createElement('a');
     a.href = lastRender.url || "";
     a.download = `${video.videoName}_v${renders.length}.${lastRender.format}`;

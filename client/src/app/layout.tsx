@@ -3,6 +3,7 @@ import './globals.css';
 import { fontVariables } from '@/lib/fonts';
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
+import { GoogleAnalytics } from '@next/third-parties/google';
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
@@ -23,7 +24,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
-      <body className={fontVariables}>{children}</body>
+      <body className={fontVariables}>
+        {children}
+        {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
+          <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
+        )}
+      </body>
     </html>
   );
 }

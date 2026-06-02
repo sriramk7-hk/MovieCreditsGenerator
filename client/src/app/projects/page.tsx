@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { sendGAEvent } from '@next/third-parties/google';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/auth-client';
 import {
@@ -122,6 +123,7 @@ export default function ProjectsDashboard() {
       directorBrief.trim() || undefined,
       referenceUrls.length > 0 ? referenceUrls : undefined,
     );
+    sendGAEvent({ event: 'parse_confirmed', has_director_brief: directorBrief.trim().length > 0, credit_count: result.departments.reduce((sum, d) => sum + d.roles.length, 0) });
     await fetchProjects();
     router.push(`/editor/${data.projectId}/${data.videoId}`);
   }, [router, fetchProjects, directorBrief, referenceFiles]);
@@ -131,6 +133,7 @@ export default function ProjectsDashboard() {
     setUploadError(null);
     setIsUploading(true);
     setUploadProgress(0);
+    sendGAEvent({ event: 'crew_file_upload_started', file_type: selectedFile.name.split('.').pop()?.toLowerCase() ?? 'unknown', file_size_kb: Math.round(selectedFile.size / 1024) });
     try {
       const result = await api.ingest.uploadFile(selectedFile, setUploadProgress);
       handleJobStarted(result.jobId, result.fileName);

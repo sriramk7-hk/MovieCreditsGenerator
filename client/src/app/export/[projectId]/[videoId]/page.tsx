@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { sendGAEvent } from '@next/third-parties/google';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
 import { useSession } from '@/lib/auth-client';
@@ -63,6 +64,7 @@ export default function ExportPage() {
         audioDuration,
       });
       setJobId(result.jobId);
+      sendGAEvent({ event: 'video_render_started', codec, resolution: selectedResolution.key, output_format: outputFormat });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to start render');
     } finally {
@@ -72,6 +74,14 @@ export default function ExportPage() {
 
   const isRendering = renderJob.status === 'active' || renderJob.status === 'waiting' || isStarting;
   const isComplete = renderJob.status === 'completed';
+
+  const trackedComplete = useRef(false);
+  useEffect(() => {
+    if (isComplete && !trackedComplete.current) {
+      trackedComplete.current = true;
+      sendGAEvent({ event: 'video_render_completed', codec, resolution: selectedResolution.key });
+    }
+  }, [isComplete, codec, selectedResolution.key]);
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-canvas)' }}>
