@@ -3,6 +3,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
+import { CARD_ANIMATION_OPTIONS } from '@shared/utils/cardAnimation';
 
 interface CardSettingsProps {
   currentLayout: any;
@@ -40,17 +41,29 @@ export function CardSettings({ currentLayout, updateLayout }: CardSettingsProps)
       
       <div style={{ marginBottom: 16 }}>
         <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Animation</p>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {(['fade', 'slide', 'zoom'] as const).map((anim) => (
-            <Button key={anim} size="sm" style={{ flex: 1, fontSize: 10 }}
-              variant={currentLayout.animationType === anim ? 'gold' : 'secondary'}
-              onClick={() => updateLayout({ ...currentLayout, animationType: anim })}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+          {CARD_ANIMATION_OPTIONS.map((opt) => (
+            <Button key={opt.value} size="sm" style={{ fontSize: 10, padding: '0 4px' }}
+              variant={(currentLayout.animationType ?? 'fade') === opt.value ? 'gold' : 'secondary'}
+              onClick={() => updateLayout({ ...currentLayout, animationType: opt.value })}
             >
-              {anim.toUpperCase()}
+              {opt.label.toUpperCase()}
             </Button>
           ))}
         </div>
       </div>
+
+      {(currentLayout.animationType ?? 'fade') !== 'none' && (
+        <SliderRow
+          label="Animation Duration"
+          value={currentLayout.animationDurationSec ?? 0.3}
+          min={0}
+          max={2}
+          step={0.1}
+          unit="s"
+          onChange={(v: number) => updateLayout({ ...currentLayout, animationDurationSec: v })}
+        />
+      )}
     </>
   );
 }

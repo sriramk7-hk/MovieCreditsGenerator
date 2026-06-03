@@ -48,7 +48,8 @@ export interface CardTextElement extends FontConfig {
 
 export interface SequenceCardStyle {
   backgroundColor?: string;
-  animationType?: 'fade' | 'slide' | 'zoom';
+  animationType?: 'none' | 'fade' | 'slide' | 'slideHorizontal' | 'zoom' | 'blur' | 'flip';
+  animationDurationSec?: number;
   textElements?: CardTextElement[];
   freeElements?: FreeElement[];
 }

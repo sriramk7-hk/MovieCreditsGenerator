@@ -5,6 +5,7 @@ import type { CardTextElement, FreeElement, VideoSequence } from '@shared/types/
 import type { TemplateObject } from '@shared/types/template.types';
 import { useCreditsStore } from '../../store/creditsStore';
 import { buildTextEffectStyle } from '@shared/utils/textEffects';
+import { buildCardAnimationStyle, animationFraction } from '@shared/utils/cardAnimation';
 
 const CANVAS_W = 1920;
 const CANVAS_H = 1080;
@@ -23,19 +24,10 @@ interface CardSequencePreviewProps {
   onDropImage: (url: string, x: number, y: number) => void;
 }
 
-function cardAnimation(elapsed: number, duration: number, animationType: string) {
+function cardAnimation(elapsed: number, duration: number, animationType: string, animDurSec?: number) {
   const p = duration > 0 ? Math.min(elapsed / duration, 1) : 0;
-  const fade = p < 0.1 ? p * 10 : p > 0.9 ? (1 - p) * 10 : 1;
-  if (animationType === 'slide') {
-    const offset = p < 0.1 ? (1 - p * 10) * 50 : p > 0.9 ? -(p - 0.9) * 10 * 50 : 0;
-    return { opacity: fade, transform: `translateY(${offset}px)` };
-  }
-  if (animationType === 'zoom') {
-    const s = p < 0.1 ? 0.8 + p * 10 * 0.2 : p > 0.9 ? 1 + (p - 0.9) * 10 * 0.2 : 1;
-    return { opacity: fade, transform: `scale(${s})` };
-  }
-  // fade (default)
-  return { opacity: fade, transform: `scale(${1 + p * 0.05})` };
+  const frac = animationFraction(animDurSec, duration);
+  return buildCardAnimationStyle(p, animationType, { enterFraction: frac, exitFraction: frac });
 }
 
 export function CardSequencePreview({
@@ -56,6 +48,7 @@ export function CardSequencePreview({
   const ovr = (seq.sequenceOverrides ?? {}) as {
     backgroundColor?: string;
     animationType?: string;
+    animationDurationSec?: number;
     textElements?: CardTextElement[];
     freeElements?: FreeElement[];
   };
@@ -64,7 +57,8 @@ export function CardSequencePreview({
   const freeElements: FreeElement[] = ovr.freeElements ?? [];
   const bg = ovr.backgroundColor ?? template.colors.background;
   const animType = ovr.animationType ?? 'fade';
-  const { opacity, transform } = cardAnimation(elapsed, seq.durationInSeconds, animType);
+  const animDurSec = ovr.animationDurationSec ?? template.layout.animationDurationSec;
+  const { opacity, transform, filter } = cardAnimation(elapsed, seq.durationInSeconds, animType, animDurSec);
 
   // ── Text element drag ─────────────────────────────────────────────────────
   const textDragRef = useRef<{ id: string; startX: number; startY: number; baseX: number; baseY: number } | null>(null);
@@ -202,7 +196,7 @@ export function CardSequencePreview({
       onDrop={handleDrop}
       onClick={() => onSelectElement(null)}
     >
-      <div style={{ width: '100%', height: '100%', position: 'relative', opacity, transform, willChange: 'opacity, transform' }}>
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity, transform, filter, willChange: 'opacity, transform, filter' }}>
 
         {/* Text elements */}
         {textElements.map((el) => {

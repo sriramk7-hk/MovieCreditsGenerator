@@ -40,7 +40,8 @@ export interface LayoutConfig {
   scrollSpeed: number;      // pixels per second
   secondsPerCard?: number;  // duration per card in card/split-screen layouts
   fps: 30 | 60;
-  animationType?: 'fade' | 'slide' | 'zoom';
+  animationType?: 'none' | 'fade' | 'slide' | 'slideHorizontal' | 'zoom' | 'blur' | 'flip';
+  animationDurationSec?: number; // duration of enter (and exit) window in seconds
   splitPosition?: 'left' | 'right' | 'top' | 'bottom';
   splitRatio?: number;      // fraction of screen for b-roll panel, 0.2–0.8
   characterPosition?: 'left' | 'right'; // whether character name is left or right of actor name

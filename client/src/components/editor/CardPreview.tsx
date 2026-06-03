@@ -5,6 +5,7 @@ import { Department, isTextBlock, type Role } from '../../types/credit.types';
 import { TemplateObject } from '../../types/template.types';
 import { getFontFamily } from '@/lib/fonts';
 import { OverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
+import { buildCardAnimationStyle, animationFraction } from '@shared/utils/cardAnimation';
 
 interface CardPreviewProps {
   departments: Department[];
@@ -65,28 +66,13 @@ export function CardPreview({
   const currentIndex = Math.floor(elapsed / secondsPerCard);
   const activeCard = cards[currentIndex % cards.length];
 
-  // Simple internal progress for the card animation
   const cardProgress = (elapsed % secondsPerCard) / secondsPerCard;
-  const animationType = template.layout.animationType || 'fade';
-
-  // Calculate generic fade (often combined with other effects for smoothness)
-  const fadeOpacity = cardProgress < 0.1 ? cardProgress * 10 : cardProgress > 0.9 ? (1 - cardProgress) * 10 : 1;
-
-  let opacity = 1;
-  let transform = 'none';
-
-  if (animationType === 'fade') {
-    opacity = fadeOpacity;
-    transform = `scale(${1 + cardProgress * 0.05})`; // subtle zoom even on fade
-  } else if (animationType === 'slide') {
-    opacity = fadeOpacity;
-    const slideOffset = cardProgress < 0.1 ? (1 - cardProgress * 10) * 50 : cardProgress > 0.9 ? -(cardProgress - 0.9) * 10 * 50 : 0;
-    transform = `translateY(${slideOffset}px)`;
-  } else if (animationType === 'zoom') {
-    opacity = fadeOpacity;
-    const scaleValue = cardProgress < 0.1 ? 0.8 + (cardProgress * 10 * 0.2) : cardProgress > 0.9 ? 1 + ((cardProgress - 0.9) * 10 * 0.2) : 1;
-    transform = `scale(${scaleValue})`;
-  }
+  const animFrac = animationFraction(template.layout.animationDurationSec, secondsPerCard);
+  const { opacity, transform, filter } = buildCardAnimationStyle(
+    cardProgress,
+    template.layout.animationType,
+    { enterFraction: animFrac, exitFraction: animFrac },
+  );
 
   return (
     <div
@@ -104,7 +90,7 @@ export function CardPreview({
       }}
     >
       {activeCard && (
-        <div style={{ opacity, transform, willChange: 'opacity, transform', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ opacity, transform, filter, willChange: 'opacity, transform, filter', display: 'flex', flexDirection: 'column', gap: 16 }}>
           {activeCard.type === 'header' ? (
             <h1 style={{ ...activeCard.style, margin: 0 }}>{activeCard.title}</h1>
           ) : (

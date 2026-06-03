@@ -1,10 +1,11 @@
 import React from 'react';
-import { useCurrentFrame, useVideoConfig, interpolate, Easing } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { Department } from '@shared/types/credit.types';
 import { TemplateObject } from '@shared/types/template.types';
 import { getFontFamily, FontLoader } from '../components/FontLoader';
 import { ElementOverride } from '@shared/types/project.types';
 import { buildOverrideMap, getOverride, resolveStyle } from '@shared/utils/resolveOverride';
+import { buildCardAnimationStyle, animationFraction } from '@shared/utils/cardAnimation';
 
 export interface TitleCardProps {
   departments: Department[];
@@ -79,43 +80,13 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({
   if (!activeCard) return null;
 
   const frameInCard = frame % framesPerCard;
-
-  const animationType = template.layout.animationType || 'fade';
-
-  // Cinematic Fade Animation (baseline for all effects)
-  const fadeOpacity = interpolate(
-    frameInCard,
-    [0, 15, framesPerCard - 15, framesPerCard],
-    [0, 1, 1, 0],
-    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+  const progress = framesPerCard > 0 ? frameInCard / framesPerCard : 0;
+  const animFrac = animationFraction(template.layout.animationDurationSec, secondsPerCard);
+  const { opacity, transform, filter } = buildCardAnimationStyle(
+    progress,
+    template.layout.animationType,
+    { enterFraction: animFrac, exitFraction: animFrac },
   );
-
-  let opacity = 1;
-  let transform = 'none';
-
-  if (animationType === 'fade') {
-    opacity = fadeOpacity;
-    const scale = interpolate(frameInCard, [0, framesPerCard], [1, 1.05], { easing: Easing.out(Easing.quad) });
-    transform = `scale(${scale})`;
-  } else if (animationType === 'slide') {
-    opacity = fadeOpacity;
-    const translateY = interpolate(
-      frameInCard,
-      [0, 15, framesPerCard - 15, framesPerCard],
-      [50, 0, 0, -50],
-      { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.25, 0.1, 0.25, 1) }
-    );
-    transform = `translateY(${translateY}px)`;
-  } else if (animationType === 'zoom') {
-    opacity = fadeOpacity;
-    const scale = interpolate(
-      frameInCard,
-      [0, 15, framesPerCard - 15, framesPerCard],
-      [0.8, 1, 1, 1.2],
-      { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.25, 0.1, 0.25, 1) }
-    );
-    transform = `scale(${scale})`;
-  }
 
   return (
     <div
@@ -132,7 +103,7 @@ export const TitleCardLayout: React.FC<TitleCardProps> = ({
     >
       <FontLoader fonts={activeCard.fontList} />
 
-      <div style={{ opacity, transform, display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <div style={{ opacity, transform, filter, display: 'flex', flexDirection: 'column', gap: 24 }}>
         {activeCard.type === 'header' ? (
           <h1 style={{ ...activeCard.style, margin: 0 }}>{activeCard.title}</h1>
         ) : (

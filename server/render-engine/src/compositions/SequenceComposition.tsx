@@ -7,6 +7,7 @@ import { CreditsRoll } from './CreditsRoll';
 import { SplitScreenLayout } from './SplitScreenLayout';
 import { GlobalFreeElementLayer } from './GlobalFreeElementLayer';
 import { buildTextEffectStyle } from '@shared/utils/textEffects';
+import { buildCardAnimationStyle, animationFraction } from '@shared/utils/cardAnimation';
 
 const CARD_TYPES_ = new Set(CARD_TYPES)
 
@@ -56,28 +57,21 @@ function CardSegment({
 }) {
   const frame = useCurrentFrame();
   const p = segFrames > 0 ? Math.min(frame / segFrames, 1) : 0;
-  const fade = p < 0.1 ? p * 10 : p > 0.9 ? (1 - p) * 10 : 1;
 
   const ovr = (seg.sequenceOverrides ?? {}) as {
     backgroundColor?: string;
     animationType?: string;
+    animationDurationSec?: number;
     textElements?: CardTextElement[];
     freeElements?: FreeElement[];
   };
 
-  const animType = ovr.animationType ?? 'fade';
-  let opacity = fade;
-  let transform = 'none';
-
-  if (animType === 'slide') {
-    const offset = p < 0.1 ? (1 - p * 10) * 50 : p > 0.9 ? -(p - 0.9) * 10 * 50 : 0;
-    transform = `translateY(${offset}px)`;
-  } else if (animType === 'zoom') {
-    const s = p < 0.1 ? 0.8 + p * 10 * 0.2 : p > 0.9 ? 1 + (p - 0.9) * 10 * 0.2 : 1;
-    transform = `scale(${s})`;
-  } else {
-    transform = `scale(${1 + p * 0.05})`;
-  }
+  const animDurSec = ovr.animationDurationSec ?? template.layout.animationDurationSec;
+  const animFrac = animationFraction(animDurSec, seg.durationInSeconds);
+  const { opacity, transform, filter } = buildCardAnimationStyle(p, ovr.animationType, {
+    enterFraction: animFrac,
+    exitFraction: animFrac,
+  });
 
   const bg = ovr.backgroundColor ?? template.colors.background;
   const textElements: CardTextElement[] = ovr.textElements ?? [];
@@ -85,7 +79,7 @@ function CardSegment({
 
   return (
     <AbsoluteFill style={{ background: bg }}>
-      <div style={{ width: '100%', height: '100%', position: 'relative', opacity, transform, willChange: 'opacity, transform' }}>
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity, transform, filter, willChange: 'opacity, transform, filter' }}>
         {textElements.map(el => {
           const content = resolveTextContent(el, departments);
           return (

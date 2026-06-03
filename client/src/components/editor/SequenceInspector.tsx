@@ -8,12 +8,9 @@ import { Button } from '@/components/ui/button';
 import { TypographySettings } from './settings/TypographySettings';
 import { isTextBlock } from '@shared/types/credit.types';
 import { ScrollManifestEditor } from './manifest';
+import { CARD_ANIMATION_OPTIONS } from '@shared/utils/cardAnimation';
 
-const ANIM_OPTS = [
-  { value: 'fade',  label: 'Fade'  },
-  { value: 'slide', label: 'Slide' },
-  { value: 'zoom',  label: 'Zoom'  },
-] as const;
+const ANIM_OPTS = CARD_ANIMATION_OPTIONS;
 
 const WEIGHT_OPTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 
@@ -98,7 +95,8 @@ function CardLevelInspector({
   patch: (p: Partial<VideoSequence>) => void;
   patchOverride: (p: Record<string, unknown>) => void;
 }) {
-  const ovr = (seq.sequenceOverrides ?? {}) as { backgroundColor?: string; animationType?: string };
+  const ovr = (seq.sequenceOverrides ?? {}) as { backgroundColor?: string; animationType?: string; animationDurationSec?: number };
+  const animType = ovr.animationType ?? 'fade';
 
   return (
     <>
@@ -131,15 +129,15 @@ function CardLevelInspector({
 
       <div style={sectionStyle}>
         <Label>Animation</Label>
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
           {ANIM_OPTS.map((opt) => {
-            const active = ovr.animationType === opt.value;
+            const active = animType === opt.value;
             return (
               <button
                 key={opt.value}
                 onClick={() => patchOverride({ animationType: opt.value })}
                 style={{
-                  flex: 1, padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
+                  padding: '5px 4px', fontSize: 11, borderRadius: 'var(--r-sm)',
                   border: `1px solid ${active ? 'var(--border-gold)' : 'var(--border-subtle)'}`,
                   background: active ? 'var(--gold-glow)' : 'transparent',
                   color: active ? 'var(--gold-20)' : 'var(--text-muted)',
@@ -152,6 +150,20 @@ function CardLevelInspector({
           })}
         </div>
       </div>
+
+      {animType !== 'none' && (
+        <div style={sectionStyle}>
+          <Label>Animation Duration (seconds)</Label>
+          <input
+            style={inputStyle} type="number" min={0} max={2} step={0.1}
+            value={ovr.animationDurationSec ?? 0.3}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              patchOverride({ animationDurationSec: Number.isFinite(v) ? Math.max(0, v) : undefined });
+            }}
+          />
+        </div>
+      )}
 
       <div style={{ ...sectionStyle, borderBottom: 'none' }}>
         <span style={{ fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic' }}>
