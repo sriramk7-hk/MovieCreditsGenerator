@@ -1,11 +1,8 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { fontVariables } from '@/lib/fonts';
-import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { GoogleAnalytics } from '@next/third-parties/google';
-
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
   title: 'CineQList — AI-Powered Movie Credits Generator',
@@ -20,11 +17,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={cn("font-sans", geist.variable)}>
+    <html lang="en" suppressHydrationWarning className={cn("font-sans", fontVariables)}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
-      <body className={fontVariables}>
+      <body>
         {children}
         {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
           <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />

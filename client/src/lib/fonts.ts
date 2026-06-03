@@ -1,8 +1,8 @@
-import { 
-  Inter, 
-  Cinzel, 
-  EB_Garamond, 
-  Cormorant_Garamond, 
+import {
+  Inter,
+  Cinzel,
+  EB_Garamond,
+  Cormorant_Garamond,
   Urbanist,
   Creepster,
   Bangers,
@@ -11,7 +11,8 @@ import {
   Lobster,
   Pacifico,
   Abril_Fatface,
-  Playfair_Display
+  Playfair_Display,
+  JetBrains_Mono
 } from 'next/font/google';
 
 // Define fonts
@@ -20,6 +21,7 @@ export const cinzel = Cinzel({ subsets: ['latin'], display: 'swap', variable: '-
 export const ebGaramond = EB_Garamond({ subsets: ['latin'], display: 'swap', variable: '--font-eb-garamond' });
 export const cormorantGaramond = Cormorant_Garamond({ subsets: ['latin'], display: 'swap', variable: '--font-cormorant-garamond' });
 export const urbanist = Urbanist({ subsets: ['latin'], display: 'swap', variable: '--font-urbanist' });
+export const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-jetbrains-mono' });
 
 // Funky fonts
 export const creepster = Creepster({ weight: '400', subsets: ['latin'], display: 'swap', variable: '--font-creepster' });
@@ -38,6 +40,7 @@ export const fontVariables = [
   ebGaramond.variable,
   cormorantGaramond.variable,
   urbanist.variable,
+  jetbrainsMono.variable,
   creepster.variable,
   bangers.variable,
   monoton.variable,
