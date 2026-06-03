@@ -9,6 +9,7 @@ import {
 import { offsetTransform, fixedAnchorStyle } from '@shared/utils/positionUtils';
 import { ManifestItem, StyleOverride } from '@shared/types/project.types';
 import { buildTextEffectStyle } from '@shared/utils/textEffects';
+import { groupIntoDisplayRows, displayRowKey } from '@shared/utils/manifestGrouping';
 
 const FREE_EL_KEYFRAMES = `
   @keyframes sp-spin     { to { transform: rotate(360deg); } }
@@ -177,156 +178,126 @@ export function ManifestScrollContent({
     );
   }
 
-  const sorted = [...renderManifest].sort((a, b) => a.order - b.order);
+  // Render a single manifest item. `flexBasis` controls whether it claims the full
+  // row width (solo) or shares equally with siblings (inside a row group).
+  const renderItem = (item: ManifestItem, flexBasis: string): React.ReactNode => {
+    const idStr = item.targetId;
 
-  return (
-    <div style={{ position: 'absolute', width: '100%', top: '100%', transform: `translateY(-${currentY}px)`, textAlign: 'center', willChange: 'transform' }}>
-      <div style={{ height: spacing.topPadding }} />
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
-        {sorted.map((item) => {
-          const idStr = item.targetId;
+    if (item.itemType === 'image') {
+      if (!item.imageUrl) return null;
+      const isImgSelected = selectedItem?.id === idStr && selectedItem?.type === 'manifest-image';
+      return (
+        <div
+          style={{
+            flex: flexBasis, padding: '20px 0', display: 'flex', justifyContent: 'center',
+            cursor: 'pointer', pointerEvents: 'auto',
+            outline: isImgSelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
+            outlineOffset: 3,
+          }}
+          onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: idStr, type: 'manifest-image' }); }}
+        >
+          <img
+            src={item.imageUrl}
+            alt=""
+            draggable={false}
+            style={{ maxWidth: item.imageWidth ?? 600, maxHeight: item.imageHeight ?? 400, objectFit: (item.imageObjectFit ?? 'contain') as React.CSSProperties['objectFit'], borderRadius: item.imageBorderRadius ?? 0, opacity: item.imageOpacity ?? 1 }}
+          />
+        </div>
+      );
+    }
 
-          if (item.itemType === 'image') {
-            if (!item.imageUrl) return null;
-            const isImgSelected = selectedItem?.id === idStr && selectedItem?.type === 'manifest-image';
-            return (
-              <div
-                key={idStr}
-                style={{
-                  flex: '1 1 100%', padding: '20px 0', display: 'flex', justifyContent: 'center',
-                  cursor: 'pointer', pointerEvents: 'auto',
-                  outline: isImgSelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
-                  outlineOffset: 3,
-                }}
-                onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: idStr, type: 'manifest-image' }); }}
-              >
-                <img
-                  src={item.imageUrl}
-                  alt=""
-                  draggable={false}
-                  style={{ maxWidth: item.imageWidth ?? 600, maxHeight: item.imageHeight ?? 400, objectFit: (item.imageObjectFit ?? 'contain') as React.CSSProperties['objectFit'], borderRadius: item.imageBorderRadius ?? 0, opacity: item.imageOpacity ?? 1 }}
-                />
-              </div>
-            );
-          }
-
-          if (item.itemType === 'text-block') {
-            const blk = textBlockMap.get(idStr);
-            const content = blk?.textContent ?? item.textContent;
-            if (!content) return null;
-            return (
-              <div
-                key={idStr}
-                style={{
-                  ...(item.width
-                    ? { flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }
-                    : { flex: '1 1 100%' }),
-                  padding: '12px 0',
-                  ...buildTextEffectStyle({ ...fonts.entryName, ...(blk?.styleOverride ?? {}), ...(item.styleOverride ?? {}) }, { projectTextColor: colors.entryName }),
-                  ...selectionStyle(idStr, 'text-block'),
-                }}
-                onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: idStr, type: 'text-block' }); }}
-              >
-                {content}
-              </div>
-            );
-          }
-
-          // Role item
-          const role = rolesMap.get(idStr);
-          if (!role) return null;
-          const roleOverride = getOverride(overrideMap, 'role', idStr);
-          if (roleOverride?.isFixed) return null;
-          const roleCols = roleOverride?.columns || columns;
-          const roleCharPos = roleOverride?.characterPosition || template.layout.characterPosition;
-          const realEntries = role.entries.filter(e => !isTextBlock(e));
-          const colGap = spacing.titleEntryGap ?? spacing.entryGap;
-          const isRoleSelected = selectedItem?.id === idStr && selectedItem?.type === 'role';
-          const titlePos = roleOverride?.roleTitlePosition ?? template.layout.roleTitlePosition ?? 'top';
-          const titleColWidth = 50;
-
-          const outerStyle: React.CSSProperties = {
+    if (item.itemType === 'text-block') {
+      const blk = textBlockMap.get(idStr);
+      const content = blk?.textContent ?? item.textContent;
+      if (!content) return null;
+      return (
+        <div
+          style={{
             ...(item.width
               ? { flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }
-              : { flex: '1 1 100%' }),
-            marginBottom: spacing.roleGap,
-            ...offsetTransform(roleOverride),
-          };
+              : { flex: flexBasis }),
+            padding: '12px 0',
+            ...buildTextEffectStyle({ ...fonts.entryName, ...(blk?.styleOverride ?? {}), ...(item.styleOverride ?? {}) }, { projectTextColor: colors.entryName }),
+            ...selectionStyle(idStr, 'text-block'),
+          }}
+          onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: idStr, type: 'text-block' }); }}
+        >
+          {content}
+        </div>
+      );
+    }
 
-          const entryNodes = role.entries.map((entry, idx) => {
-            if (isTextBlock(entry)) return null;
-            const entryId = entry._id || entry.id || '';
-            const entryOverride = getOverride(overrideMap, 'entry', entryId);
-            if (entryOverride?.isFixed) return null;
-            const realIdx = realEntries.indexOf(entry as any);
-            const isLastInRow = (realIdx + 1) % roleCols === 0 || (realIdx + 1) === realEntries.length;
-            const isEntrySelected = selectedItem?.id === entryId && selectedItem?.type === 'entry';
-            const charStyle: React.CSSProperties = buildTextEffectStyle(
-              { ...(fonts.characterName || fonts.entryName), ...entryOverride },
-              { projectTextColor: colors.characterName }
-            );
-            const ta = entryOverride?.textAlign;
-            const entryJustify = titlePos === 'left' ? 'flex-start' : (ta === 'left' ? 'flex-start' : ta === 'right' ? 'flex-end' : 'center');
-            return (
-              <React.Fragment key={idx}>
-                <div
-                  style={{
-                    width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
-                    height: spacing.lineHeight, lineHeight: `${spacing.lineHeight}px`,
-                    marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
-                    display: 'flex', alignItems: 'baseline', justifyContent: entryJustify, gap: 12,
-                    ...buildTextEffectStyle({ ...fonts.entryName, ...entryOverride }, { projectTextColor: colors.entryName }),
-                    ...offsetTransform(entryOverride),
-                    cursor: 'pointer', pointerEvents: 'auto',
-                    outline: isEntrySelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
-                    outlineOffset: 3,
-                  }}
-                  onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: entryId, type: 'entry' }); }}
-                >
-                  {roleCharPos === 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
-                  <span>{(entry as any).name}</span>
-                  {roleCharPos !== 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
-                </div>
-                {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
-              </React.Fragment>
-            );
-          });
+    // Role item
+    const role = rolesMap.get(idStr);
+    if (!role) return null;
+    const roleOverride = getOverride(overrideMap, 'role', idStr);
+    if (roleOverride?.isFixed) return null;
+    const roleCols = roleOverride?.columns || columns;
+    const roleCharPos = roleOverride?.characterPosition || template.layout.characterPosition;
+    const realEntries = role.entries.filter(e => !isTextBlock(e));
+    const colGap = spacing.titleEntryGap ?? spacing.entryGap;
+    const isRoleSelected = selectedItem?.id === idStr && selectedItem?.type === 'role';
+    const titlePos = roleOverride?.roleTitlePosition ?? template.layout.roleTitlePosition ?? 'top';
+    const titleColWidth = 50;
 
-          if (titlePos === 'left') {
-            return (
-              <div key={idStr} style={outerStyle}>
-                <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', width: '100%', textAlign: 'left' }}>
-                  {role.title && (
-                    <div style={{ width: `${titleColWidth}%`, flexShrink: 0, paddingRight: colGap, boxSizing: 'border-box' }}>
-                      <div
-                        style={{
-                          ...buildTextEffectStyle({ ...fonts.roleTitle, ...roleOverride }, { projectTextColor: colors.roleTitle }),
-                          textAlign: 'right',
-                          ...selectionStyle(idStr, 'role'),
-                          outline: isRoleSelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
-                          outlineOffset: 3,
-                        }}
-                        onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: idStr, type: 'role' }); }}
-                      >
-                        {role.title}
-                      </div>
-                    </div>
-                  )}
-                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', alignContent: 'flex-start', textAlign: 'left' }}>
-                    {entryNodes}
-                  </div>
-                </div>
-              </div>
-            );
-          }
+    const outerStyle: React.CSSProperties = {
+      ...(item.width
+        ? { flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }
+        : { flex: flexBasis }),
+      minWidth: 0,
+      marginBottom: spacing.roleGap,
+      ...offsetTransform(roleOverride),
+    };
 
-          return (
-            <div key={idStr} style={outerStyle}>
-              {role.title && (
+    const entryNodes = role.entries.map((entry, idx) => {
+      if (isTextBlock(entry)) return null;
+      const entryId = entry._id || entry.id || '';
+      const entryOverride = getOverride(overrideMap, 'entry', entryId);
+      if (entryOverride?.isFixed) return null;
+      const realIdx = realEntries.indexOf(entry as any);
+      const isLastInRow = (realIdx + 1) % roleCols === 0 || (realIdx + 1) === realEntries.length;
+      const isEntrySelected = selectedItem?.id === entryId && selectedItem?.type === 'entry';
+      const charStyle: React.CSSProperties = buildTextEffectStyle(
+        { ...(fonts.characterName || fonts.entryName), ...entryOverride },
+        { projectTextColor: colors.characterName }
+      );
+      const ta = entryOverride?.textAlign;
+      const entryJustify = titlePos === 'left' ? 'flex-start' : (ta === 'left' ? 'flex-start' : ta === 'right' ? 'flex-end' : 'center');
+      return (
+        <React.Fragment key={idx}>
+          <div
+            style={{
+              width: roleCols > 1 ? `calc(${100 / roleCols}% - ${spacing.entryGap}px)` : '100%',
+              height: spacing.lineHeight, lineHeight: `${spacing.lineHeight}px`,
+              marginRight: roleCols > 1 && !isLastInRow ? spacing.entryGap : 0,
+              display: 'flex', alignItems: 'baseline', justifyContent: entryJustify, gap: 12,
+              ...buildTextEffectStyle({ ...fonts.entryName, ...entryOverride }, { projectTextColor: colors.entryName }),
+              ...offsetTransform(entryOverride),
+              cursor: 'pointer', pointerEvents: 'auto',
+              outline: isEntrySelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
+              outlineOffset: 3,
+            }}
+            onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: entryId, type: 'entry' }); }}
+          >
+            {roleCharPos === 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
+            <span>{(entry as any).name}</span>
+            {roleCharPos !== 'left' && (entry as any).characterName && <span style={charStyle}>{(entry as any).characterName}</span>}
+          </div>
+          {isLastInRow && <div style={{ width: '100%', height: spacing.entryGap }} />}
+        </React.Fragment>
+      );
+    });
+
+    if (titlePos === 'left') {
+      return (
+        <div style={outerStyle}>
+          <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', width: '100%', textAlign: 'left' }}>
+            {role.title && (
+              <div style={{ width: `${titleColWidth}%`, flexShrink: 0, paddingRight: colGap, boxSizing: 'border-box' }}>
                 <div
                   style={{
                     ...buildTextEffectStyle({ ...fonts.roleTitle, ...roleOverride }, { projectTextColor: colors.roleTitle }),
-                    height: spacing.lineHeight, lineHeight: `${spacing.lineHeight}px`, marginBottom: colGap,
+                    textAlign: 'right',
                     ...selectionStyle(idStr, 'role'),
                     outline: isRoleSelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
                     outlineOffset: 3,
@@ -335,10 +306,63 @@ export function ManifestScrollContent({
                 >
                   {role.title}
                 </div>
-              )}
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: roleCols > 1 ? '85%' : '100%', margin: '0 auto' }}>
-                {entryNodes}
               </div>
+            )}
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-start', alignContent: 'flex-start', textAlign: 'left' }}>
+              {entryNodes}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div style={outerStyle}>
+        {role.title && (
+          <div
+            style={{
+              ...buildTextEffectStyle({ ...fonts.roleTitle, ...roleOverride }, { projectTextColor: colors.roleTitle }),
+              height: spacing.lineHeight, lineHeight: `${spacing.lineHeight}px`, marginBottom: colGap,
+              ...selectionStyle(idStr, 'role'),
+              outline: isRoleSelected ? '2px dashed rgba(255,215,0,0.6)' : 'none',
+              outlineOffset: 3,
+            }}
+            onClick={(e) => { e.stopPropagation(); onItemSelect?.({ id: idStr, type: 'role' }); }}
+          >
+            {role.title}
+          </div>
+        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: roleCols > 1 ? '85%' : '100%', margin: '0 auto' }}>
+          {entryNodes}
+        </div>
+      </div>
+    );
+  };
+
+  // Group adjacent same-rowGroup items into one flex row, identical logic to the
+  // render engine (groupIntoDisplayRows is the shared utility).
+  const displayRows = groupIntoDisplayRows(renderManifest);
+
+  return (
+    <div style={{ position: 'absolute', width: '100%', top: '100%', transform: `translateY(-${currentY}px)`, textAlign: 'center', willChange: 'transform' }}>
+      <div style={{ height: spacing.topPadding }} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
+        {displayRows.map((row) => {
+          const key = displayRowKey(row);
+          if (row.type === 'solo') {
+            return <React.Fragment key={key}>{renderItem(row.item, '1 1 100%')}</React.Fragment>;
+          }
+          return (
+            <div
+              key={key}
+              style={{
+                display: 'flex', flexDirection: 'row', alignItems: 'flex-start',
+                width: '100%', gap: spacing.entryGap, marginBottom: spacing.roleGap,
+              }}
+            >
+              {row.items.map((item) => (
+                <React.Fragment key={item.targetId}>{renderItem(item, '1 1 0')}</React.Fragment>
+              ))}
             </div>
           );
         })}

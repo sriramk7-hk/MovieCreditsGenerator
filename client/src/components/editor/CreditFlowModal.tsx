@@ -8,6 +8,8 @@ import type { VideoSequence, ManifestItem, SequenceType, CardTextElement } from 
 import { generateObjectId } from '@shared/utils/positionUtils';
 import { calculateCenteredYPositions } from '@shared/utils/calculateLayout';
 import { isTextBlock, type Role, type CreditEntry } from '@shared/types/credit.types';
+import { groupIntoDisplayRows, displayRowKey } from '@shared/utils/manifestGrouping';
+import { useManifestDnd } from './manifest/useManifestDnd';
 
 const TYPE_META: Record<SequenceType, { label: string; color: string; bg: string; border: string }> = {
   'card':         { label: 'CARD',    color: 'var(--gold-20)',              bg: 'rgba(255,215,0,0.10)',  border: 'rgba(255,215,0,0.30)'   },
@@ -356,6 +358,293 @@ function CardCenterPanel({ seq }: { seq: VideoSequence }) {
   );
 }
 
+// ── ScrollFlowCenterPanel ─────────────────────────────────────────────────────
+// Manifest editor used inside CreditFlowModal. Uses the shared useManifestDnd
+// hook + groupIntoDisplayRows so row-grouping behavior here exactly matches
+// the SequenceInspector's editor and the render engine.
+//
+// Performance notes:
+// - ItemCard / GroupContainer / FlowManifestRow are module-level React.memo
+//   components so React doesn't remount the entire list on every dropTarget
+//   change. Without React.memo, dragging over a row triggers re-render of the
+//   whole list (n rows × n items) — which is what made the modal feel sluggish.
+// - All callbacks passed down are stable (useCallback) so memo'd children can
+//   skip re-render unless their own props actually changed.
+
+type DragHandle = {
+  draggable: true;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: (e: React.DragEvent) => void;
+};
+
+const insertionLineStyle: React.CSSProperties = {
+  height: 3, background: 'rgba(201,168,76,0.7)', borderRadius: 2, margin: '4px 0',
+};
+
+const groupOutlineStyle: React.CSSProperties = {
+  outline: '2px solid rgba(201,168,76,0.6)', outlineOffset: 3, borderRadius: 8,
+};
+
+const ItemCard = React.memo(function ItemCard({
+  item,
+  label,
+  variant,
+  indexLabel,
+  isDragging,
+  isExpanded,
+  dragHandleProps,
+  onExtract,
+  onToggleExpand,
+  onRemove,
+}: {
+  item: ManifestItem;
+  label: string;
+  variant: 'solo' | 'grouped';
+  indexLabel?: string;
+  isDragging: boolean;
+  isExpanded: boolean;
+  dragHandleProps: DragHandle;
+  onExtract?: () => void;
+  onToggleExpand?: () => void;
+  onRemove: () => void;
+}) {
+  const isRole = item.itemType === 'role';
+  return (
+    <div
+      draggable={dragHandleProps.draggable}
+      onDragStart={(e) => {
+        const t = e.target as HTMLElement | null;
+        if (t && t.closest('[data-no-drag]')) { e.preventDefault(); return; }
+        dragHandleProps.onDragStart(e);
+      }}
+      onDragEnd={dragHandleProps.onDragEnd}
+      style={{
+        ...manifestRow,
+        opacity: isDragging ? 0.4 : 1,
+        boxShadow: isDragging ? '0 18px 40px -10px rgba(0,0,0,0.75)' : 'none',
+        borderColor: isDragging ? 'rgba(201,168,76,0.6)' : 'var(--border-subtle)',
+        borderBottomLeftRadius: isExpanded ? 0 : undefined,
+        borderBottomRightRadius: isExpanded ? 0 : undefined,
+        borderBottomColor: isExpanded ? 'transparent' : 'var(--border-subtle)',
+      }}
+    >
+      <span style={{ fontSize: 15, color: 'var(--gold-40)', flexShrink: 0, width: 22, textAlign: 'center' }}>
+        {isRole ? '▸' : '¶'}
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {label}
+        </div>
+        <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginTop: 2 }}>
+          {isRole ? 'Role' : 'Text Block'}
+        </div>
+      </div>
+      {indexLabel && (
+        <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>{indexLabel}</span>
+      )}
+      <div style={{ display: 'flex', gap: 2, flexShrink: 0 }} data-no-drag>
+        {variant === 'grouped' && onExtract && (
+          <button
+            onClick={onExtract}
+            data-no-drag
+            style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', borderRadius: 'var(--r-xs)', fontSize: 11 }}
+            title="Move out of row"
+          >↗</button>
+        )}
+        {isRole && onToggleExpand && (
+          <button
+            onClick={onToggleExpand}
+            data-no-drag
+            style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: isExpanded ? 'var(--gold-30)' : 'var(--text-muted)', cursor: 'pointer', borderRadius: 'var(--r-xs)', fontSize: 10, transform: isExpanded ? 'rotate(90deg)' : 'none' }}
+            title={isExpanded ? 'Collapse' : 'Expand entries'}
+          >▶</button>
+        )}
+        <button
+          onClick={onRemove}
+          data-no-drag
+          style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', borderRadius: 'var(--r-xs)', fontSize: 12 }}
+          title="Remove from manifest"
+        >✕</button>
+      </div>
+    </div>
+  );
+});
+
+const GroupContainer = React.memo(function GroupContainer({
+  rowGroup,
+  items,
+  labelFor,
+  isDraggingThisGroup,
+  groupHandleProps,
+  makeItemHandle,
+  onExtractItem,
+  onRemoveItem,
+}: {
+  rowGroup: string;
+  items: ManifestItem[];
+  labelFor: (item: ManifestItem) => string;
+  isDraggingThisGroup: boolean;
+  groupHandleProps: DragHandle;
+  makeItemHandle: (rowGroup: string, itemId: string) => DragHandle;
+  onExtractItem: (itemId: string) => void;
+  onRemoveItem: (itemId: string) => void;
+}) {
+  return (
+    <div
+      style={{
+        padding: 8,
+        borderRadius: 'var(--r-sm)',
+        border: '1px dashed rgba(201,168,76,0.45)',
+        background: 'rgba(201,168,76,0.04)',
+        display: 'flex', flexDirection: 'column', gap: 8,
+        opacity: isDraggingThisGroup ? 0.4 : 1,
+      }}
+    >
+      <div
+        {...groupHandleProps}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 6, padding: '2px 4px',
+          fontSize: 9, fontWeight: 700, letterSpacing: '0.12em',
+          color: 'var(--gold-30)', textTransform: 'uppercase',
+          cursor: 'grab', userSelect: 'none',
+        }}
+        title="Drag to move the entire row"
+      >
+        <span style={{ fontSize: 13, color: 'var(--gold-30)' }} aria-hidden>⠿⠿</span>
+        <span>Row · {items.length} items</span>
+        <span style={{ flex: 1 }} />
+        <span style={{ opacity: 0.5, fontSize: 8 }} title={rowGroup}>
+          {rowGroup.slice(3, 11)}
+        </span>
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+        {items.map((it) => (
+          <div key={it.targetId} style={{ flex: '1 1 0', minWidth: 0 }}>
+            <ItemCard
+              item={it}
+              label={labelFor(it)}
+              variant="grouped"
+              isDragging={false}
+              isExpanded={false}
+              dragHandleProps={makeItemHandle(rowGroup, it.targetId)}
+              onExtract={() => onExtractItem(it.targetId)}
+              onRemove={() => onRemoveItem(it.targetId)}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+});
+
+function ScrollFlowCenterPanel({
+  seq,
+  allRoles,
+  getRoleTitle,
+  expandedRoles,
+  toggleRoleExpand,
+  removeManifestItem,
+}: {
+  seq: VideoSequence;
+  allRoles: { id: string; title: string; entries: CreditEntry[] }[];
+  getRoleTitle: (id: string) => string;
+  expandedRoles: Set<string>;
+  toggleRoleExpand: (id: string) => void;
+  removeManifestItem: (id: string) => void;
+}) {
+  const updateSequenceManifest = useProjectStore((s) => s.updateSequenceManifest);
+  const manifest: ManifestItem[] = seq.renderManifest ?? [];
+
+  // Stable callback so useManifestDnd doesn't re-create handler factories on
+  // every render.
+  const handleManifestChange = React.useCallback(
+    (next: ManifestItem[]) => updateSequenceManifest(seq.id, next),
+    [updateSequenceManifest, seq.id],
+  );
+
+  const dnd = useManifestDnd({ manifest, onChange: handleManifestChange });
+
+  const displayRows = React.useMemo(() => groupIntoDisplayRows(manifest), [manifest]);
+
+  const labelFor = React.useCallback(
+    (item: ManifestItem): string =>
+      item.itemType === 'role' ? getRoleTitle(item.targetId) : (item.textContent ?? 'Text Block'),
+    [getRoleTitle],
+  );
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ padding: '14px 20px 10px', borderBottom: '1px solid var(--border-dim)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12 }}>
+        <span style={sectionLabel()}>Manifest Items</span>
+        <span style={{ fontSize: 10, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
+          {manifest.length} item{manifest.length !== 1 ? 's' : ''} · drag to reorder · drop on a card's middle to group
+        </span>
+      </div>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {manifest.length === 0 && (
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.7, paddingTop: 24, textAlign: 'center' }}>
+            No manifest items yet.<br />Add roles or text blocks from the right panel.
+          </p>
+        )}
+        {displayRows.map((row) => {
+          const rowKey = displayRowKey(row);
+          const drop = dnd.rowDropHandlers(rowKey, { acceptsCenterDrop: true });
+          const isDropTarget = dnd.dropTarget?.rowKey === rowKey;
+          const intent = isDropTarget ? dnd.dropTarget?.intent : null;
+
+          return (
+            <div key={rowKey} {...drop}>
+              {intent === 'before' && <div style={insertionLineStyle} aria-hidden />}
+              <div style={intent === 'group' ? groupOutlineStyle : undefined}>
+                {row.type === 'solo' ? (
+                  <ItemCard
+                    item={row.item}
+                    label={labelFor(row.item)}
+                    variant="solo"
+                    indexLabel={String(manifest.findIndex((m) => m.targetId === row.item.targetId) + 1)}
+                    isDragging={dnd.draggedRowKey === `s:${row.item.targetId}`}
+                    isExpanded={row.item.itemType === 'role' && expandedRoles.has(row.item.targetId)}
+                    dragHandleProps={dnd.soloHandlers(row.item.targetId)}
+                    onToggleExpand={row.item.itemType === 'role' ? () => toggleRoleExpand(row.item.targetId) : undefined}
+                    onRemove={() => removeManifestItem(row.item.targetId)}
+                  />
+                ) : (
+                  <GroupContainer
+                    rowGroup={row.rowGroup}
+                    items={row.items}
+                    labelFor={labelFor}
+                    isDraggingThisGroup={dnd.draggedRowKey === `g:${row.rowGroup}`}
+                    groupHandleProps={dnd.wholeGroupHandlers(row.rowGroup)}
+                    makeItemHandle={dnd.groupedItemHandlers}
+                    onExtractItem={dnd.extract}
+                    onRemoveItem={removeManifestItem}
+                  />
+                )}
+              </div>
+
+              {/* Expanded role entries — for solo roles only.
+                  When grouped, the user can extract before editing inline. */}
+              {row.type === 'solo' && row.item.itemType === 'role' && expandedRoles.has(row.item.targetId) && (
+                <div style={{
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  borderTop: 'none',
+                  borderRadius: `0 0 var(--r-sm) var(--r-sm)`,
+                  padding: '4px 12px 12px',
+                }}>
+                  <ExpandedRoleEntries roleId={row.item.targetId} allRoles={allRoles} />
+                </div>
+              )}
+
+              {intent === 'after' && <div style={insertionLineStyle} aria-hidden />}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── Main modal ────────────────────────────────────────────────────────────────
 
 export function CreditFlowModal({ onClose }: { onClose: () => void }) {
@@ -366,8 +655,6 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [showRolePicker, setShowRolePicker] = useState(false);
   const [selectedRoleId, setSelectedRoleId] = useState('');
-  const [mfDragSrc, setMfDragSrc] = useState<number | null>(null);
-  const [mfDragOver, setMfDragOver] = useState<number | null>(null);
   const [expandedRoles, setExpandedRoles] = useState<Set<string>>(new Set());
 
   const { project, activeVideoId, reorderSequences, updateSequenceManifest } = useProjectStore();
@@ -375,33 +662,50 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
 
   useEffect(() => { setMounted(true); }, []);
 
-  if (!mounted) return null;
-
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
   const sequences: VideoSequence[] = activeVideo?.sequences ?? [];
   const selectedSeq = sequences.find(s => s.id === selectedSeqId) ?? null;
   const isScrollSeq = selectedSeq ? SCROLL_TYPES.has(selectedSeq.type) : false;
   const manifest: ManifestItem[] = selectedSeq?.renderManifest ?? [];
 
-  const allRoles = schema?.departments.flatMap(d =>
-    d.roles.filter(r => !isTextBlock(r)).map(r => ({
-      id: (r as Role)._id || r.id || '',
-      title: (r as Role).title,
-      entries: (r as Role).entries as CreditEntry[],
-    }))
-  ) ?? [];
+  // Stable allRoles — only recomputes when the credits schema actually changes.
+  const allRoles = React.useMemo(
+    () =>
+      schema?.departments.flatMap(d =>
+        d.roles.filter(r => !isTextBlock(r)).map(r => ({
+          id: (r as Role)._id || r.id || '',
+          title: (r as Role).title,
+          entries: (r as Role).entries as CreditEntry[],
+        }))
+      ) ?? [],
+    [schema],
+  );
 
-  function getRoleTitle(targetId: string): string {
-    return allRoles.find(r => r.id === targetId)?.title ?? targetId;
-  }
+  // Stable callbacks — let React.memo children skip re-renders during drag-over.
+  const getRoleTitle = React.useCallback(
+    (targetId: string): string => allRoles.find(r => r.id === targetId)?.title ?? targetId,
+    [allRoles],
+  );
 
-  function toggleRoleExpand(roleId: string) {
+  const toggleRoleExpand = React.useCallback((roleId: string) => {
     setExpandedRoles(prev => {
       const next = new Set(prev);
       if (next.has(roleId)) next.delete(roleId); else next.add(roleId);
       return next;
     });
-  }
+  }, []);
+
+  const removeManifestItem = React.useCallback((targetId: string) => {
+    if (!selectedSeqId) return;
+    updateSequenceManifest(
+      selectedSeqId,
+      manifest.filter(m => m.targetId !== targetId).map((m, i) => ({ ...m, order: i })),
+    );
+  }, [selectedSeqId, manifest, updateSequenceManifest]);
+
+  // Portal mount guard — placed AFTER all hooks so hook order stays stable
+  // across renders (Rules of Hooks).
+  if (!mounted) return null;
 
   function handleSeqDrop(toIdx: number) {
     if (seqDragSrc === null || seqDragSrc === toIdx) { setSeqDragSrc(null); setSeqDragOver(null); return; }
@@ -411,16 +715,6 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
     reorderSequences(ids);
     setSeqDragSrc(null);
     setSeqDragOver(null);
-  }
-
-  function handleManifestDrop(toIdx: number) {
-    if (mfDragSrc === null || mfDragSrc === toIdx || !selectedSeqId) { setMfDragSrc(null); setMfDragOver(null); return; }
-    const items = [...manifest];
-    const [moved] = items.splice(mfDragSrc, 1);
-    items.splice(toIdx, 0, moved);
-    updateSequenceManifest(selectedSeqId, items.map((item, i) => ({ ...item, order: i })));
-    setMfDragSrc(null);
-    setMfDragOver(null);
   }
 
   function addRoleToManifest() {
@@ -436,102 +730,22 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
     updateSequenceManifest(selectedSeqId, [...manifest, { targetId: generateObjectId(), itemType: 'text-block', textContent: 'New text block', order: manifest.length }]);
   }
 
-  function removeManifestItem(targetId: string) {
-    if (!selectedSeqId) return;
-    updateSequenceManifest(selectedSeqId, manifest.filter(m => m.targetId !== targetId).map((m, i) => ({ ...m, order: i })));
-  }
-
   // ── Scroll manifest center panel ──────────────────────────────────────────
+  // All DnD (reorder, row-grouping, group rearrangement) lives in
+  // ScrollFlowCenterPanel, which uses the same useManifestDnd hook as
+  // SequenceInspector's editor.
 
   function renderScrollCenter() {
+    if (!selectedSeq) return null;
     return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div style={{ padding: '14px 20px 10px', borderBottom: '1px solid var(--border-dim)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={sectionLabel()}>Manifest Items</span>
-          <span style={{ fontSize: 10, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
-            {manifest.length} item{manifest.length !== 1 ? 's' : ''} · drag to reorder
-          </span>
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {manifest.length === 0 && (
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.7, paddingTop: 24, textAlign: 'center' }}>
-              No manifest items yet.<br />Add roles or text blocks from the right panel.
-            </p>
-          )}
-          {manifest.map((item, idx) => {
-            const isDragging = mfDragSrc === idx;
-            const isOver = mfDragOver === idx && mfDragSrc !== idx;
-            const isRole = item.itemType === 'role';
-            const isExpanded = isRole && expandedRoles.has(item.targetId);
-            const label = isRole ? getRoleTitle(item.targetId) : (item.textContent ?? 'Text Block');
-
-            return (
-              <div key={item.targetId}>
-                <div
-                  draggable
-                  onDragStart={() => setMfDragSrc(idx)}
-                  onDragOver={(e) => { e.preventDefault(); setMfDragOver(idx); }}
-                  onDrop={() => handleManifestDrop(idx)}
-                  onDragEnd={() => { setMfDragSrc(null); setMfDragOver(null); }}
-                  style={{
-                    ...manifestRow,
-                    opacity: isDragging ? 0.4 : 1,
-                    borderTopWidth: isOver ? 2 : 1,
-                    borderTopColor: isOver ? 'rgba(201,168,76,0.6)' : 'var(--border-subtle)',
-                    boxShadow: isDragging ? '0 18px 40px -10px rgba(0,0,0,0.75)' : 'none',
-                    borderColor: isDragging ? 'rgba(201,168,76,0.6)' : 'var(--border-subtle)',
-                    borderBottomLeftRadius: isExpanded ? 0 : undefined,
-                    borderBottomRightRadius: isExpanded ? 0 : undefined,
-                    borderBottomColor: isExpanded ? 'transparent' : 'var(--border-subtle)',
-                  }}
-                >
-                  <span style={{ fontSize: 15, color: 'var(--gold-40)', flexShrink: 0, width: 22, textAlign: 'center' }}>
-                    {isRole ? '▸' : '¶'}
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {label}
-                    </div>
-                    <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginTop: 2 }}>
-                      {isRole ? 'Role' : 'Text Block'}
-                    </div>
-                  </div>
-                  <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>{idx + 1}</span>
-                  {isRole && (
-                    <button
-                      onClick={() => toggleRoleExpand(item.targetId)}
-                      style={{ flexShrink: 0, width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: isExpanded ? 'var(--gold-30)' : 'var(--text-muted)', cursor: 'pointer', borderRadius: 'var(--r-xs)', fontSize: 10, transition: 'color 0.1s', transform: isExpanded ? 'rotate(90deg)' : 'none' }}
-                      onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--gold-30)'; }}
-                      onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = isExpanded ? 'var(--gold-30)' : 'var(--text-muted)'; }}
-                      title={isExpanded ? 'Collapse' : 'Expand entries'}
-                    >▶</button>
-                  )}
-                  <button
-                    onClick={() => removeManifestItem(item.targetId)}
-                    style={{ flexShrink: 0, width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', borderRadius: 'var(--r-xs)', fontSize: 12, transition: 'color 0.1s' }}
-                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--error)'; }}
-                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-muted)'; }}
-                    title="Remove"
-                  >✕</button>
-                </div>
-
-                {/* Expanded entries */}
-                {isExpanded && (
-                  <div style={{
-                    background: 'var(--bg-elevated)',
-                    border: '1px solid var(--border-subtle)',
-                    borderTop: 'none',
-                    borderRadius: `0 0 var(--r-sm) var(--r-sm)`,
-                    padding: '4px 12px 12px',
-                  }}>
-                    <ExpandedRoleEntries roleId={item.targetId} allRoles={allRoles} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <ScrollFlowCenterPanel
+        seq={selectedSeq}
+        allRoles={allRoles}
+        getRoleTitle={getRoleTitle}
+        expandedRoles={expandedRoles}
+        toggleRoleExpand={toggleRoleExpand}
+        removeManifestItem={removeManifestItem}
+      />
     );
   }
 
@@ -544,29 +758,19 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
           {manifest.length === 0 && (
             <p style={{ padding: '16px', fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: 1.6 }}>No items yet.</p>
           )}
-          {manifest.map((item, idx) => {
-            const isDragging = mfDragSrc === idx;
-            const isOver = mfDragOver === idx && mfDragSrc !== idx;
+          {manifest.map((item) => {
             const label = item.itemType === 'role' ? getRoleTitle(item.targetId) : (item.textContent ?? 'Text Block');
             return (
               <div
                 key={item.targetId}
-                draggable
-                onDragStart={() => setMfDragSrc(idx)}
-                onDragOver={(e) => { e.preventDefault(); setMfDragOver(idx); }}
-                onDrop={() => handleManifestDrop(idx)}
-                onDragEnd={() => { setMfDragSrc(null); setMfDragOver(null); }}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8,
                   padding: '7px 14px',
-                  cursor: 'grab', userSelect: 'none',
-                  borderTop: isOver ? '2px solid rgba(201,168,76,0.6)' : '2px solid transparent',
-                  opacity: isDragging ? 0.4 : 1,
-                  background: isDragging ? 'var(--bg-elevated)' : 'transparent',
+                  userSelect: 'none',
                   transition: 'background 0.1s',
                 }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'rgba(255,255,255,0.03)'; }}
-                onMouseLeave={(e) => { if (!isDragging) (e.currentTarget as HTMLDivElement).style.background = 'transparent'; }}
+                onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.background = 'transparent'; }}
               >
                 <span style={{ fontSize: 11, color: 'var(--gold-40)', flexShrink: 0, width: 16, textAlign: 'center' }}>
                   {item.itemType === 'role' ? '▸' : '¶'}
@@ -574,6 +778,14 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
                 <span style={{ flex: 1, fontSize: 12, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {label}
                 </span>
+                {item.rowGroup && (
+                  <span
+                    title={`In row group ${item.rowGroup}`}
+                    style={{ flexShrink: 0, fontSize: 8, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', padding: '2px 5px', borderRadius: 'var(--r-xs)', color: 'var(--gold-30)', border: '1px solid rgba(201,168,76,0.35)', background: 'rgba(201,168,76,0.06)' }}
+                  >
+                    ROW
+                  </span>
+                )}
                 <button
                   onClick={() => removeManifestItem(item.targetId)}
                   style={{ flexShrink: 0, background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 11, padding: '2px 4px', borderRadius: 'var(--r-xs)', transition: 'color 0.1s' }}
@@ -764,7 +976,7 @@ export function CreditFlowModal({ onClose }: { onClose: () => void }) {
               {isScrollSeq ? 'Render Manifest' : selectedSeq ? 'Details' : 'Properties'}
             </span>
             {isScrollSeq && (
-              <span style={{ display: 'block', fontSize: 10, color: 'var(--text-muted)', marginTop: 2, letterSpacing: '0.04em' }}>drag to reorder</span>
+              <span style={{ display: 'block', fontSize: 10, color: 'var(--text-muted)', marginTop: 2, letterSpacing: '0.04em' }}>edit order &amp; rows in the center panel</span>
             )}
           </div>
 

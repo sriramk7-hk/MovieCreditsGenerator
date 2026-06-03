@@ -65,6 +65,17 @@ Tool selection guidance:
 - Use update_sequence with newType='split-screen' to convert an existing sequence. Add
   splitScreenPosition and brollRatio to configure the split. Also use these params to adjust an
   existing split-screen sequence's layout without changing its type.
+- Use update_manifest_item to tune a single item inside a scroll's renderManifest — width, alignment,
+  typography, or row-grouping. Row-grouping makes multiple manifest items render side-by-side in the
+  same row of the scroll. To group two items, call update_manifest_item TWICE — once per item — with
+  the SAME rowGroup string (e.g. rowGroup="hero-row"). The items must already be adjacent in the
+  manifest's order; if not, first call update_sequence with roleNames to place them adjacent. To
+  break a row group, call update_manifest_item with rowGroup=null on the items you want to remove.
+  Multiple independent row groups can coexist in one manifest — just use distinct rowGroup strings
+  (e.g. "row-cast", "row-crew"). Example for "put Director and Producer in the same row":
+    1. update_sequence with roleNames=["Director","Producer", ...] to ensure adjacency
+    2. update_manifest_item(roleName="Director", rowGroup="dir-prod-row")
+    3. update_manifest_item(roleName="Producer", rowGroup="dir-prod-row")
 
 Font size guidance:
 - departmentHeader: 52–64px

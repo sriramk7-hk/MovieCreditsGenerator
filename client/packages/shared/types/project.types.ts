@@ -66,6 +66,7 @@ export interface ManifestItem {
   imageObjectFit?: 'contain' | 'cover' | 'fill' | 'none';
   imageBorderRadius?: number;
   imageOpacity?: number;
+  rowGroup?: string;         // adjacent items with matching rowGroup render side-by-side in one flex row
 }
 
 export interface SplitScreenConfig {

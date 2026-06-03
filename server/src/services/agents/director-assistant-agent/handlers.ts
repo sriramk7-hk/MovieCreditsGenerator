@@ -1096,6 +1096,7 @@ export async function handleUpdateManifestItem(args: Record<string, any>, ctx: A
     fontFamily,
     letterSpacing,
     textTransform,
+    rowGroup,
   } = args;
 
   if (!roleName && !matchText) {
@@ -1145,6 +1146,7 @@ export async function handleUpdateManifestItem(args: Record<string, any>, ctx: A
 
   const base = `videos.${videoIdx}.sequences.${seqIdx}.renderManifest.${itemIdx}`;
   const $set: Record<string, any> = {};
+  const $unset: Record<string, any> = {};
 
   if (width !== undefined) $set[`${base}.width`] = width;
 
@@ -1153,19 +1155,33 @@ export async function handleUpdateManifestItem(args: Record<string, any>, ctx: A
     if (val !== undefined) $set[`${base}.styleOverride.${key}`] = val;
   }
 
-  if (Object.keys($set).length === 0) {
-    throw createError('No changes provided — supply at least one of: width, textAlign, color, fontSize, etc.', 400);
+  // rowGroup: explicit null = clear (remove from any row); string = set; undefined = leave as-is.
+  const changedSummary: string[] = [];
+  if (rowGroup === null) {
+    $unset[`${base}.rowGroup`] = '';
+    changedSummary.push('rowGroup cleared');
+  } else if (typeof rowGroup === 'string') {
+    $set[`${base}.rowGroup`] = rowGroup;
+    changedSummary.push(`rowGroup=${rowGroup}`);
   }
 
-  await ProjectModel.findByIdAndUpdate(ctx.projectId, { $set });
+  if (Object.keys($set).length === 0 && Object.keys($unset).length === 0) {
+    throw createError('No changes provided — supply at least one of: width, textAlign, color, fontSize, rowGroup, etc.', 400);
+  }
 
-  const changed = Object.keys($set).map(k => k.split('.').pop()).join(', ');
+  const updateOp: Record<string, any> = {};
+  if (Object.keys($set).length > 0) updateOp.$set = $set;
+  if (Object.keys($unset).length > 0) updateOp.$unset = $unset;
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, updateOp);
+
+  const setChanges = Object.keys($set).map(k => k.split('.').pop()).filter(Boolean);
+  const changed = [...setChanges, ...changedSummary].join(', ');
   const label = roleName ?? matchText;
   const message = `Updated manifest item "${label}": ${changed}`;
   return {
     success: true,
     actionType: ChatActionType.MODIFICATIONS_UPDATED,
-    modifications: { manifestItemUpdate: { seqIdx, itemIdx, changes: $set } },
+    modifications: { manifestItemUpdate: { seqIdx, itemIdx, changes: { ...$set, ...$unset } } },
     message,
     assistantContent: message,
   };

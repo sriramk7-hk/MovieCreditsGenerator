@@ -22,6 +22,7 @@ export interface IReferenceProjectBlueprint {
       imageUrl?: string;
       imageWidth?: number;
       imageHeight?: number;
+      rowGroup?: string;
     }>;
     sequenceOverrides?: {
       backgroundColor?: string;

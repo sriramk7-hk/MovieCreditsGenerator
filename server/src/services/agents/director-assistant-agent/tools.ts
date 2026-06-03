@@ -490,8 +490,9 @@ export function buildDirectorTools(ctx: ActionContext) {
     makeTool({
       name: 'update_manifest_item',
       description:
-        'Update layout constraints (width, alignment) or typography for a specific item inside a scroll segment\'s renderManifest. ' +
-        'Use for commands like "constrain the production notice to 800px and align it right". ' +
+        'Update layout constraints (width, alignment), typography, or row-grouping for a specific item inside a scroll segment\'s renderManifest. ' +
+        'Use for commands like "constrain the production notice to 800px and align it right" or ' +
+        '"put Director and Producer in the same row" (call this tool twice with a matching rowGroup string). ' +
         'Identify the item by roleName (for role-type items) or textContent (for text-block items). ' +
         'Changes are merged into the existing styleOverride — unspecified fields are left unchanged.',
       schema: z.object({
@@ -506,6 +507,14 @@ export function buildDirectorTools(ctx: ActionContext) {
         fontFamily:    z.string().optional(),
         letterSpacing: z.number().optional(),
         textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+        rowGroup:      z.string().nullable().optional()
+          .describe(
+            'Assign this item to a named row group — items sharing the same rowGroup string AND adjacent in ' +
+            'manifest order render side-by-side in one row. To group two roles, call this tool twice (once per role) ' +
+            'with the same rowGroup string (e.g. "hero-row"). To remove the item from any group, pass null. ' +
+            'Note: the two items must already be adjacent in the manifest order; use update_sequence with roleNames ' +
+            'first if they are not.',
+          ),
       }),
       handler: handleUpdateManifestItem,
       ctx,

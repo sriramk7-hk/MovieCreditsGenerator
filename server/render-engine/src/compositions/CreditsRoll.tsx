@@ -1,13 +1,15 @@
 import React from 'react';
-import { useCurrentFrame, useVideoConfig, Img } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { Department, Role, isTextBlock } from '@shared/types/credit.types';
 import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
 import { TemplateObject } from '@shared/types/template.types';
-import { FontLoader, getFontFamily } from '../components/FontLoader';
+import { FontLoader } from '../components/FontLoader';
 import { ElementOverride, ManifestItem } from '@shared/types/project.types';
-import { buildOverrideMap, getOverride, resolveStyle, fontWeightToNumber } from '@shared/utils/resolveOverride';
+import { buildOverrideMap, getOverride } from '@shared/utils/resolveOverride';
 import { offsetTransform, fixedAnchorStyle } from '@shared/utils/positionUtils';
 import { buildTextEffectStyle } from '@shared/utils/textEffects';
+import { groupIntoDisplayRows, displayRowKey } from '@shared/utils/manifestGrouping';
+import { ManifestRow } from '../manifest/ManifestRow';
 
 export interface CreditsRollProps {
   creditId: string;
@@ -282,7 +284,7 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
       });
     });
 
-    const ordered = [...renderManifest].sort((a, b) => a.order - b.order);
+    const displayRows = groupIntoDisplayRows(renderManifest);
 
     return (
       <div style={{ width: '100%', height: '100%', overflow: 'hidden', position: 'relative' }}>
@@ -291,49 +293,17 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
         <div style={{ position: 'absolute', width: '100%', transform: `translateY(${translateY}px)`, textAlign: 'center' }}>
           <div style={{ height: spacing.topPadding }} />
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
-            {ordered.map((item) => {
-              const idStr = item.targetId.toString();
-
-              if (item.itemType === 'image') {
-                if (!item.imageUrl) return null;
-                return (
-                  <div key={idStr} style={{ flex: '1 1 100%', padding: '20px 0', display: 'flex', justifyContent: 'center' }}>
-                    <Img
-                      src={item.imageUrl}
-                      style={{ maxWidth: item.imageWidth ?? 600, maxHeight: item.imageHeight ?? 400, objectFit: (item.imageObjectFit ?? 'contain') as React.CSSProperties['objectFit'], borderRadius: item.imageBorderRadius ?? 0, opacity: item.imageOpacity ?? 1 }}
-                    />
-                  </div>
-                );
-              }
-
-              if (item.itemType === 'text-block') {
-                const blk = textBlockMap.get(idStr);
-                const textContent = blk?.textContent ?? item.textContent;
-                if (textContent === undefined) return null;
-                return (
-                  <div key={idStr} style={{
-                    ...(item.width
-                      ? { flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }
-                      : { flex: '1 1 100%' }),
-                    padding: '12px 0',
-                    ...buildTextEffectStyle({ ...fonts.entryName, ...(blk?.styleOverride ?? {}), ...(item.styleOverride ?? {}) }, { projectTextColor: colors.entryName }),
-                  }}>
-                    {textContent}
-                  </div>
-                );
-              }
-
-              const role = rolesMap.get(idStr);
-              if (!role) return null;
-              const roleOverride = getOverride(overrideMap, 'role', idStr);
-              const block = makeRoleBlock(role, roleOverride);
-              if (!block) return null;
-              return item.width != null ? (
-                <div key={idStr} style={{ flex: '0 0 auto', width: item.width, marginLeft: 'auto', marginRight: 'auto' }}>
-                  {block}
-                </div>
-              ) : block;
-            })}
+            {displayRows.map((row) => (
+              <ManifestRow
+                key={displayRowKey(row)}
+                row={row}
+                template={template}
+                rolesMap={rolesMap}
+                textBlockMap={textBlockMap}
+                overrideMap={overrideMap}
+                renderRoleBlock={makeRoleBlock}
+              />
+            ))}
           </div>
           <div style={{ height: spacing.bottomPadding }} />
         </div>

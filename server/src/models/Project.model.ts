@@ -129,6 +129,7 @@ const VideoSequenceSchema = new Schema(
         imageObjectFit: { type: String, enum: ['contain', 'cover', 'fill', 'none'] },
         imageBorderRadius: Number,
         imageOpacity: Number,
+        rowGroup: { type: String },
       },
     ],
     splitScreenConfig: {
