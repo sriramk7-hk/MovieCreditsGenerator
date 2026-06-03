@@ -28,7 +28,7 @@ Tool selection guidance:
 - Use update_role_style / update_entry_style for non-font style properties (isHighlighted, textTransform). For font properties on a role or entry, prefer set_font_style.
 - Use apply_text_effect for shadow, glow, gradient, and stroke effects.
 - Use add_card_segment to create a standalone card (no scroll) at a specific canvas position.
-  Positions: center = large cinematic impact; top-left / top-right / bottom-left / bottom-right = compact corner nameplate.
+  Positions: center = large cinematic impact centred on canvas; top-left / top-right / bottom-left / bottom-right = corner nameplate; bottom-center = centred at bottom of frame; center-right = mid-height right edge.
   Always pass roleName when the card should display live role/entry data from the credits.
   Use staticTitle for a custom label (e.g. "A Film By") above the live entries.
   Use cardType=opening-card for intro cards (auto-inserted at index 0), cardType=end-card for closing cards (auto-appended last), cardType=card for mid-sequence cards.
@@ -49,6 +49,22 @@ Tool selection guidance:
 - Typical pattern for "first N roles as cards, rest as scroll":
     1. add_card_segment for each named role (insertAtIndex 0, 1, 2… in order)
     2. add_scroll_segment with excludeRoleNames=[those same role titles] to fill the rest
+- Use set_role_layout to set characterPosition ('left'|'right'), roleTitlePosition ('top'|'left'), or
+  columns (1|2|3) for a specific role. This creates a per-role layout override and does not affect the
+  global template. Use update_layout for global changes; use set_role_layout for per-role exceptions.
+  Example: "show character names on the right for the cast section" → set_role_layout for each cast role.
+- Use style_card_segment to update font/color properties of text elements in an existing card sequence.
+  elementTarget='title' → role-title or static-label element (first element / isRoleTitle=true).
+  elementTarget='entries' → live entry-names element (isRoleTitle=false, bound to a roleId).
+  elementTarget='all' → every text element on the card (default).
+  Combine with backgroundColor and animationType to restyle the entire card in a single call.
+- Use add_split_screen_segment to add a split-screen segment: credits scroll on one side, b-roll on the
+  other. splitScreenPosition = which side the b-roll panel is on ('left'|'right'|'top'|'bottom').
+  brollRatio = fraction of canvas for the b-roll (0.2–0.8, default 0.4).
+  Pass roleNames or excludeRoleNames to control which credits appear in the scroll portion.
+- Use update_sequence with newType='split-screen' to convert an existing sequence. Add
+  splitScreenPosition and brollRatio to configure the split. Also use these params to adjust an
+  existing split-screen sequence's layout without changing its type.
 
 Font size guidance:
 - departmentHeader: 52–64px

@@ -5,6 +5,38 @@ import React from 'react';
 type FontStyleValue = 'normal' | 'italic';
 type TextDecorationValue = 'none' | 'underline' | 'line-through';
 
+function HexInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [text, setText] = React.useState(value);
+  React.useEffect(() => { setText(value); }, [value]);
+
+  const handleChange = (raw: string) => {
+    setText(raw);
+    const normalized = raw.startsWith('#') ? raw : `#${raw}`;
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(normalized)) {
+      onChange(normalized);
+    }
+  };
+
+  return (
+    <input
+      type="text"
+      value={text}
+      onChange={(e) => handleChange(e.target.value)}
+      spellCheck={false}
+      style={{
+        width: 72,
+        fontSize: 11,
+        color: 'var(--text-muted)',
+        fontFamily: 'monospace',
+        background: 'transparent',
+        border: '1px solid var(--border-subtle)',
+        borderRadius: 'var(--r-xs)',
+        padding: '2px 6px',
+      }}
+    />
+  );
+}
+
 export function FontStyleButtons({ fontStyle = 'normal', textDecoration = 'none', onChange }: {
   fontStyle?: FontStyleValue;
   textDecoration?: TextDecorationValue;
@@ -79,7 +111,7 @@ export function UnderlineSubOptions({ decorationStyle, decorationColor, decorati
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Line Color</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'monospace' }}>{decorationColor ?? '#ffffff'}</span>
+          <HexInput value={decorationColor ?? '#ffffff'} onChange={(v) => onChange({ textDecorationColor: v })} />
           <input type="color" value={decorationColor ?? '#ffffff'} onChange={(e) => onChange({ textDecorationColor: e.target.value })}
             style={{ width: 28, height: 28, borderRadius: 'var(--r-xs)', border: '1px solid var(--border-default)', background: 'transparent', cursor: 'pointer', padding: 2 }} />
         </div>
@@ -112,7 +144,7 @@ export function ColorField({ label, value, onChange }: ColorFieldProps) {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
       <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'monospace' }}>{value}</span>
+        <HexInput value={value} onChange={onChange} />
         <input type="color" value={value} onChange={(e) => onChange(e.target.value)}
           style={{ width: 28, height: 28, borderRadius: 'var(--r-xs)', border: '1px solid var(--border-default)', background: 'transparent', cursor: 'pointer', padding: 2 }}
         />

@@ -8,7 +8,8 @@ import {
   handleApplyTemplate, handleAddCreditRole, handleAddCreditEntry,
   handleUpdateRoleStyle, handleUpdateEntryStyle, handleApplyTextEffect, handleAddFreeElement,
   handleAddCardSegment, handleUpdateSequence, handleAddScrollSegment, handleSetFontStyle,
-  handleUpdateManifestItem,
+  handleUpdateManifestItem, handleSetRoleLayout, handleStyleCardSegment,
+  handleAddSplitScreenSegment,
 } from './handlers';
 import { retrieveReferenceBlueprints } from '../../embedding.service';
 
@@ -319,7 +320,7 @@ export function buildDirectorTools(ctx: ActionContext) {
           .describe('card = standalone mid-sequence; opening-card = intro; end-card = outro. Default: card'),
         label: z.string().describe('Human-readable timeline label (e.g. "Director Card")'),
         durationInSeconds: z.number().describe('Card display duration in seconds (2–15)'),
-        position: z.enum(['center', 'top-left', 'top-right', 'bottom-left', 'bottom-right'])
+        position: z.enum(['center', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'bottom-center', 'center-right'])
           .describe('Where on the canvas the text block is placed'),
         backgroundColor: z.string().optional().describe('Background hex color (default #000000)'),
         animationType: z.enum(['fade', 'slide', 'zoom']).optional().describe('Card entrance animation'),
@@ -385,7 +386,7 @@ export function buildDirectorTools(ctx: ActionContext) {
           .describe('New type to convert the sequence to'),
         newLabel:          z.string().optional().describe('Rename the sequence'),
         durationInSeconds: z.number().optional().describe('New display duration in seconds'),
-        position:          z.enum(['center', 'top-left', 'top-right', 'bottom-left', 'bottom-right']).optional()
+        position:          z.enum(['center', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'bottom-center', 'center-right']).optional()
           .describe('Card layout position — provide when converting to or repositioning a card'),
         backgroundColor:   z.string().optional(),
         animationType:     z.enum(['fade', 'slide', 'zoom']).optional(),
@@ -405,8 +406,84 @@ export function buildDirectorTools(ctx: ActionContext) {
             'Scroll sequences only: remove these roles from the existing renderManifest. ' +
             'Use when certain roles have been moved to card segments.',
           ),
+        splitScreenPosition: z.enum(['left', 'right', 'top', 'bottom']).optional()
+          .describe('Split-screen only: which side of the canvas shows the b-roll panel'),
+        brollRatio: z.number().min(0.2).max(0.8).optional()
+          .describe('Split-screen only: fraction of canvas width/height for the b-roll panel (0.2–0.8, default 0.4)'),
       }),
       handler: handleUpdateSequence,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'set_role_layout',
+      description:
+        'Set layout overrides for a specific role: characterPosition (left/right), ' +
+        'roleTitlePosition (top/left), or column count. ' +
+        'Stored as a per-role override — does not affect the global template. ' +
+        'Use when a single role needs a different layout from the rest of the credits.',
+      schema: z.object({
+        roleTitle:         z.string().describe('Exact or approximate role title from the credits'),
+        characterPosition: z.enum(['left', 'right']).optional()
+          .describe('Which side character names appear relative to entry names'),
+        roleTitlePosition: z.enum(['top', 'left']).optional()
+          .describe('top = role title above entries; left = role title in a left column beside entries'),
+        columns:           z.number().int().min(1).max(3).optional()
+          .describe('Number of columns for entries within this role (1, 2, or 3)'),
+      }),
+      handler: handleSetRoleLayout,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'style_card_segment',
+      description:
+        'Update the visual style of an existing card segment (opening-card, end-card, card, name-card). ' +
+        'Use elementTarget to scope changes: "title" targets the role-title or static-label text; ' +
+        '"entries" targets the live entry-names text; "all" applies to every text element. ' +
+        'Also updates backgroundColor and animationType on the same call.',
+      schema: z.object({
+        sequenceLabel: z.string().describe('Label of the card segment to style'),
+        elementTarget: z.enum(['title', 'entries', 'all']).optional()
+          .describe('Which text elements to apply font/color changes to (default: all)'),
+        backgroundColor: z.string().optional().describe('Card background hex color'),
+        animationType:   z.enum(['fade', 'slide', 'zoom']).optional(),
+        color:           z.string().optional().describe('Text hex color'),
+        fontSize:        z.number().optional().describe('Font size in pixels'),
+        fontWeight:      z.number().optional().describe('100|200|300|400|500|600|700|800|900'),
+        fontFamily:      z.string().optional(),
+        fontStyle:       z.enum(['normal', 'italic']).optional(),
+        letterSpacing:   z.number().optional(),
+        textTransform:   z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+        textAlign:       z.enum(['left', 'center', 'right']).optional(),
+      }),
+      handler: handleStyleCardSegment,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'add_split_screen_segment',
+      description:
+        'Add a split-screen segment to the video timeline — credits scroll on one side while a b-roll ' +
+        'panel occupies the other. ' +
+        'splitScreenPosition controls which side the b-roll appears on. ' +
+        'brollRatio sets how much of the canvas width (or height) the b-roll panel takes. ' +
+        'Use roleNames / excludeRoleNames to control which credit roles appear in the scroll portion.',
+      schema: z.object({
+        label:              z.string().describe('Human-readable timeline label (e.g. "Cast Split Screen")'),
+        durationInSeconds:  z.number().describe('Segment duration in seconds'),
+        splitScreenPosition: z.enum(['left', 'right', 'top', 'bottom'])
+          .describe('Side of the canvas where the b-roll panel appears (credits scroll on the opposite side)'),
+        brollRatio:         z.number().min(0.2).max(0.8).optional()
+          .describe('Fraction of canvas for the b-roll panel (0.2–0.8, default 0.4)'),
+        roleNames:          z.array(z.string()).optional()
+          .describe('Ordered list of role titles to include in the scroll. Omit to include all roles.'),
+        excludeRoleNames:   z.array(z.string()).optional()
+          .describe('Role titles to exclude from the scroll (applied after roleNames filter).'),
+        insertAtIndex:      z.number().int().optional()
+          .describe('Zero-based timeline position. Omit to append at the end.'),
+      }),
+      handler: handleAddSplitScreenSegment,
       ctx,
     }),
 

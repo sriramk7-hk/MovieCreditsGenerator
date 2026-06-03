@@ -433,11 +433,13 @@ const CARD_LAYOUTS: Record<string, {
   align: 'left' | 'center' | 'right';
   width: number; titleSize: number; entrySize: number;
 }> = {
-  'center':       { x: 960,  titleY: 420, entriesY: 560, align: 'center', width: 1400, titleSize: 30, entrySize: 62 },
-  'top-left':     { x: 160,  titleY: 120, entriesY: 215, align: 'left',   width: 720,  titleSize: 24, entrySize: 44 },
-  'top-right':    { x: 1760, titleY: 120, entriesY: 215, align: 'right',  width: 720,  titleSize: 24, entrySize: 44 },
-  'bottom-left':  { x: 160,  titleY: 870, entriesY: 955, align: 'left',   width: 720,  titleSize: 24, entrySize: 44 },
-  'bottom-right': { x: 1760, titleY: 870, entriesY: 955, align: 'right',  width: 720,  titleSize: 24, entrySize: 44 },
+  'center':        { x: 0,  titleY: 420, entriesY: 540, align: 'center', width: 1920, titleSize: 18, entrySize: 68 },
+  'top-left':      { x: 83, titleY: 86,  entriesY: 134, align: 'left',   width: 900,  titleSize: 18, entrySize: 68 },
+  'top-right':     { x: 83, titleY: 86,  entriesY: 134, align: 'right',  width: 1754, titleSize: 18, entrySize: 68 },
+  'bottom-left':   { x: 83, titleY: 617, entriesY: 659, align: 'left',   width: 900,  titleSize: 18, entrySize: 68 },
+  'bottom-right':  { x: 83, titleY: 617, entriesY: 659, align: 'right',  width: 1754, titleSize: 18, entrySize: 68 },
+  'bottom-center': { x: 0,  titleY: 617, entriesY: 659, align: 'center', width: 1920, titleSize: 18, entrySize: 68 },
+  'center-right':  { x: 83, titleY: 355, entriesY: 398, align: 'right',  width: 1754, titleSize: 18, entrySize: 68 },
 };
 
 export async function handleAddCardSegment(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
@@ -588,8 +590,10 @@ export async function handleUpdateSequence(args: Record<string, any>, ctx: Actio
     titleColor    = '#AAAAAA',
     entryColor    = '#FFFFFF',
     fontFamily,
-    roleNames,        // string[] — replace scroll renderManifest with these roles
-    excludeRoleNames, // string[] — remove these roles from the scroll renderManifest
+    roleNames,          // string[] — replace scroll renderManifest with these roles
+    excludeRoleNames,   // string[] — remove these roles from the scroll renderManifest
+    splitScreenPosition, // 'left' | 'right' | 'top' | 'bottom'
+    brollRatio,          // 0.2–0.8 fraction of canvas for b-roll
   } = args;
 
   const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
@@ -717,6 +721,14 @@ export async function handleUpdateSequence(args: Record<string, any>, ctx: Actio
 
       $set[`${base}.renderManifest`] = newManifest;
       $set[`${base}.isSelectiveScroll`] = true;
+    }
+  }
+
+  // Update splitScreenConfig when converting to or reconfiguring a split-screen sequence
+  if (targetType === 'split-screen' && (splitScreenPosition !== undefined || brollRatio !== undefined)) {
+    if (splitScreenPosition) $set[`${base}.splitScreenConfig.position`] = splitScreenPosition;
+    if (brollRatio !== undefined) {
+      $set[`${base}.splitScreenConfig.brollRatio`] = Math.max(0.2, Math.min(0.8, Number(brollRatio)));
     }
   }
 
@@ -890,6 +902,184 @@ export async function handleAddFreeElement(args: Record<string, any>, ctx: Actio
     modifications: { freeElement: element },
     message: `Added "${(asset as any).name}" to the canvas`,
     assistantContent: `Placed "${(asset as any).name}" at (${args.x}, ${args.y})`,
+  };
+}
+
+export async function handleSetRoleLayout(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const { roleTitle, characterPosition, roleTitlePosition, columns } = args as {
+    roleTitle: string;
+    characterPosition?: 'left' | 'right';
+    roleTitlePosition?: 'top' | 'left';
+    columns?: 1 | 2 | 3;
+  };
+
+  const patch: Record<string, any> = {};
+  if (characterPosition !== undefined) patch.characterPosition = characterPosition;
+  if (roleTitlePosition !== undefined) patch.roleTitlePosition = roleTitlePosition;
+  if (columns !== undefined) patch.columns = columns;
+  if (Object.keys(patch).length === 0) throw createError('Provide at least one layout field to set', 400);
+
+  const credit = await CreditModel.findById(ctx.creditId).lean();
+  if (!credit) throw createError('Credit document not found', 404);
+
+  let targetId: string | undefined;
+  for (const dept of (credit as any).departments ?? []) {
+    const role = (dept.roles as any[]).find(
+      (r: any) => r.title?.toLowerCase() === String(roleTitle).toLowerCase(),
+    );
+    if (role) { targetId = String(role._id); break; }
+  }
+  if (!targetId) throw createError(`Role "${roleTitle}" not found in credits`, 404);
+
+  const { project, video } = await loadProjectVideo(ctx);
+  upsertOverride(video.roleOverrides, targetId, patch);
+  await project.save();
+
+  const changed = Object.keys(patch).join(', ');
+  const message = `Applied layout override to role "${roleTitle}": ${changed}`;
+  return {
+    success: true,
+    actionType: ChatActionType.OVERRIDES_UPDATED,
+    modifications: { roleLayoutOverride: { roleTitle, targetId, ...patch } },
+    message,
+    assistantContent: message,
+  };
+}
+
+const CARD_FONT_FIELDS = [
+  'color', 'fontSize', 'fontWeight', 'fontFamily', 'fontStyle',
+  'letterSpacing', 'textTransform', 'textAlign',
+] as const;
+
+export async function handleStyleCardSegment(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const {
+    sequenceLabel,
+    elementTarget = 'all',
+    backgroundColor,
+    animationType,
+    ...rest
+  } = args as {
+    sequenceLabel: string;
+    elementTarget?: 'title' | 'entries' | 'all';
+    backgroundColor?: string;
+    animationType?: string;
+  } & Record<string, any>;
+
+  const fontPatch = Object.fromEntries(
+    CARD_FONT_FIELDS.filter((k) => rest[k] !== undefined).map((k) => [k, rest[k]]),
+  );
+
+  const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
+  if (!projectDoc) throw createError('Project not found', 404);
+  const videos = (projectDoc as any).videos as any[];
+  const videoIdx = videos.findIndex((v: any) => String(v._id) === ctx.videoId);
+  if (videoIdx === -1) throw createError('Video not found', 404);
+
+  const sequences: any[] = videos[videoIdx].sequences ?? [];
+  const seqIdx = sequences.findIndex(
+    (s: any) => s.label?.toLowerCase() === String(sequenceLabel).toLowerCase(),
+  );
+  if (seqIdx === -1) throw createError(`Sequence "${sequenceLabel}" not found`, 404);
+
+  const seq = sequences[seqIdx];
+  if (!['card', 'opening-card', 'end-card', 'name-card'].includes(seq.type)) {
+    throw createError(`"${sequenceLabel}" is not a card sequence (type: ${seq.type})`, 400);
+  }
+
+  const $set: Record<string, any> = {};
+  const base = `videos.${videoIdx}.sequences.${seqIdx}`;
+
+  if (backgroundColor !== undefined) $set[`${base}.sequenceOverrides.backgroundColor`] = backgroundColor;
+  if (animationType !== undefined) $set[`${base}.sequenceOverrides.animationType`] = animationType;
+
+  if (Object.keys(fontPatch).length > 0) {
+    const textElements: any[] = seq.sequenceOverrides?.textElements ?? [];
+    textElements.forEach((el: any, idx: number) => {
+      let matches = false;
+      if (elementTarget === 'all') {
+        matches = true;
+      } else if (elementTarget === 'title') {
+        // Title: live role title element (isRoleTitle=true) or first static text (no roleId, not entries)
+        matches = el.isRoleTitle === true || (el.roleId === undefined && idx === 0);
+      } else if (elementTarget === 'entries') {
+        // Entries: live entry names bound to a role (isRoleTitle=false, has roleId)
+        matches = el.isRoleTitle === false && Boolean(el.roleId);
+      }
+      if (matches) {
+        for (const [key, val] of Object.entries(fontPatch)) {
+          $set[`${base}.sequenceOverrides.textElements.${idx}.${key}`] = val;
+        }
+      }
+    });
+  }
+
+  if (Object.keys($set).length === 0) throw createError('No style fields provided', 400);
+
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, { $set });
+
+  const changedProps = [...new Set(Object.keys($set).map((k) => k.split('.').pop()))].join(', ');
+  const message = `Styled card segment "${sequenceLabel}": updated ${changedProps}`;
+  return {
+    success: true,
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { styledCard: { sequenceLabel, elementTarget, backgroundColor, animationType, ...fontPatch } },
+    message,
+    assistantContent: message,
+  };
+}
+
+export async function handleAddSplitScreenSegment(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const {
+    label             = 'Split Screen',
+    durationInSeconds = 30,
+    splitScreenPosition = 'left',
+    brollRatio          = 0.4,
+    roleNames,
+    excludeRoleNames,
+    insertAtIndex,
+  } = args;
+
+  const creditDoc = ctx.creditId ? await CreditModel.findById(ctx.creditId).lean() : null;
+  let renderManifest: ReturnType<typeof buildManifestFromCredit> = [];
+  if (creditDoc) {
+    renderManifest = buildManifestFromCredit(creditDoc, { roleNames, excludeRoleNames });
+  }
+
+  const newSequence = {
+    id: uuidv4(),
+    type: 'split-screen',
+    label,
+    durationInSeconds,
+    isSelectiveScroll: !!(roleNames || excludeRoleNames),
+    renderManifest,
+    splitScreenConfig: {
+      position: splitScreenPosition,
+      brollRatio: Math.max(0.2, Math.min(0.8, Number(brollRatio))),
+    },
+    sequenceOverrides: {},
+  };
+
+  const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
+  if (!projectDoc) throw createError('Project not found', 404);
+  const videoIdx = (projectDoc.videos as any[]).findIndex((v: any) => String(v._id) === ctx.videoId);
+  if (videoIdx === -1) throw createError('Video not found', 404);
+
+  const pushValue: Record<string, any> = insertAtIndex !== undefined
+    ? { $each: [newSequence], $position: Number(insertAtIndex) }
+    : newSequence;
+
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, {
+    $push: { [`videos.${videoIdx}.sequences`]: pushValue },
+  });
+
+  const posMsg  = insertAtIndex !== undefined ? ` at index ${insertAtIndex}` : '';
+  const message = `Added split-screen segment "${label}" (b-roll on the ${splitScreenPosition}, ${Math.round(Number(brollRatio) * 100)}% of canvas)${posMsg} with ${renderManifest.length} credit items`;
+  return {
+    success: true,
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { addedSequence: newSequence },
+    message,
+    assistantContent: message,
   };
 }
 
