@@ -29,10 +29,11 @@ const TYPE_META: Record<SequenceType, { bg: string; border: string; label: strin
   'scroll':       { bg: 'rgba(255,255,255,0.04)', border: 'rgba(255,255,255,0.1)',  label: 'Roll',    textColor: 'var(--text-primary)' },
   'end-card':     { bg: 'rgba(20,184,166,0.08)',  border: 'rgba(20,184,166,0.25)', label: 'End',     textColor: 'rgba(94,234,212,0.85)' },
   'split-screen': { bg: 'rgba(56,189,248,0.08)',  border: 'rgba(56,189,248,0.25)', label: 'Split',   textColor: 'rgba(125,211,252,0.9)' },
+  'ai-html':      { bg: 'rgba(168,85,247,0.14)',  border: 'rgba(168,85,247,0.45)', label: 'AI',      textColor: 'rgba(192,132,252,0.95)' },
 };
 
 const DEFAULT_DURATIONS: Record<SequenceType, number> = {
-  'card': 5, 'opening-card': 5, 'name-card': 4, 'scroll': 60, 'end-card': 5, 'split-screen': 60,
+  'card': 5, 'opening-card': 5, 'name-card': 4, 'scroll': 60, 'end-card': 5, 'split-screen': 60, 'ai-html': 5.5,
 };
 
 const FREE_EL_META = {
@@ -65,8 +66,7 @@ function getTickConfig(total: number): { major: number; minor: number } {
 
 // ── AddSequenceForm ──────────────────────────────────────────────────────────
 
-type CardVariant = 'opening' | 'closing';
-type FormChoice = 'opening-card' | 'closing-card' | 'scroll';
+type FormChoice = 'opening-card' | 'closing-card' | 'scroll' | 'ai-html';
 
 function AddSequenceForm({ onClose }: { onClose: () => void }) {
   const [choice, setChoice] = useState<FormChoice>('opening-card');
@@ -75,7 +75,8 @@ function AddSequenceForm({ onClose }: { onClose: () => void }) {
 
   function handleChoiceChange(c: FormChoice) {
     setChoice(c);
-    setDuration(DEFAULT_DURATIONS[c === 'scroll' ? 'scroll' : 'card']);
+    const durKey: SequenceType = c === 'scroll' ? 'scroll' : c === 'ai-html' ? 'ai-html' : 'card';
+    setDuration(DEFAULT_DURATIONS[durKey]);
   }
 
   const inputStyle: React.CSSProperties = {
@@ -97,6 +98,7 @@ function AddSequenceForm({ onClose }: { onClose: () => void }) {
         <option value="opening-card">Opening Card</option>
         <option value="closing-card">Closing Card</option>
         <option value="scroll">Credits Roll</option>
+        <option value="ai-html">AI Scene</option>
       </select>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Duration (s)</span>
@@ -110,14 +112,15 @@ function AddSequenceForm({ onClose }: { onClose: () => void }) {
         <button onClick={onClose} style={{ flex: 1, padding: '6px 0', fontSize: 11, cursor: 'pointer', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-sm)', background: 'transparent', color: 'var(--text-muted)' }}>Cancel</button>
         <button
           onClick={() => {
-            const isScroll = choice === 'scroll';
-            const seq = {
+            const isScroll   = choice === 'scroll';
+            const isAIScene  = choice === 'ai-html';
+            const seq: VideoSequence = {
               id: generateObjectId(),
-              type: (isScroll ? 'scroll' : 'card') as SequenceType,
+              type: isScroll ? 'scroll' : isAIScene ? 'ai-html' : 'card',
               durationInSeconds: duration,
-              label: choice === 'opening-card' ? 'Opening Card' : choice === 'closing-card' ? 'Closing Card' : undefined,
-              sequenceOverrides: { backgroundColor: 'transparent' },
-              ...(isScroll ? { renderManifest: [] } : {}),
+              label: choice === 'opening-card' ? 'Opening Card' : choice === 'closing-card' ? 'Closing Card' : isAIScene ? 'AI Scene' : undefined,
+              ...(isScroll || isAIScene ? { renderManifest: [] } : { sequenceOverrides: { backgroundColor: 'transparent' } }),
+              ...(isAIScene ? { htmlConfig: { html: '', prompt: '' } } : {}),
             };
             addSequence(seq, choice === 'opening-card' ? 'front' : 'back');
             onClose();

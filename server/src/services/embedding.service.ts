@@ -55,6 +55,34 @@ export async function retrieveReferenceBlueprints(
   }
 }
 
+export async function retrieveAISceneReferences(
+  prompt: string,
+  limit = 2,
+): Promise<ReferenceProjectDocument[]> {
+  const queryVector = await generateEmbedding(prompt);
+
+  const pipeline: any[] = [
+    {
+      $vectorSearch: {
+        index: 'referenceprojects_vector_index',
+        path: 'embedding',
+        queryVector,
+        numCandidates: 50,
+        limit,
+        filter: { referenceType: 'ai-scene' },
+      },
+    },
+    { $project: { embedding: 0, score: { $meta: 'vectorSearchScore' } } },
+  ];
+
+  try {
+    return await ReferenceProjectModel.aggregate(pipeline);
+  } catch {
+    // $vectorSearch requires Atlas — fall back to simple filter for local dev
+    return ReferenceProjectModel.find({ referenceType: 'ai-scene' }).limit(limit).lean() as any;
+  }
+}
+
 export async function retrieveAssets(
   prompt: string,
   categoryFilter?: string,

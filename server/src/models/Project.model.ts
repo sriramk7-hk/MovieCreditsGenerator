@@ -94,6 +94,24 @@ const CardTextElementSchema = new Schema(
 
 CardTextElementSchema.add(FontConfigSchema)
 
+const AIHTMLConfigSchema = new Schema(
+  {
+    prompt: String,
+    html: { type: String, default: '' },
+    chatHistory: {
+      type: [
+        {
+          role: { type: String, enum: ['user', 'model'], required: true },
+          text: { type: String, required: true },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
+  },
+  { _id: false }
+);
+
 const SequenceOverridesSchema = new Schema({
   textElements: [CardTextElementSchema],
   freeElements: [FreeElementSchema],
@@ -107,7 +125,7 @@ const VideoSequenceSchema = new Schema(
     id: { type: String, required: true },
     type: {
       type: String,
-      enum: ['card', 'opening-card', 'name-card', 'scroll', 'end-card', 'split-screen'],
+      enum: ['card', 'opening-card', 'name-card', 'scroll', 'end-card', 'split-screen', 'ai-html'],
       required: true,
     },
     durationInSeconds: { type: Number, required: true, min: 0.5 },
@@ -136,6 +154,7 @@ const VideoSequenceSchema = new Schema(
       position: { type: String, enum: ['left', 'right', 'top', 'bottom'] },
       brollRatio: { type: Number, min: 0.2, max: 0.8 },
     },
+    htmlConfig: { type: AIHTMLConfigSchema, default: undefined },
   },
   { _id: false }
 );

@@ -121,6 +121,28 @@ export function LivePreview({
   const requestRef = useRef<number | undefined>(undefined);
   const lastTimeRef = useRef<number | undefined>(undefined);
 
+  // Spacebar play/pause — ignore when focus is inside a text input
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.code !== 'Space') return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.target as HTMLElement)?.isContentEditable) return;
+      e.preventDefault();
+      setElapsed((prev) => {
+        const total = layout?.totalDurationSeconds ?? 0;
+        if (!isPlaying && prev >= total) {
+          // restart from beginning
+          return 0;
+        }
+        return prev;
+      });
+      setIsPlaying(!isPlaying);
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isPlaying, layout, setElapsed, setIsPlaying]);
+
   const animate = (time: number) => {
     if (lastTimeRef.current !== undefined) {
       const deltaTime = (time - lastTimeRef.current) / 1000;

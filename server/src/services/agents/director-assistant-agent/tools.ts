@@ -9,7 +9,7 @@ import {
   handleUpdateRoleStyle, handleUpdateEntryStyle, handleApplyTextEffect, handleAddFreeElement,
   handleAddCardSegment, handleUpdateSequence, handleAddScrollSegment, handleSetFontStyle,
   handleUpdateManifestItem, handleSetRoleLayout, handleStyleCardSegment,
-  handleAddSplitScreenSegment,
+  handleAddSplitScreenSegment, handleGenerateAIHtmlScene,
 } from './handlers';
 import { retrieveReferenceBlueprints } from '../../embedding.service';
 
@@ -593,6 +593,22 @@ export function buildDirectorTools(ctx: ActionContext) {
         }).optional(),
       }),
       handler: handleApplyTemplate,
+      ctx,
+    }),
+
+    makeTool({
+      name: 'generate_ai_html_scene',
+      description:
+        'Generate a fully AI-authored HTML/CSS layout for an ai-html sequence. ' +
+        'Use when the user asks to "create an AI scene", "generate a visual layout", "make it cinematic", ' +
+        'or describes a visual effect for a specific sequence (e.g. "drifting starfield", "neon glow title"). ' +
+        'The sequence must already exist as type ai-html in the timeline.',
+      schema: z.object({
+        sequenceId:       z.string().describe('ID of the target ai-html sequence'),
+        prompt:           z.string().describe('Scene description — style, mood, visual effect, color palette'),
+        durationInSeconds: z.number().optional().describe('Optional duration override for the sequence'),
+      }),
+      handler: handleGenerateAIHtmlScene,
       ctx,
     }),
   ];

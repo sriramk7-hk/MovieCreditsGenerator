@@ -6,6 +6,7 @@ import { CardTextElement, FreeElement, ElementOverride, VideoSequence, CARD_TYPE
 import { CreditsRoll } from './CreditsRoll';
 import { SplitScreenLayout } from './SplitScreenLayout';
 import { GlobalFreeElementLayer } from './GlobalFreeElementLayer';
+import { AIHtmlSequence } from './AIHtmlSequence';
 import { buildTextEffectStyle } from '@shared/utils/textEffects';
 import { buildCardAnimationStyle, animationFraction } from '@shared/utils/cardAnimation';
 
@@ -168,6 +169,10 @@ function renderSegment(
         splitScreenConfig={seg.splitScreenConfig}
       />
     );
+  }
+
+  if (seg.type === 'ai-html') {
+    return <AIHtmlSequence seg={seg} departments={departments} />;
   }
 
   // New free-canvas card type

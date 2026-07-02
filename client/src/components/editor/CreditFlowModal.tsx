@@ -18,10 +18,11 @@ const TYPE_META: Record<SequenceType, { label: string; color: string; bg: string
   'scroll':       { label: 'SCROLL',  color: 'var(--text-secondary)',       bg: 'rgba(255,255,255,0.04)',border: 'rgba(255,255,255,0.12)' },
   'end-card':     { label: 'END',     color: 'rgba(94,234,212,0.85)',       bg: 'rgba(20,184,166,0.08)', border: 'rgba(20,184,166,0.25)'  },
   'split-screen': { label: 'SPLIT',   color: 'rgba(125,211,252,0.90)',      bg: 'rgba(56,189,248,0.08)', border: 'rgba(56,189,248,0.25)'  },
+  'ai-html': { label: 'AI-HTML', color: 'rgba(125,211,252,0.90)', bg: 'rgba(56,189,248,0.08)', border: 'rgba(56,189,248,0.25)' }
 };
 
 const DEFAULT_DURATIONS: Record<SequenceType, number> = {
-  'card': 5, 'opening-card': 5, 'name-card': 4, 'scroll': 60, 'end-card': 5, 'split-screen': 60,
+  'card': 5, 'opening-card': 5, 'name-card': 4, 'scroll': 60, 'end-card': 5, 'split-screen': 60, 'ai-html': 10
 };
 
 const SCROLL_TYPES = new Set<SequenceType>(['scroll', 'split-screen']);

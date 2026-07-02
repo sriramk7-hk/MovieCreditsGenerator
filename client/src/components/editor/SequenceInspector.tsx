@@ -4,11 +4,13 @@ import React from 'react';
 import { useProjectStore } from '../../store/projectStore';
 import { useCreditsStore } from '../../store/creditsStore';
 import type { CardTextElement, VideoSequence } from '@shared/types/project.types';
+import { CARD_TYPES } from '@shared/types/project.types';
 import { Button } from '@/components/ui/button';
 import { TypographySettings } from './settings/TypographySettings';
 import { isTextBlock } from '@shared/types/credit.types';
 import { ScrollManifestEditor } from './manifest';
 import { CARD_ANIMATION_OPTIONS } from '@shared/utils/cardAnimation';
+import { AIScenePanel } from './ai-scene';
 
 const ANIM_OPTS = CARD_ANIMATION_OPTIONS;
 
@@ -33,6 +35,7 @@ const TYPE_LABELS: Record<VideoSequence['type'] | any, string> = {
   'name-card':    'Name Card',
   'scroll':       'Credits Roll',
   'end-card':     'End Card',
+  'ai-html':      'AI Scene',
 };
 
 const sectionStyle: React.CSSProperties = {
@@ -302,7 +305,8 @@ export function SequenceInspector() {
   const seq = activeVideo?.sequences?.find((s) => s.id === selectedSequenceId);
   if (!seq) return null;
 
-  const isCard = seq.type !== 'scroll';
+  const isCard    = CARD_TYPES.includes(seq.type as any);
+  const isAIScene = seq.type === 'ai-html';
 
   function patch(p: Partial<VideoSequence>) {
     updateSequence(selectedSequenceId!, p);
@@ -338,7 +342,13 @@ export function SequenceInspector() {
         )}
       </div>
 
-      {isCard && activeTextEl ? (
+      {isAIScene ? (
+        <AIScenePanel
+          seq={seq}
+          projectId={String(project?._id ?? project?.id ?? '')}
+          videoId={String(activeVideoId ?? '')}
+        />
+      ) : isCard && activeTextEl ? (
         <TextElementInspector
           el={activeTextEl}
           patchEl={(p) => updateCardTextElement(seq.id, activeTextEl.id, p)}
@@ -348,7 +358,7 @@ export function SequenceInspector() {
       ) : isCard ? (
         <CardLevelInspector seq={seq} patch={patch} patchOverride={patchOverride} />
       ) : (
-        /* Scroll sequence — label, duration, + manifest editor */
+        /* Scroll / split-screen — label, duration, + manifest editor */
         <>
           <div style={sectionStyle}>
             <Label>Label</Label>

@@ -72,6 +72,7 @@ export default function ExportPage() {
     }
   };
 
+  const isQueuing = isStarting || (jobId !== null && !['active', 'completed', 'failed'].includes(renderJob.status));
   const isRendering = renderJob.status === 'active' || renderJob.status === 'waiting' || isStarting;
   const isComplete = renderJob.status === 'completed';
 
@@ -337,6 +338,35 @@ export default function ExportPage() {
           </>
         )}
       </div>
+      {isQueuing && (
+        <>
+          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+          <div style={{
+            position: 'fixed', inset: 0, zIndex: 50,
+            background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(8px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <div style={{
+              background: 'var(--bg-card)', border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--r-lg)', padding: '48px 56px', textAlign: 'center',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
+            }}>
+              <div style={{
+                width: 48, height: 48, borderRadius: '50%',
+                border: '2px solid var(--border-subtle)',
+                borderTop: '2px solid var(--gold-30)',
+                animation: 'spin 0.9s linear infinite',
+              }} />
+              <h2 style={{ fontFamily: 'Cinzel, serif', fontSize: 20, color: 'var(--text-primary)', margin: 0 }}>
+                Queuing Render…
+              </h2>
+              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
+                Connecting to render workers
+              </p>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

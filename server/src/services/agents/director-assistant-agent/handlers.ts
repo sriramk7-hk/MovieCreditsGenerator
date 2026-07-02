@@ -7,6 +7,7 @@ import { createError } from '../../../middleware/error.middleware';
 import { DEFAULT_TEMPLATE } from '../../../types/template.types';
 import { ChatActionType } from '@shared/types/chat.types';
 import type { ActionContext, ToolResult } from './types';
+import { generateAIHtmlScene } from '../ai-scene-agent';
 
 // Load project + video from DB — used by every mutating handler
 async function loadProjectVideo(ctx: ActionContext) {
@@ -1078,6 +1079,84 @@ export async function handleAddSplitScreenSegment(args: Record<string, any>, ctx
     success: true,
     actionType: ChatActionType.MODIFICATIONS_UPDATED,
     modifications: { addedSequence: newSequence },
+    message,
+    assistantContent: message,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function handleGenerateAIHtmlScene(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
+  const { sequenceId, prompt, durationInSeconds } = args as {
+    sequenceId: string;
+    prompt: string;
+    durationInSeconds?: number;
+  };
+
+  // Use lean + findByIdAndUpdate to avoid Mongoose's id virtual conflicting with
+  // the schema's plain id:String field on subdocuments with _id:false.
+  const projectDoc = await ProjectModel.findById(ctx.projectId).lean();
+  if (!projectDoc) throw createError('Project not found', 404);
+
+  const videos = (projectDoc as any).videos as any[];
+  const videoIdx = videos.findIndex((v: any) => String(v._id) === ctx.videoId);
+  if (videoIdx === -1) throw createError('Video not found', 404);
+
+  const sequences: any[] = videos[videoIdx].sequences ?? [];
+  const seqIdx = sequences.findIndex((s: any) => s.id === sequenceId);
+  if (seqIdx === -1) throw createError(`Sequence "${sequenceId}" not found in video`, 404);
+
+  const sequence = sequences[seqIdx];
+  const resolvedDuration = durationInSeconds ?? sequence.durationInSeconds ?? 5;
+
+  // Resolve manifest to a human-readable summary for the AI
+  const manifest: any[] = sequence.renderManifest ?? [];
+  const manifestLines: string[] = [];
+  if (manifest.length > 0) {
+    let creditDoc: any = null;
+    const creditId = (projectDoc as any).creditId;
+    if (creditId) creditDoc = await CreditModel.findById(creditId).lean();
+
+    for (const item of [...manifest].sort((a, b) => a.order - b.order)) {
+      if (item.itemType === 'text-block') {
+        manifestLines.push(`  • Text block: "${item.textContent ?? ''}"`);
+      } else if (item.itemType === 'image') {
+        manifestLines.push(`  • Image element`);
+      } else if (item.itemType === 'role' && creditDoc) {
+        for (const dept of creditDoc.departments) {
+          const role = dept.roles.find((r: any) => String(r._id) === item.targetId);
+          if (!role) continue;
+          const names = (role.entries as any[])
+            .filter((e) => e.itemType !== 'text-block')
+            .map((e) => (e.characterName ? `${e.name} as ${e.characterName}` : e.name))
+            .filter(Boolean)
+            .join(', ');
+          manifestLines.push(`  • Role: ${role.title} — ${names || '(no entries)'}`);
+          break;
+        }
+      }
+    }
+  }
+
+  const { html } = await generateAIHtmlScene(prompt, {
+    durationInSeconds: resolvedDuration,
+    fps: 30,
+    manifestSummary: manifestLines.length > 0 ? manifestLines.join('\n') : undefined,
+    directorBrief: (projectDoc as any).directorBrief ?? undefined,
+  });
+
+  const base = `videos.${videoIdx}.sequences.${seqIdx}`;
+  const $set: Record<string, any> = { [`${base}.htmlConfig`]: { prompt, html } };
+  if (durationInSeconds !== undefined) {
+    $set[`${base}.durationInSeconds`] = durationInSeconds;
+  }
+  await ProjectModel.findByIdAndUpdate(ctx.projectId, { $set });
+
+  const message = `Generated AI HTML scene for sequence "${sequenceId}" — ${prompt.slice(0, 80)}`;
+  return {
+    success: true,
+    actionType: ChatActionType.MODIFICATIONS_UPDATED,
+    modifications: { updatedSequenceId: sequenceId, htmlConfig: { prompt, html } },
     message,
     assistantContent: message,
   };

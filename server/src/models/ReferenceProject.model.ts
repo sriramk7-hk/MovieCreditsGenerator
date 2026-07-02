@@ -69,7 +69,9 @@ export interface IReferenceProject {
   genre?: string;
   tags?: string[];
   embedding: number[];
-  structureBlueprint: IReferenceProjectBlueprint;
+  referenceType: 'blueprint' | 'ai-scene';
+  structureBlueprint?: IReferenceProjectBlueprint;  // present for 'blueprint' entries
+  htmlExample?: string;                              // present for 'ai-scene' entries
   isBuiltIn: boolean;
   createdAt?: Date;
   updatedAt?: Date;
@@ -79,13 +81,15 @@ export interface ReferenceProjectDocument extends IReferenceProject, Document {}
 
 const ReferenceProjectSchema = new Schema<ReferenceProjectDocument>(
   {
-    name:               { type: String, required: true },
-    description:        { type: String, required: true },
-    genre:              { type: String, index: true },
-    tags:               [String],
-    embedding:          { type: [Number], required: true },
-    structureBlueprint: { type: Schema.Types.Mixed, required: true },
-    isBuiltIn:          { type: Boolean, default: false },
+    name:              { type: String, required: true },
+    description:       { type: String, required: true },
+    genre:             { type: String, index: true },
+    tags:              [String],
+    embedding:         { type: [Number], required: true },
+    referenceType:     { type: String, enum: ['blueprint', 'ai-scene'], default: 'blueprint', index: true },
+    structureBlueprint:{ type: Schema.Types.Mixed },
+    htmlExample:       { type: String },
+    isBuiltIn:         { type: Boolean, default: false },
   },
   { timestamps: true },
 );

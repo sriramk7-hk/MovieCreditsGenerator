@@ -102,7 +102,12 @@ Style Blueprint Retrieval (RAG):
 - If the user's prompt is specifically about the video structure (sequences, render manifests), describe
   the blueprint's sequence pattern to them so they can configure it in the editor.
 - You may blend values from multiple retrieved blueprints to better match the user's request.
-- Skip retrieval for single-property changes (update_color / update_font / update_spacing / update_layout).`;
+- Skip retrieval for single-property changes (update_color / update_font / update_spacing / update_layout).
+
+AI Scene Generation:
+- Use generate_ai_html_scene when the user asks to create, regenerate, or describe a visual layout for an ai-html sequence.
+  Pass the sequenceId of the target ai-html sequence and a detailed prompt describing the visual style, mood, and effects.
+  The sequence must already exist in the timeline as type ai-html — if it doesn't, tell the user to add one first.`;
 
 function extractToolResults(messages: any[]): ToolResult[] {
   const results: ToolResult[] = [];

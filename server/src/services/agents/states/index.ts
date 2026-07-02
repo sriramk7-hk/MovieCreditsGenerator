@@ -147,7 +147,7 @@ export const FreeElementZSchema = z.object({
 
 export const VideoSequenceZSchema = z.object({
   id:                z.string(),
-  type:              z.enum(['card', 'opening-card', 'name-card', 'scroll', 'end-card']),
+  type:              z.enum(['card', 'opening-card', 'name-card', 'scroll', 'end-card', 'split-screen', 'ai-html']),
   durationInSeconds: z.number().min(0.5),
   targetEntryId:     z.string().optional(),
   label:             z.string().optional(),
@@ -157,6 +157,10 @@ export const VideoSequenceZSchema = z.object({
     animationType:   z.string().optional(),
     backgroundColor: z.string().optional(),
   }).default({}),
+  htmlConfig: z.object({
+    prompt: z.string().optional(),
+    html:   z.string(),
+  }).optional(),
 });
 
 export const VideoDeliverableZSchema = z.object({

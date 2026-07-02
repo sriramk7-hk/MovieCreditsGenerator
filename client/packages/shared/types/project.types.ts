@@ -1,6 +1,6 @@
 import { TemplateObject } from './template.types';
 
-export type SequenceType = 'card' | 'opening-card' | 'name-card' | 'scroll' | 'end-card' | 'split-screen';
+export type SequenceType = 'card' | 'opening-card' | 'name-card' | 'scroll' | 'end-card' | 'split-screen' | 'ai-html';
 
 export const FONT_WEIGHT = [100, 200, 300, 400, 500, 600, 700, 800, 900]
 
@@ -70,6 +70,17 @@ export interface ManifestItem {
   rowGroup?: string;         // adjacent items with matching rowGroup render side-by-side in one flex row
 }
 
+export interface SceneChatMessage {
+  role: 'user' | 'model';
+  text: string;
+}
+
+export interface AIHTMLConfig {
+  prompt?: string;
+  html: string;
+  chatHistory?: SceneChatMessage[];
+}
+
 export interface SplitScreenConfig {
   position: 'left' | 'right' | 'top' | 'bottom';
   brollRatio: number; // fraction of screen for b-roll panel, 0.2–0.8
@@ -85,6 +96,7 @@ export interface VideoSequence {
   isSelectiveScroll?: boolean;
   renderManifest?: ManifestItem[];
   splitScreenConfig?: SplitScreenConfig;
+  htmlConfig?: AIHTMLConfig;
 }
 
 // Standalone element placed freely, not tied to any credit entry.
