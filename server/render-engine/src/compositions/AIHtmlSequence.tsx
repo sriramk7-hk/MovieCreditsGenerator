@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useEffect } from 'react';
 import { AbsoluteFill, useCurrentFrame, useVideoConfig, delayRender, continueRender } from 'remotion';
-import type { VideoSequence } from '@shared/types/project.types';
+import type { AIHTMLConfig, ManifestItem } from '@shared/types/project.types';
 import type { Department } from '@shared/types/credit.types';
 import {
   serializeManifest,
@@ -11,7 +11,8 @@ import {
 } from '@shared/utils/aiSceneHtml';
 
 interface AIHtmlSequenceProps {
-  seg: VideoSequence;
+  htmlConfig?: AIHTMLConfig;
+  renderManifest?: ManifestItem[];
   departments: Department[];
 }
 
@@ -40,17 +41,17 @@ function buildSrcDoc(
   return injectIntoHead(withManifest, headContent);
 }
 
-export function AIHtmlSequence({ seg, departments }: AIHtmlSequenceProps) {
+export function AIHtmlSequence({ htmlConfig, renderManifest, departments }: AIHtmlSequenceProps) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const srcDoc = useMemo(() => {
-    const html = seg.htmlConfig?.html;
+    const html = htmlConfig?.html;
     if (!html) return null;
-    const manifestHtml = serializeManifest(seg.renderManifest ?? [], departments);
+    const manifestHtml = serializeManifest(renderManifest ?? [], departments);
     return buildSrcDoc(html, manifestHtml, frame, fps);
-  }, [seg.htmlConfig, seg.renderManifest, departments, frame, fps]);
+  }, [htmlConfig, renderManifest, departments, frame, fps]);
 
   // Tell Remotion to wait for the iframe to finish loading before screenshotting.
   // srcDoc with no external resources loads near-synchronously in Chromium,
@@ -73,7 +74,7 @@ export function AIHtmlSequence({ seg, departments }: AIHtmlSequenceProps) {
       <AbsoluteFill style={{ background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ color: 'rgba(168,85,247,0.7)', fontFamily: 'serif', fontSize: 32, textAlign: 'center' }}>
           AI Scene<br />
-          <span style={{ fontSize: 16, opacity: 0.5 }}>{seg.htmlConfig?.prompt ?? 'No prompt yet'}</span>
+          <span style={{ fontSize: 16, opacity: 0.5 }}>{htmlConfig?.prompt ?? 'No prompt yet'}</span>
         </div>
       </AbsoluteFill>
     );

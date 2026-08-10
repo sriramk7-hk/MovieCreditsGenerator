@@ -344,7 +344,7 @@ export function SequenceInspector() {
 
       {isAIScene ? (
         <AIScenePanel
-          seq={seq}
+          target={{ kind: 'sequence', id: seq.id, htmlConfig: seq.htmlConfig }}
           projectId={String(project?._id ?? project?.id ?? '')}
           videoId={String(activeVideoId ?? '')}
         />

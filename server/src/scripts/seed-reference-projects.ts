@@ -630,6 +630,111 @@ const BLUEPRINTS = [
     },
   },
 
+  // ─────────────────────────────────────────────────────────────────────────
+  // 9. South Indian Music Video Credits — cinematic layered backdrop
+  //    Textured mustard paper background, decorative blue border frame,
+  //    lotus-hand corner ornaments, top-center namaste emblem, mixed hero +
+  //    hero-multiscript rows in a Tamil + English roll.
+  // ─────────────────────────────────────────────────────────────────────────
+  {
+    name: 'South Indian Music Video Credits',
+    description: 'Vintage mustard paper backdrop with decorative blue border and lotus corner ornaments. Mixes big hero rows, multi-script Tamil + English hero rows, and dense three-column classic sections. Buttery cinema easing with edge fade — inspired by South Indian film music-video end credits.',
+    genre: 'music-video-vintage',
+    tags: ['music-video', 'south-indian', 'tamil', 'multi-script', 'vintage', 'textured', 'ornamental', 'hero-rows', 'cinematic'],
+    structureBlueprint: {
+      templateModifications: {
+        colors: {
+          background: '#D9B94A',
+          entryName: '#1A1A1A',
+          characterName: '#3A2E1F',
+          roleTitle: '#3A2E1F',
+          departmentHeader: '#1F1A0F',
+        },
+        fonts: {
+          departmentHeader: { fontFamily: 'Playfair Display', fontWeight: 700, fontSize: 56, textTransform: 'uppercase', letterSpacing: 4 },
+          roleTitle:        { fontFamily: 'EB Garamond', fontWeight: 500, fontSize: 34, letterSpacing: 2 },
+          entryName:        { fontFamily: 'Playfair Display', fontWeight: 800, fontSize: 46 },
+          characterName:    { fontFamily: 'EB Garamond', fontWeight: 400, fontSize: 30, fontStyle: 'italic' },
+          scriptFonts: ['ta'],
+        },
+        spacing: { lineHeight: 56, departmentGap: 90, roleGap: 44, entryGap: 14, titleEntryGap: 20, topPadding: 1080, bottomPadding: 1080 },
+        layout: { columns: 3, scrollSpeed: 55, fps: 30, roleTitlePosition: 'top', resolution: { width: 1920, height: 1080 } },
+        backdrop: {
+          imageUrl: 'https://images.unsplash.com/photo-1519972064555-542444e71b54?w=1920&auto=format&fit=crop',
+          opacity: 1,
+          blendMode: 'normal',
+        },
+        borderOverlay: {
+          imageUrl: 'https://raw.githubusercontent.com/anthropics/anthropic-cookbook/main/.github/images/decorative-frame.png',
+          opacity: 0.95,
+          inset: 0,
+        },
+        ornaments: [
+          {
+            id: 'orn-lotus-bl',
+            imageUrl: 'https://raw.githubusercontent.com/anthropics/anthropic-cookbook/main/.github/images/lotus-hand.png',
+            position: 'bottom-left',
+            size: { w: 220 },
+            opacity: 1,
+            animation: 'sway',
+            animationSpeed: 6,
+            zLayer: 'above-border',
+          },
+          {
+            id: 'orn-lotus-br',
+            imageUrl: 'https://raw.githubusercontent.com/anthropics/anthropic-cookbook/main/.github/images/lotus-hand.png',
+            position: 'bottom-right',
+            size: { w: 220 },
+            opacity: 1,
+            animation: 'sway',
+            animationSpeed: 6,
+            zLayer: 'above-border',
+          },
+          {
+            id: 'orn-namaste',
+            imageUrl: 'https://raw.githubusercontent.com/anthropics/anthropic-cookbook/main/.github/images/namaste-circle.png',
+            position: 'top-center',
+            size: { w: 96 },
+            opacity: 0.9,
+            animation: 'fade-in',
+            animationSpeed: 1.5,
+            zLayer: 'above-border',
+          },
+        ],
+        motion: {
+          easing: 'cinema',
+          easeInSec: 1.6,
+          easeOutSec: 1.6,
+          edgeFadePercent: 10,
+          motionBlur: true,
+          motionBlurThresholdPps: 90,
+          motionBlurStrength: 0.05,
+        },
+      },
+      sequences: [
+        {
+          id: 'bp-svy-scroll',
+          type: 'scroll',
+          label: 'Layered Music Video Credits',
+          durationInSeconds: 60,
+          isSelectiveScroll: true,
+          renderManifest: [
+            // Hero: single big role
+            { targetId: '', itemType: 'role', order: 0, rowVariant: 'hero' },
+            // Hero-multiscript: English + Tamil label + name
+            { targetId: '', itemType: 'role', order: 1, rowVariant: 'hero-multiscript', scriptLabels: [{ language: 'ta', label: 'ஒளிப்பதிவாளர்' }] },
+            // Dense 3-column sections
+            { targetId: '', itemType: 'role', order: 2 },
+            { targetId: '', itemType: 'role', order: 3 },
+            { targetId: '', itemType: 'role', order: 4 },
+          ],
+        },
+      ],
+      freeElements: [ copyright('bp-svy-copyright', '#3A2E1F', 'EB Garamond') ],
+      layerOrder: ['sequences', 'bp-svy-copyright'],
+    },
+  },
+
 ];
 
 async function seed() {

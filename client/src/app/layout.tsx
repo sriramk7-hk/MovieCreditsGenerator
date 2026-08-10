@@ -20,6 +20,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning className={cn("font-sans", fontVariables)}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {/* Multi-script fonts used by HeroMultiscriptRow + templates opting into scriptFonts.
+            Loaded here (not via globals.css @import) so Tailwind v4's PostCSS pipeline
+            doesn't push the @import below other rules and break CSS spec order. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;500;700&family=Noto+Sans+Telugu:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+Arabic:wght@400;500;700&display=swap"
+        />
       </head>
       <body>
         {children}

@@ -185,12 +185,49 @@ export function FreeElementLayer({
               >
                 {el.text ?? 'Text'}
               </div>
+            ) : el.type === 'ai-html' ? (
+              el.htmlConfig?.html ? (
+                <iframe
+                  draggable={false}
+                  srcDoc={el.htmlConfig.html}
+                  sandbox="allow-scripts"
+                  style={{
+                    display: 'block',
+                    width: width ?? 1920, height: height ?? 1080,
+                    border: 'none', background: 'transparent',
+                    pointerEvents: 'none',
+                  }}
+                  title="AI Scene overlay"
+                />
+              ) : (
+                <div
+                  draggable={false}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    width: width ?? 1920, height: height ?? 1080,
+                    background: 'rgba(30,10,50,0.35)',
+                    border: '1px dashed rgba(192,132,252,0.5)',
+                    color: 'rgba(216,180,254,0.9)',
+                    fontFamily: 'serif', fontSize: 20, textAlign: 'center',
+                    boxSizing: 'border-box', padding: 12,
+                  }}
+                >
+                  AI Scene overlay<br />
+                  <span style={{ fontSize: 12, opacity: 0.6 }}>
+                    {el.htmlConfig?.prompt || 'No prompt yet — open inspector to generate.'}
+                  </span>
+                </div>
+              )
             ) : el.type === 'animation' ? (
-              <img src={el.url ?? ''} alt="" draggable={false}
-                style={{ display: 'block', width, height, animation: buildFreeElAnimation(el) }} />
+              el.url ? (
+                <img src={el.url} alt="" draggable={false}
+                  style={{ display: 'block', width, height, animation: buildFreeElAnimation(el) }} />
+              ) : null
             ) : (
-              <img src={el.url ?? ''} alt="" draggable={false}
-                style={{ display: 'block', width, height, maxWidth: width ?? 200, maxHeight: height ?? 200, objectFit: (el.objectFit ?? 'contain') as React.CSSProperties['objectFit'], borderRadius: el.borderRadius ?? 0, opacity: el.opacity ?? 1 }} />
+              el.url ? (
+                <img src={el.url} alt="" draggable={false}
+                  style={{ display: 'block', width, height, maxWidth: width ?? 200, maxHeight: height ?? 200, objectFit: (el.objectFit ?? 'contain') as React.CSSProperties['objectFit'], borderRadius: el.borderRadius ?? 0, opacity: el.opacity ?? 1 }} />
+              ) : null
             )}
 
             {isSelected && (

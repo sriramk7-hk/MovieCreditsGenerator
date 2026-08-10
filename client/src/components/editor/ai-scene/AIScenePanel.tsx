@@ -1,9 +1,19 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import type { VideoSequence } from '@shared/types/project.types';
+import type { AIHTMLConfig } from '@shared/types/project.types';
 import { useProjectStore } from '../../../store/projectStore';
 import { useAISceneGeneration } from './useAISceneGeneration';
+
+function formatRelativeTime(ts: number): string {
+  const diffMs = Date.now() - ts;
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.floor(diffHr / 24)}d ago`;
+}
 
 const PRESET_PROMPTS = [
   'Drifting starfield title in gold serif lettering',
@@ -40,27 +50,28 @@ const inputStyle: React.CSSProperties = {
 };
 
 interface AIScenePanelProps {
-  seq: VideoSequence;
+  target: { id: string; kind: 'sequence' | 'overlay'; htmlConfig?: AIHTMLConfig };
   projectId: string;
   videoId: string;
 }
 
-export function AIScenePanel({ seq, projectId, videoId }: AIScenePanelProps) {
-  const { updateSequence } = useProjectStore();
+export function AIScenePanel({ target, projectId, videoId }: AIScenePanelProps) {
+  const { updateSequence, updateFreeElement } = useProjectStore();
   const { isGenerating, error, generate, isRefining, refineError, refine } = useAISceneGeneration();
 
-  const [prompt, setPrompt] = useState(seq.htmlConfig?.prompt ?? '');
+  const [prompt, setPrompt] = useState(target.htmlConfig?.prompt ?? '');
   const [refineInput, setRefineInput] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
-  // Sync prompt when a different ai-html sequence is selected
+  // Sync prompt when a different ai-html target is selected
   useEffect(() => {
-    setPrompt(seq.htmlConfig?.prompt ?? '');
+    setPrompt(target.htmlConfig?.prompt ?? '');
     setRefineInput('');
-  }, [seq.id]);
+  }, [target.id, target.kind]);
 
   // Auto-scroll chat to bottom when history grows
-  const chatHistory = seq.htmlConfig?.chatHistory ?? [];
+  const chatHistory = target.htmlConfig?.chatHistory ?? [];
   useEffect(() => {
     if (chatScrollRef.current) {
       chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
@@ -68,7 +79,9 @@ export function AIScenePanel({ seq, projectId, videoId }: AIScenePanelProps) {
   }, [chatHistory.length, isRefining]);
 
   function persistPrompt(value: string) {
-    updateSequence(seq.id, { htmlConfig: { ...(seq.htmlConfig ?? { html: '' }), prompt: value } });
+    const next = { ...(target.htmlConfig ?? { html: '' }), prompt: value };
+    if (target.kind === 'sequence') updateSequence(target.id, { htmlConfig: next });
+    else updateFreeElement(target.id, { htmlConfig: next });
   }
 
   function applyPreset(preset: string) {
@@ -80,17 +93,28 @@ export function AIScenePanel({ seq, projectId, videoId }: AIScenePanelProps) {
     const trimmed = prompt.trim();
     if (!trimmed) return;
     persistPrompt(trimmed);
-    await generate({ projectId, videoId, sequenceId: seq.id, prompt: trimmed });
+    await generate({ projectId, videoId, target: { kind: target.kind, id: target.id }, prompt: trimmed });
   }
 
   async function handleRefine() {
     const msg = refineInput.trim();
     if (!msg || isRefining) return;
     setRefineInput('');
-    await refine({ projectId, videoId, sequenceId: seq.id, message: msg });
+    await refine({ projectId, videoId, target: { kind: target.kind, id: target.id }, message: msg });
   }
 
-  const hasHtml = !!(seq.htmlConfig?.html);
+  const hasHtml = !!(target.htmlConfig?.html);
+  const history = target.htmlConfig?.history ?? [];
+
+  function restoreVersion(entry: { html: string; prompt?: string; timestamp: number }) {
+    const next: AIHTMLConfig = {
+      ...(target.htmlConfig ?? { html: '' }),
+      html: entry.html,
+      prompt: entry.prompt ?? target.htmlConfig?.prompt,
+    };
+    if (target.kind === 'sequence') updateSequence(target.id, { htmlConfig: next });
+    else updateFreeElement(target.id, { htmlConfig: next });
+  }
 
   return (
     <>
@@ -280,6 +304,57 @@ export function AIScenePanel({ seq, projectId, videoId }: AIScenePanelProps) {
             <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>–</span>
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Not yet generated</span>
           </div>
+        </div>
+      )}
+
+      {/* Version history */}
+      {history.length > 0 && (
+        <div style={{ ...sectionStyle, borderBottom: 'none', gap: 6 }}>
+          <button
+            onClick={() => setShowHistory(h => !h)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6, background: 'none',
+              border: 'none', cursor: 'pointer', padding: 0,
+            }}
+          >
+            <span style={labelStyle}>Version History</span>
+            <span style={{ fontSize: 9, color: 'var(--text-muted)', background: 'rgba(255,255,255,0.07)', padding: '1px 5px', borderRadius: 8 }}>{history.length}</span>
+            <span style={{ fontSize: 9, color: 'var(--text-muted)', marginLeft: 'auto' }}>{showHistory ? '▲' : '▼'}</span>
+          </button>
+
+          {showHistory && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
+              {history.map((entry, i) => (
+                <div
+                  key={i}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6,
+                    padding: '5px 8px', borderRadius: 6,
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ fontSize: 10, color: 'var(--text-primary)', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {entry.prompt ?? 'Scene'}
+                    </span>
+                    <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>{formatRelativeTime(entry.timestamp)}</span>
+                  </div>
+                  <button
+                    onClick={() => restoreVersion(entry)}
+                    style={{
+                      fontSize: 9, padding: '3px 7px', borderRadius: 4, cursor: 'pointer',
+                      border: '1px solid rgba(168,85,247,0.35)',
+                      background: 'rgba(168,85,247,0.1)', color: 'rgba(192,132,252,0.9)',
+                      whiteSpace: 'nowrap', flexShrink: 0,
+                    }}
+                  >
+                    Restore
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </>

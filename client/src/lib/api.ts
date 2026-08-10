@@ -98,6 +98,8 @@ export const api = {
     create: (body: { projectName: string; creditId: string }) => request<{ data: unknown }>('/projects', { method: 'POST', body: JSON.stringify(body) }),
     rename: (projectId: string, projectName: string) =>
       request<{ project: unknown }>(`/projects/${projectId}`, { method: 'PATCH', body: JSON.stringify({ projectName }) }),
+    updateProject: (projectId: string, body: { projectName?: string; directorBrief?: string }) =>
+      request<{ project: unknown }>(`/projects/${projectId}`, { method: 'PATCH', body: JSON.stringify(body) }),
     addVideo: (projectId: string, body: { videoName: string; baseTemplateId: string }) => request<{ project: unknown }>(`/projects/${projectId}/videos`, { method: 'POST', body: JSON.stringify(body) }),
     updateVideo: (projectId: string, videoId: string, body: Record<string, unknown>) => request<{ data: unknown }>(`/projects/${projectId}/videos/${videoId}`, { method: 'PUT', body: JSON.stringify(body) }),
   },

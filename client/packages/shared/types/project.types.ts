@@ -1,4 +1,17 @@
-import { TemplateObject } from './template.types';
+import { TemplateObject, BackdropSpec, BorderOverlaySpec, OrnamentSpec, ScriptLanguage } from './template.types';
+
+export type ManifestRowVariant = 'dense' | 'hero' | 'hero-multiscript';
+
+export interface ScriptLabel {
+  language: ScriptLanguage | string;   // script code; unknown codes fall through the CSS stack
+  label: string;
+}
+
+export interface ManifestItemOrnament {
+  top?: string;        // asset URL rendered above the row (e.g. small decorative flourish)
+  bottom?: string;     // asset URL rendered below the row
+  divider?: string;    // asset URL used as ornamental divider between label and name
+}
 
 export type SequenceType = 'card' | 'opening-card' | 'name-card' | 'scroll' | 'end-card' | 'split-screen' | 'ai-html';
 
@@ -52,6 +65,11 @@ export interface SequenceCardStyle {
   animationDurationSec?: number;
   textElements?: CardTextElement[];
   freeElements?: FreeElement[];
+  // Per-sequence overrides for the layered backdrop system. When set, they
+  // override the template-level values for that sequence only.
+  backdrop?: BackdropSpec;
+  borderOverlay?: BorderOverlaySpec;
+  ornaments?: OrnamentSpec[];
 }
 
 export interface ManifestItem {
@@ -68,6 +86,13 @@ export interface ManifestItem {
   imageBorderRadius?: number;
   imageOpacity?: number;
   rowGroup?: string;         // adjacent items with matching rowGroup render side-by-side in one flex row
+  // ── Cinematic hero-row extensions ────────────────────────────────────────────
+  // 'dense'  → existing multi-column classic layout (default)
+  // 'hero'   → single centered role, big display type, ornamental divider
+  // 'hero-multiscript' → hero + additional script labels above the name
+  rowVariant?: ManifestRowVariant;
+  scriptLabels?: ScriptLabel[];
+  ornament?: ManifestItemOrnament;
 }
 
 export interface SceneChatMessage {
@@ -75,10 +100,17 @@ export interface SceneChatMessage {
   text: string;
 }
 
+export interface AISceneHistoryEntry {
+  html: string;
+  prompt?: string;
+  timestamp: number;
+}
+
 export interface AIHTMLConfig {
   prompt?: string;
   html: string;
   chatHistory?: SceneChatMessage[];
+  history?: AISceneHistoryEntry[];
 }
 
 export interface SplitScreenConfig {
@@ -90,6 +122,10 @@ export interface VideoSequence {
   id: string;
   type: SequenceType;
   durationInSeconds: number;
+  // Absolute start time in seconds within the video timeline.
+  // When absent (legacy data), sequences fall back to sequential placement
+  // — normalized to explicit values on load via `normalizeVideoTimeline`.
+  startTime?: number;
   targetEntryId?: string;   // name-card only: CreditEntry._id
   label?: string;
   sequenceOverrides?: SequenceCardStyle;
@@ -102,12 +138,19 @@ export interface VideoSequence {
 // Standalone element placed freely, not tied to any credit entry.
 // fixed=false (default): positioned within scroll content, travels with credits.
 // fixed=true: pinned to the canvas frame, stays still while credits scroll behind it.
+//
+// type='ai-html' turns this element into a fullscreen AI HTML overlay driven
+// by `htmlConfig`. Overlays default to full-canvas (1920×1080) and `fixed=true`
+// when created; users can still resize/reposition to make a smaller overlay.
 export interface FreeElement {
   id: string;
-  type: 'image' | 'animation' | 'text';
-  url?: string;          // required for image/animation; absent for text
+  // 'backdrop' — fullscreen background image layer (ignores x/y/w/h)
+  // 'border'   — fullscreen decorative frame layer (uses inset for padding)
+  type: 'image' | 'animation' | 'text' | 'ai-html' | 'backdrop' | 'border';
+  url?: string;          // required for image/animation/backdrop/border; absent for text/ai-html
   text?: string;         // for text type
   fontConfig?: FontConfig; // typography for text type
+  htmlConfig?: AIHTMLConfig; // for type='ai-html'
   x: number;            // px from left of 1920px canvas
   y: number;            // px from top (scroll content when relative; canvas when fixed)
   width?: number;
@@ -119,6 +162,10 @@ export interface FreeElement {
   objectFit?: 'contain' | 'cover' | 'fill' | 'none';
   borderRadius?: number;
   opacity?: number;
+  // CSS blend mode — applies to backdrop/border/image types.
+  blendMode?: 'normal' | 'multiply' | 'overlay' | 'soft-light' | 'screen';
+  // Border-type only: px inset from canvas edges (default 0).
+  inset?: number;
   // Timeline timing — if not set, element is visible throughout the whole video
   startTime?: number;
   durationInSeconds?: number;
@@ -173,9 +220,15 @@ export interface VideoDeliverable {
   roleOverrides?: ElementOverride[];
   entryOverrides?: ElementOverride[];
   freeElements?: FreeElement[];
-  // Stacking order: free element IDs plus the literal 'sequences'. Index 0 = top (highest z-index).
-  // Default when absent: ['sequences', ...freeElementIds] — sequences on top, elements below.
-  layerOrder?: string[];
+  // Unified stacking order: an array of ROWS. Each inner array holds all item IDs
+  // (sequences and/or free-element/overlay IDs) that share ONE layer/row. Row order
+  // controls z-index: index 0 = top of stack. Items within the same row share the
+  // same z (they should not temporally overlap; the editor enforces this on drop).
+  //
+  // Legacy tolerance (`normalizeVideoTimeline` handles the conversion on read):
+  //   - Flat `string[]` (previous shape) → each id wrapped as its own row `[[id]]`.
+  //   - The literal 'sequences' marker in legacy flat data → expanded into per-sequence rows.
+  layerOrder?: string[][];
   sequences?: VideoSequence[];
   renderStatus: 'pending' | 'rendering' | 'completed' | 'failed' | 'archived';
   currentJobId?: string;

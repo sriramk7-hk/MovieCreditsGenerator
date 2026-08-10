@@ -129,10 +129,22 @@ export const ElementOverrideZSchema = z.object({
   overrides: StyleOverrideZSchema,
 });
 
+export const AIHTMLConfigZSchema = z.object({
+  prompt:      z.string().optional(),
+  html:        z.string().default(''),
+  chatHistory: z.array(z.object({
+    role: z.enum(['user', 'model']),
+    text: z.string(),
+  })).optional(),
+});
+
 export const FreeElementZSchema = z.object({
   id:                z.string(),
-  type:              z.enum(['image', 'animation']).default('image'),
-  url:               z.string(),
+  type:              z.enum(['image', 'animation', 'text', 'ai-html']).default('image'),
+  url:               z.string().optional(),
+  text:              z.string().optional(),
+  fontConfig:        z.record(z.unknown()).optional(),
+  htmlConfig:        AIHTMLConfigZSchema.optional(),
   x:                 z.number().default(0),
   y:                 z.number().default(0),
   width:             z.number().optional(),
@@ -141,6 +153,9 @@ export const FreeElementZSchema = z.object({
   animationType:     z.enum(['none', 'rotate', 'pulse', 'fade-in']).default('none'),
   speed:             z.number().default(45),
   iteration:         z.string().default('infinite'),
+  objectFit:         z.enum(['contain', 'cover', 'fill', 'none']).optional(),
+  borderRadius:      z.number().optional(),
+  opacity:           z.number().optional(),
   startTime:         z.number().optional(),
   durationInSeconds: z.number().optional(),
 });
@@ -149,6 +164,7 @@ export const VideoSequenceZSchema = z.object({
   id:                z.string(),
   type:              z.enum(['card', 'opening-card', 'name-card', 'scroll', 'end-card', 'split-screen', 'ai-html']),
   durationInSeconds: z.number().min(0.5),
+  startTime:         z.number().optional(),
   targetEntryId:     z.string().optional(),
   label:             z.string().optional(),
   sequenceOverrides: z.object({
@@ -157,10 +173,7 @@ export const VideoSequenceZSchema = z.object({
     animationType:   z.string().optional(),
     backgroundColor: z.string().optional(),
   }).default({}),
-  htmlConfig: z.object({
-    prompt: z.string().optional(),
-    html:   z.string(),
-  }).optional(),
+  htmlConfig: AIHTMLConfigZSchema.optional(),
 });
 
 export const VideoDeliverableZSchema = z.object({
@@ -174,7 +187,9 @@ export const VideoDeliverableZSchema = z.object({
   entryOverrides:        z.array(ElementOverrideZSchema).default([]),
   freeElements:          z.array(FreeElementZSchema).default([]),
   sequences:             z.array(VideoSequenceZSchema).default([]),
-  layerOrder:            z.array(z.string()).default([]),
+  // Accept both nested rows (new) and legacy flat string[] for backward compatibility.
+  // The normalizer promotes legacy shape into nested rows on load.
+  layerOrder:            z.union([z.array(z.array(z.string())), z.array(z.string())]).default([]),
   renderStatus:          z.enum(['pending', 'rendering', 'completed', 'failed']).default('pending'),
   exportUrl:             z.string().optional(),
 });

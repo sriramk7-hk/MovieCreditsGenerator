@@ -20,6 +20,7 @@ import { CreditModel, TemplateModel, ProjectModel } from '../models';
 import { RenderChunkJobData, RenderAssembleJobData, JobStatus, RenderJobData } from '../types/job.types';
 import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
+import { normalizeVideoTimeline } from '@shared/utils/timelineNormalize';
 import { calculateLayout, calculateSequenceLayout } from '../services/layout.service';
 
 import { bundle } from '@remotion/bundler';
@@ -96,6 +97,10 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     const video = (project.videos as any).id(videoId);
     if (!video) throw new Error(`Video ${videoId} not found`);
 
+    // Ensure sequences have explicit startTime and layerOrder is fully expanded.
+    // This runs on a Mongoose subdocument in memory — mutations here don't persist.
+    normalizeVideoTimeline(video as any);
+
     const credit = project.creditId as any;
 
     // 2. Resolve Template with Style Precedence:
@@ -113,7 +118,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     // 4. Calculate Layout (sequence mode or legacy single-composition mode)
     const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
     const layout = hasSequences
-      ? calculateSequenceLayout(video.sequences, template.layout.fps)
+      ? calculateSequenceLayout(video.sequences, template.layout.fps, video.freeElements)
       : calculateLayout(
           credit.toObject() as any,
           template,

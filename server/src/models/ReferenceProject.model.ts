@@ -60,7 +60,9 @@ export interface IReferenceProjectBlueprint {
     startTime?: number;
     durationInSeconds?: number;
   }>;
-  layerOrder?: string[];
+  // Nested rows (string[][]) — see VideoDeliverable.layerOrder.
+  // Legacy flat string[] is accepted at read time via normalizeVideoTimeline.
+  layerOrder?: string[][] | string[];
 }
 
 export interface IReferenceProject {

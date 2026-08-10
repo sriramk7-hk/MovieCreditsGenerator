@@ -599,14 +599,17 @@ export function buildDirectorTools(ctx: ActionContext) {
     makeTool({
       name: 'generate_ai_html_scene',
       description:
-        'Generate a fully AI-authored HTML/CSS layout for an ai-html sequence. ' +
+        'Generate a fully AI-authored HTML/CSS layout for an AI scene. ' +
         'Use when the user asks to "create an AI scene", "generate a visual layout", "make it cinematic", ' +
-        'or describes a visual effect for a specific sequence (e.g. "drifting starfield", "neon glow title"). ' +
-        'The sequence must already exist as type ai-html in the timeline.',
+        'or describes a visual effect (e.g. "drifting starfield", "neon glow title"). ' +
+        'targetKind chooses whether the AI scene lives in the sequential timeline (sequence) or as ' +
+        'a free-floating overlay (overlay). For overlays, the free element must already exist with type=ai-html.',
       schema: z.object({
-        sequenceId:       z.string().describe('ID of the target ai-html sequence'),
+        targetKind:       z.enum(['sequence', 'overlay']).optional().describe('Where the AI scene lives. Default: sequence'),
+        sequenceId:       z.string().optional().describe('ID of the target ai-html sequence (required when targetKind=sequence)'),
+        overlayId:        z.string().optional().describe('ID of the target ai-html free element overlay (required when targetKind=overlay)'),
         prompt:           z.string().describe('Scene description — style, mood, visual effect, color palette'),
-        durationInSeconds: z.number().optional().describe('Optional duration override for the sequence'),
+        durationInSeconds: z.number().optional().describe('Optional duration override for the target'),
       }),
       handler: handleGenerateAIHtmlScene,
       ctx,

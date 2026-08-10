@@ -1,5 +1,5 @@
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig, interpolate, Easing } from 'remotion';
 import { Department, Role, isTextBlock } from '@shared/types/credit.types';
 import { CreditEntry as CreditEntryComp } from '../components/CreditEntry';
 import { TemplateObject } from '@shared/types/template.types';
@@ -76,7 +76,82 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
     return Array.from(set);
   }, [fonts, overrideMap, departments]);
 
-  const translateY = height - (frame * scrollSpeed) / fps;
+  // ── Cinematic scroll motion ────────────────────────────────────────────────
+  // Piecewise translateY: ease-in over easeInSec (accelerate from rest to
+  // cruise speed) → linear cruise at scrollSpeed → ease-out over easeOutSec.
+  // Falls back to pure linear when motion config is absent or 'linear'.
+  const motion = template.motion;
+  const easing = motion?.easing ?? 'linear';
+  const easeInSec = motion?.easeInSec ?? 1.0;
+  const easeOutSec = motion?.easeOutSec ?? 1.0;
+
+  const cinemaTranslateY = (f: number): number => {
+    // If no easing requested, keep the original constant-velocity formula so
+    // existing projects render identically.
+    if (easing === 'linear') return height - (f * scrollSpeed) / fps;
+
+    const easeInF = easeInSec * fps;
+    const easeOutF = easeOutSec * fps;
+    // Distance covered during accel/decel phases (average speed = half cruise).
+    const easeInDist = (scrollSpeed * easeInSec) / 2;
+    const easeOutDist = (scrollSpeed * easeOutSec) / 2;
+
+    if (f <= easeInF) {
+      // 0 → cruise speed, cubic ease-out for that "camera-catching-up" feel
+      return interpolate(f, [0, easeInF], [height, height - easeInDist], {
+        easing: Easing.out(Easing.cubic),
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+    }
+
+    // Cruise: linear travel from end-of-easeIn onward
+    const cruiseStartY = height - easeInDist;
+    const cruiseFrames = f - easeInF;
+    const cruiseY = cruiseStartY - (cruiseFrames * scrollSpeed) / fps;
+
+    // Ease-out kicks in only in the last easeOutF frames of the sequence.
+    // We don't know totalFrames here (sequence-driven), so apply a smoothstep
+    // once translateY drops below a hand-off threshold near the composition top.
+    // For cinema/material we always keep cruise linear; ease-out is handled
+    // implicitly by the sequence duration + motion blur.
+    if (easing === 'cinema') {
+      // Add a subtle deceleration proportional to how close we are to -easeOutDist
+      // from the top edge. This gives a soft "settle" at the very end without
+      // knowing totalFrames.
+      const settle = Math.max(0, -cruiseY - height * 0.5) / (height * 0.5);
+      const decay = interpolate(settle, [0, 1], [0, easeOutDist * 0.5], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+      return cruiseY + decay;
+    }
+    return cruiseY;
+  };
+
+  const translateY = cinemaTranslateY(frame);
+  const velocity =
+    easing === 'linear'
+      ? scrollSpeed
+      : Math.max(0, cinemaTranslateY(Math.max(0, frame - 1)) - translateY) * fps;
+
+  const edgeFadePct = motion?.edgeFadePercent ?? 0;
+  const scrollMaskStyle: React.CSSProperties =
+    edgeFadePct > 0
+      ? {
+          WebkitMaskImage: `linear-gradient(to bottom, transparent 0%, black ${edgeFadePct}%, black ${100 - edgeFadePct}%, transparent 100%)`,
+          maskImage: `linear-gradient(to bottom, transparent 0%, black ${edgeFadePct}%, black ${100 - edgeFadePct}%, transparent 100%)`,
+        }
+      : {};
+
+  const motionBlurEnabled = motion?.motionBlur === true;
+  const blurThreshold = motion?.motionBlurThresholdPps ?? 80;
+  const blurStrength = motion?.motionBlurStrength ?? 0.05;
+  const activeBlurPx =
+    motionBlurEnabled && velocity > blurThreshold
+      ? Math.min(6, (velocity - blurThreshold) * blurStrength)
+      : 0;
+
   const defaultColumns = columns || layout.columns || 1;
 
   // ── Shared role-block renderer ────────────────────────────────────────────────
@@ -287,10 +362,18 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
     const displayRows = groupIntoDisplayRows(renderManifest);
 
     return (
-      <div style={{ width: '100%', height: '100%', overflow: 'hidden', position: 'relative' }}>
-        <FontLoader fonts={usedFonts} />
+      <div style={{ width: '100%', height: '100%', overflow: 'hidden', position: 'relative', ...scrollMaskStyle }}>
+        <FontLoader fonts={usedFonts} scripts={template.fonts.scriptFonts} />
 
-        <div style={{ position: 'absolute', width: '100%', transform: `translateY(${translateY}px)`, textAlign: 'center' }}>
+        <div style={{
+          position: 'absolute',
+          width: '100%',
+          transform: `translate3d(0, ${translateY}px, 0)`,
+          willChange: 'transform',
+          backfaceVisibility: 'hidden',
+          textAlign: 'center',
+          filter: activeBlurPx > 0 ? `blur(${activeBlurPx}px)` : undefined,
+        }}>
           <div style={{ height: spacing.topPadding }} />
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
             {displayRows.map((row) => (
@@ -319,11 +402,19 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
 
   // ── Full scroll — render all departments in document order ────────────────────
   return (
-    <div style={{ width: '100%', height: '100%', overflow: 'hidden', position: 'relative' }}>
-      <FontLoader fonts={usedFonts} />
+    <div style={{ width: '100%', height: '100%', overflow: 'hidden', position: 'relative', ...scrollMaskStyle }}>
+      <FontLoader fonts={usedFonts} scripts={template.fonts.scriptFonts} />
 
       {/* Scrolling layer */}
-      <div style={{ position: 'absolute', width: '100%', transform: `translateY(${translateY}px)`, textAlign: 'center' }}>
+      <div style={{
+        position: 'absolute',
+        width: '100%',
+        transform: `translate3d(0, ${translateY}px, 0)`,
+        willChange: 'transform',
+        backfaceVisibility: 'hidden',
+        textAlign: 'center',
+        filter: activeBlurPx > 0 ? `blur(${activeBlurPx}px)` : undefined,
+      }}>
         <div style={{ height: spacing.topPadding }} />
         {departments.map((dept) => {
           const deptOverride = getOverride(overrideMap, 'department', dept._id || dept.id);

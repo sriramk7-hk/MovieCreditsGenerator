@@ -16,6 +16,59 @@ const FontConfigSchema = new Schema(
 
 FontConfigSchema.add(DefaultFontConfigSchema)
 
+const BackdropSchema = new Schema(
+  {
+    imageUrl: String,
+    blendMode: { type: String, enum: ['normal', 'multiply', 'overlay', 'soft-light', 'screen'] },
+    opacity: Number,
+  },
+  { _id: false }
+);
+
+const BorderOverlaySchema = new Schema(
+  {
+    imageUrl: { type: String, required: true },
+    opacity: Number,
+    inset: Number,
+  },
+  { _id: false }
+);
+
+const OrnamentPositionSchema = new Schema(
+  { x: Number, y: Number },
+  { _id: false }
+);
+
+const OrnamentSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    imageUrl: { type: String, required: true },
+    // position is either a keyword string OR an {x,y} object; Mongoose Mixed keeps both shapes.
+    position: { type: Schema.Types.Mixed, required: true },
+    size: { w: Number, h: Number },
+    opacity: Number,
+    animation: { type: String, enum: ['none', 'pulse', 'sway', 'fade-in'] },
+    animationSpeed: Number,
+    zLayer: { type: String, enum: ['behind-content', 'above-content', 'above-border'] },
+    offsetX: Number,
+    offsetY: Number,
+  },
+  { _id: false }
+);
+
+const MotionConfigSchema = new Schema(
+  {
+    easing: { type: String, enum: ['linear', 'material', 'cinema'] },
+    easeInSec: Number,
+    easeOutSec: Number,
+    edgeFadePercent: Number,
+    motionBlur: Boolean,
+    motionBlurThresholdPps: Number,
+    motionBlurStrength: Number,
+  },
+  { _id: false }
+);
+
 const TemplateModelSchema = new Schema(
   {
     userId: { type: String, index: true },
@@ -27,6 +80,7 @@ const TemplateModelSchema = new Schema(
       roleTitle: FontConfigSchema,
       entryName: FontConfigSchema,
       characterName: FontConfigSchema,
+      scriptFonts: [{ type: String, enum: ['ta', 'te', 'hi', 'jp', 'kr', 'zh', 'ar'] }],
     },
     colors: {
       background: { type: String, required: true },
@@ -66,6 +120,10 @@ const TemplateModelSchema = new Schema(
       marginTop: Number,
       marginBottom: Number,
     },
+    backdrop: BackdropSchema,
+    borderOverlay: BorderOverlaySchema,
+    ornaments: [OrnamentSchema],
+    motion: MotionConfigSchema,
     isBuiltIn: { type: Boolean, default: false },
   },
   { timestamps: true }

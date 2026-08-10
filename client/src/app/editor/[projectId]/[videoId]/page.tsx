@@ -33,7 +33,13 @@ export default function ScopedEditorPage() {
   const videoId = params?.videoId as string;
 
   const { schema, setSchema, isDirty: isCreditsDirty, markClean: markCreditsClean, selectedItem } = useCreditsStore();
-  const { project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean, selectedFreeElementId, selectedSequenceId } = useProjectStore();
+  const {
+    project, setProject, setActiveVideoId, activeVideoId, isDirty, markClean,
+    selectedFreeElementId, selectedSequenceId,
+    removeFreeElement, updateFreeElement, duplicateFreeElement,
+    removeSequence, duplicateSequence,
+    undo, redo,
+  } = useProjectStore();
 
   const rightPanelScrollRef = useRef<HTMLDivElement>(null);
 
@@ -42,6 +48,7 @@ export default function ScopedEditorPage() {
   }, [selectedFreeElementId, selectedItem, selectedSequenceId]);
   const { template, setTemplate, setAvailableTemplates } = useTemplateStore();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const handleSaveRef = useRef<(() => void) | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -60,6 +67,7 @@ export default function ScopedEditorPage() {
   // Compute the current custom template for THIS video
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
   const sequences = activeVideo?.sequences ?? [];
+  const freeElements = activeVideo?.freeElements ?? [];
 
   // Create a merged template for the preview and layout engine
   const mergedTemplate = useMergedTemplate(template);
@@ -73,18 +81,20 @@ export default function ScopedEditorPage() {
       entry: activeVideo?.entryOverrides || [],
     },
     sequences,
+    freeElements,
   );
 
   // Scroll offset at the current playhead position — used by FreeElementInspector
   // to convert y between scroll-space and canvas-space when toggling Fixed placement.
   const currentScrollY = useMemo(() => {
-    let t = 0;
+    let cursor = 0;
     for (const seq of sequences) {
-      const end = t + seq.durationInSeconds;
-      if (elapsed >= t && elapsed < end && seq.type === 'scroll') {
-        return (elapsed - t) * (mergedTemplate?.layout.scrollSpeed ?? 0);
+      const start = typeof seq.startTime === 'number' ? seq.startTime : cursor;
+      const end = start + seq.durationInSeconds;
+      if (elapsed >= start && elapsed < end && seq.type === 'scroll') {
+        return (elapsed - start) * (mergedTemplate?.layout.scrollSpeed ?? 0);
       }
-      t = end;
+      cursor = Math.max(cursor, end);
     }
     return undefined;
   }, [sequences, elapsed, mergedTemplate]);
@@ -136,6 +146,69 @@ export default function ScopedEditorPage() {
     if (isMounted) load();
   }, [projectId, videoId, isMounted]);
 
+  // Keyboard shortcuts
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement).tagName;
+      const isEditable = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable;
+
+      const ctrl = e.ctrlKey || e.metaKey;
+
+      // Ctrl+Z / Ctrl+Y — undo/redo (skip if in input)
+      if (ctrl && e.key === 'z' && !e.shiftKey) {
+        if (isEditable) return;
+        e.preventDefault();
+        undo();
+        return;
+      }
+      if (ctrl && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+        if (isEditable) return;
+        e.preventDefault();
+        redo();
+        return;
+      }
+
+      // Ctrl+S — save
+      if (ctrl && e.key === 's') {
+        e.preventDefault();
+        handleSaveRef.current?.();
+        return;
+      }
+
+      // Skip remaining shortcuts when typing
+      if (isEditable) return;
+
+      // Ctrl+D — duplicate selected element or sequence
+      if (ctrl && e.key === 'd') {
+        e.preventDefault();
+        if (selectedFreeElementId) duplicateFreeElement(selectedFreeElementId);
+        else if (selectedSequenceId) duplicateSequence(selectedSequenceId);
+        return;
+      }
+
+      // Delete / Backspace — remove selected element or sequence
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedFreeElementId) { removeFreeElement(selectedFreeElementId); }
+        else if (selectedSequenceId) { removeSequence(selectedSequenceId); }
+        return;
+      }
+
+      // Arrow keys — nudge selected free element (1px; 10px with Shift)
+      if (selectedFreeElementId && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        const video = project?.videos.find(v => (v._id || v.id) === activeVideoId);
+        const el = video?.freeElements?.find(fe => fe.id === selectedFreeElementId);
+        if (el) updateFreeElement(selectedFreeElementId, { x: (el.x ?? 0) + dx, y: (el.y ?? 0) + dy });
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedFreeElementId, selectedSequenceId, activeVideoId, project, undo, redo, removeFreeElement, removeSequence, duplicateFreeElement, duplicateSequence, updateFreeElement]);
+
   const handleSave = async () => {
     if (!project || !activeVideoId || !isAnythingDirty) return;
     setSaveStatus('saving');
@@ -180,6 +253,11 @@ export default function ScopedEditorPage() {
       setSaveStatus('error');
     }
   };
+
+  // Keep the ref up-to-date so the keydown handler always calls the latest version
+  useEffect(() => {
+    handleSaveRef.current = handleSave;
+  });
 
   if (!isMounted || isLoading) {
     return (
@@ -234,6 +312,8 @@ export default function ScopedEditorPage() {
         )}
 
         <div style={{ display: 'flex', gap: 8 }}>
+          <Button variant="ghost" size="sm" onClick={undo} title="Undo (Ctrl+Z)" style={{ fontSize: 14, padding: '0 8px' }}>↩</Button>
+          <Button variant="ghost" size="sm" onClick={redo} title="Redo (Ctrl+Y)" style={{ fontSize: 14, padding: '0 8px' }}>↪</Button>
           <DirectorAssistant
             projectId={projectId}
             videoId={videoId}
@@ -246,12 +326,13 @@ export default function ScopedEditorPage() {
           />
           <Button
             id="save-credits-btn"
-            variant="secondary"
+            variant={saveStatus === 'error' ? 'destructive' : 'secondary'}
             size="sm"
             onClick={handleSave}
-            disabled={!isAnythingDirty || saveStatus === 'saving'}
+            disabled={(!isAnythingDirty && saveStatus !== 'error') || saveStatus === 'saving'}
+            title={saveStatus === 'error' ? 'Save failed — click to retry' : 'Save (Ctrl+S)'}
           >
-            {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? '✓ Saved' : 'Save Video'}
+            {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? '✓ Saved' : saveStatus === 'error' ? '⚠ Retry Save' : 'Save Video'}
           </Button>
           <Button
             id="export-credits-btn"

@@ -7,17 +7,22 @@ import type { AIHTMLConfig } from '@shared/types/project.types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api/v1';
 
+interface TargetRef {
+  kind: 'sequence' | 'overlay';
+  id: string;
+}
+
 interface GenerateOptions {
   projectId: string;
   videoId: string;
-  sequenceId: string;
+  target: TargetRef;
   prompt: string;
 }
 
 interface RefineOptions {
   projectId: string;
   videoId: string;
-  sequenceId: string;
+  target: TargetRef;
   message: string;
 }
 
@@ -54,9 +59,25 @@ export function useAISceneGeneration(): UseAISceneGenerationResult {
   const [error, setError] = useState<string | null>(null);
   const [isRefining, setIsRefining] = useState(false);
   const [refineError, setRefineError] = useState<string | null>(null);
-  const { updateSequence, project } = useProjectStore();
+  const { updateSequence, updateFreeElement, project } = useProjectStore();
 
-  async function generate({ projectId, videoId, sequenceId, prompt }: GenerateOptions): Promise<void> {
+  function applyHtmlConfig(target: TargetRef, htmlConfig: AIHTMLConfig) {
+    if (target.kind === 'sequence') updateSequence(target.id, { htmlConfig });
+    else updateFreeElement(target.id, { htmlConfig });
+  }
+
+  function findCurrentItem(videoId: string, target: TargetRef): { htmlConfig?: AIHTMLConfig } | undefined {
+    const video = project?.videos?.find(v => (v._id || v.id) === videoId);
+    if (!video) return undefined;
+    if (target.kind === 'sequence') return video.sequences?.find((s: any) => s.id === target.id);
+    return video.freeElements?.find((e: any) => e.id === target.id);
+  }
+
+  function buildTargetBody(target: TargetRef) {
+    return target.kind === 'sequence' ? { sequenceId: target.id } : { overlayId: target.id };
+  }
+
+  async function generate({ projectId, videoId, target, prompt }: GenerateOptions): Promise<void> {
     setIsGenerating(true);
     setError(null);
     try {
@@ -66,7 +87,7 @@ export function useAISceneGeneration(): UseAISceneGenerationResult {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ projectId, videoId, sequenceId, prompt }),
+        body: JSON.stringify({ projectId, videoId, ...buildTargetBody(target), prompt }),
       });
 
       const data = await res.json();
@@ -80,7 +101,7 @@ export function useAISceneGeneration(): UseAISceneGenerationResult {
       }
 
       const htmlConfig: AIHTMLConfig = { ...data.htmlConfig, chatHistory: [] };
-      updateSequence(sequenceId, { htmlConfig });
+      applyHtmlConfig(target, htmlConfig);
     } catch {
       setError('Network error. Please check your connection and try again.');
     } finally {
@@ -88,22 +109,18 @@ export function useAISceneGeneration(): UseAISceneGenerationResult {
     }
   }
 
-  async function refine({ projectId, videoId, sequenceId, message }: RefineOptions): Promise<void> {
+  async function refine({ projectId, videoId, target, message }: RefineOptions): Promise<void> {
     setIsRefining(true);
     setRefineError(null);
     try {
       // Optimistic: add user message to local store immediately
-      const currentSeq = project?.videos
-        ?.find(v => (v._id || v.id) === videoId)
-        ?.sequences?.find((s: any) => s.id === sequenceId);
-      if (currentSeq?.htmlConfig) {
+      const currentItem = findCurrentItem(videoId, target);
+      if (currentItem?.htmlConfig) {
         const optimisticHistory = [
-          ...(currentSeq.htmlConfig.chatHistory ?? []),
+          ...(currentItem.htmlConfig.chatHistory ?? []),
           { role: 'user' as const, text: message },
         ];
-        updateSequence(sequenceId, {
-          htmlConfig: { ...currentSeq.htmlConfig, chatHistory: optimisticHistory },
-        });
+        applyHtmlConfig(target, { ...currentItem.htmlConfig, chatHistory: optimisticHistory });
       }
 
       await flushVideo(project, videoId, projectId);
@@ -112,16 +129,14 @@ export function useAISceneGeneration(): UseAISceneGenerationResult {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ projectId, videoId, sequenceId, message }),
+        body: JSON.stringify({ projectId, videoId, ...buildTargetBody(target), message }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
         // Roll back the optimistic user message on error
-        if (currentSeq?.htmlConfig) {
-          updateSequence(sequenceId, { htmlConfig: currentSeq.htmlConfig });
-        }
+        if (currentItem?.htmlConfig) applyHtmlConfig(target, currentItem.htmlConfig);
         const msg = res.status === 429
           ? 'AI credits exhausted for this month. Upgrade your plan to generate more scenes.'
           : (data?.error?.message as string) ?? 'Refinement failed. Please try again.';
@@ -130,7 +145,7 @@ export function useAISceneGeneration(): UseAISceneGenerationResult {
       }
 
       const htmlConfig: AIHTMLConfig = data.htmlConfig;
-      updateSequence(sequenceId, { htmlConfig });
+      applyHtmlConfig(target, htmlConfig);
     } catch {
       setRefineError('Network error. Please check your connection and try again.');
     } finally {

@@ -13,6 +13,55 @@ export interface ColorPalette {
   accent?: string;
 }
 
+// ---- Layered visual overlays (backdrop / border frame / ornaments) ----
+
+export type ScriptLanguage = 'ta' | 'te' | 'hi' | 'jp' | 'kr' | 'zh' | 'ar';
+
+export interface BackdropSpec {
+  imageUrl?: string;
+  blendMode?: 'normal' | 'multiply' | 'overlay' | 'soft-light' | 'screen';
+  opacity?: number;         // 0-1, default 1
+}
+
+export interface BorderOverlaySpec {
+  imageUrl: string;
+  opacity?: number;         // 0-1, default 1
+  inset?: number;           // px inset from canvas edges, default 0 (full-bleed)
+}
+
+export type OrnamentPosition =
+  | 'top-center'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-center'
+  | 'bottom-left'
+  | 'bottom-right'
+  | 'center'
+  | { x: number; y: number };   // absolute px from canvas top-left
+
+export interface OrnamentSpec {
+  id: string;
+  imageUrl: string;
+  position: OrnamentPosition;
+  size: { w: number; h?: number };    // width px; height auto if omitted
+  opacity?: number;                    // 0-1
+  animation?: 'none' | 'pulse' | 'sway' | 'fade-in';
+  animationSpeed?: number;             // seconds per cycle
+  zLayer?: 'behind-content' | 'above-content' | 'above-border';
+  offsetX?: number;                    // fine-tune from resolved position
+  offsetY?: number;
+}
+
+export interface MotionConfig {
+  easing?: 'linear' | 'material' | 'cinema';
+  easeInSec?: number;                  // default 1.0
+  easeOutSec?: number;                 // default 1.0
+  edgeFadePercent?: number;            // top+bottom fade band size (0-30), default 0 (off)
+  motionBlur?: boolean;                // default false
+  motionBlurThresholdPps?: number;     // px/sec above which blur activates, default 80
+  motionBlurStrength?: number;         // multiplier applied to velocity, default 0.05
+}
+
 export interface SpacingConfig {
   lineHeight: number;       // px between entries
   departmentGap: number;    // px before department header
@@ -64,11 +113,20 @@ export interface TemplateObject {
     roleTitle: FontConfig;
     entryName: FontConfig;
     characterName: FontConfig;
+    // Optional non-Latin fonts to preload (Tamil/Telugu/etc). Loader picks the
+    // matching Noto family per script code.
+    scriptFonts?: ScriptLanguage[];
   };
   colors: ColorPalette;
   spacing: SpacingConfig;
   layout: LayoutConfig;
   imageStyle?: ImageStyleConfig;
+  // Layered cinematic visuals — all optional; when absent the composition
+  // renders exactly as before (backwards-compatible defaults).
+  backdrop?: BackdropSpec;
+  borderOverlay?: BorderOverlaySpec;
+  ornaments?: OrnamentSpec[];
+  motion?: MotionConfig;
   isBuiltIn: boolean;
   createdAt: string;
   updatedAt: string;

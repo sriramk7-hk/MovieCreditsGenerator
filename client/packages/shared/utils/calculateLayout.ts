@@ -6,7 +6,7 @@
 
 import { isTextBlock, type CreditSchema } from '../types/credit.types';
 import type { TemplateObject, LayoutResult } from '../types/template.types';
-import type { ElementOverride, VideoSequence } from '../types/project.types';
+import type { ElementOverride, VideoSequence, FreeElement } from '../types/project.types';
 import { buildOverrideMap, getOverride } from './resolveOverride';
 
 export const LAYOUT_MAX_PPS = 120;
@@ -29,17 +29,53 @@ export function calculateCenteredYPositions(
 
 /**
  * Compute total frames and duration for a sequence-based video deliverable.
- * Start times are derived (not stored) — just sum durations in order.
+ * Uses max(startTime + duration) across sequences AND (optionally) overlays.
+ * Falls back to cumulative sum for sequences missing an explicit startTime.
  */
 export function calculateFramesForSequences(
   sequences: VideoSequence[],
   fps: number,
+  freeElements?: FreeElement[],
 ): { totalDurationSeconds: number; totalFrames: number } {
-  const totalDurationSeconds = sequences.reduce((s, seq) => s + seq.durationInSeconds, 0);
-  return { totalDurationSeconds, totalFrames: Math.ceil(totalDurationSeconds * fps) };
+  let max = 0;
+  let cursor = 0;
+  for (const seq of sequences) {
+    const start = typeof seq.startTime === 'number' ? seq.startTime : cursor;
+    const end = start + (seq.durationInSeconds ?? 0);
+    if (end > max) max = end;
+    cursor = Math.max(cursor, end);
+  }
+  for (const el of freeElements ?? []) {
+    if (typeof el.startTime !== 'number' || typeof el.durationInSeconds !== 'number') continue;
+    const end = el.startTime + el.durationInSeconds;
+    if (end > max) max = end;
+  }
+  return { totalDurationSeconds: max, totalFrames: Math.ceil(max * fps) };
 }
 export const LAYOUT_MIN_PPS = 20;
 export const LAYOUT_CHUNK_DURATION_SECONDS = 60;
+
+// Hero-row visual heights used by the manifest-aware layout paths and the
+// editor preview to reserve accurate space for large cinematic rows.
+// Values keep pace with HeroRow.tsx / HeroMultiscriptRow.tsx padding.
+export const HERO_ROW_HEIGHT = 320;
+export const HERO_MULTISCRIPT_ROW_HEIGHT = 380;
+
+/**
+ * Estimate the vertical space a manifest item occupies. Callers that build
+ * scroll durations from the manifest (rather than the full credit schema) use
+ * this to reserve enough time for hero rows to breathe.
+ */
+export function estimateManifestRowHeight(
+  variant: 'dense' | 'hero' | 'hero-multiscript' | undefined,
+  template: TemplateObject,
+): number {
+  if (variant === 'hero') return HERO_ROW_HEIGHT;
+  if (variant === 'hero-multiscript') return HERO_MULTISCRIPT_ROW_HEIGHT;
+  const { spacing } = template;
+  // Approximate a classic dense row: title + one entry line + entryGap
+  return spacing.lineHeight + spacing.entryGap + spacing.roleGap;
+}
 
 // Matches the top-margin applied to image entries in CreditsRoll wrapperStyle
 const IMAGE_ENTRY_TOP_MARGIN_PX = 20;

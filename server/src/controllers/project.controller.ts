@@ -138,12 +138,19 @@ export async function updateProject(req: Request, res: Response, next: NextFunct
   try {
     const authReq = req as AuthRequest;
     const { projectId } = req.params;
-    const { projectName } = req.body as { projectName?: string };
-    if (!projectName?.trim()) throw createError('projectName is required', 400);
+    const { projectName, directorBrief } = req.body as { projectName?: string; directorBrief?: string };
+
+    if (!projectName?.trim() && directorBrief === undefined) {
+      throw createError('projectName or directorBrief is required', 400);
+    }
+
+    const $set: Record<string, unknown> = {};
+    if (projectName?.trim()) $set.projectName = projectName.trim();
+    if (directorBrief !== undefined) $set.directorBrief = directorBrief;
 
     const project = await ProjectModel.findOneAndUpdate(
       { _id: projectId, userId: authReq.userId },
-      { $set: { projectName: projectName.trim() } },
+      { $set },
       { new: true },
     );
     if (!project) throw createError('Project not found', 404);

@@ -13,6 +13,8 @@ export interface SceneContext {
   manifestSummary?: string;
   directorBrief?: string;
   referenceExamples?: { name: string; html: string }[];
+  /** Current video palette/font overrides — helps AI match overall production aesthetic */
+  styleContext?: string;
 }
 
 function ensureManifestRoot(html: string): string {
@@ -65,6 +67,13 @@ function buildUserMessage(userPrompt: string, ctx: SceneContext): string {
     lines.push(ctx.directorBrief);
   }
 
+  if (ctx.styleContext) {
+    lines.push('');
+    lines.push('═══ VIDEO STYLE CONTEXT ═══');
+    lines.push('Match the overall production aesthetic where appropriate:');
+    lines.push(ctx.styleContext);
+  }
+
   if (ctx.manifestSummary) {
     lines.push('');
     lines.push('═══ CREDITS TO DISPLAY ═══');
@@ -86,6 +95,17 @@ function buildUserMessage(userPrompt: string, ctx: SceneContext): string {
   return lines.join('\n');
 }
 
+function validateHtml(html: string): string[] {
+  const issues: string[] = [];
+  const manifestMatches = (html.match(/id="manifest-root"/g) ?? []).length;
+  if (manifestMatches === 0) issues.push('Missing #manifest-root element');
+  if (manifestMatches > 1) issues.push('Multiple #manifest-root elements found');
+  if (/manifest-root[^}]*display\s*:\s*none/i.test(html)) issues.push('#manifest-root has display:none');
+  if (/manifest-root[^}]*visibility\s*:\s*hidden/i.test(html)) issues.push('#manifest-root has visibility:hidden');
+  if (/src\s*=\s*["']https?:\/\//i.test(html)) issues.push('External resource URLs detected');
+  return issues;
+}
+
 export async function generateAIHtmlScene(
   prompt: string,
   ctx: SceneContext,
@@ -94,15 +114,24 @@ export async function generateAIHtmlScene(
   const userMessage = buildUserMessage(prompt, ctx);
 
   const result = await model.generateContent(userMessage);
-
   const rawText = result.response.text().trim();
-
-  // Strip markdown code fences if the model wraps output despite instructions
   const fenceMatch = rawText.match(/```(?:html)?\s*([\s\S]*?)```/);
-  const rawHtml = fenceMatch ? fenceMatch[1].trim() : rawText;
+  let rawHtml = fenceMatch ? fenceMatch[1].trim() : rawText;
+  let html = ensureManifestRoot(rawHtml);
+  let tokensUsed = result.response.usageMetadata?.totalTokenCount ?? 0;
 
-  const html = ensureManifestRoot(rawHtml);
-  const tokensUsed = result.response.usageMetadata?.totalTokenCount ?? 0;
+  // Validate and retry once if issues found
+  const issues = validateHtml(html);
+  if (issues.length > 0) {
+    const retryMessage = buildUserMessage(prompt, ctx)
+      + `\n\nPREVIOUS ATTEMPT HAD ISSUES — fix these before generating:\n${issues.map(i => `• ${i}`).join('\n')}`;
+    const retryResult = await model.generateContent(retryMessage);
+    const retryRaw = retryResult.response.text().trim();
+    const retryFence = retryRaw.match(/```(?:html)?\s*([\s\S]*?)```/);
+    rawHtml = retryFence ? retryFence[1].trim() : retryRaw;
+    html = ensureManifestRoot(rawHtml);
+    tokensUsed += retryResult.response.usageMetadata?.totalTokenCount ?? 0;
+  }
 
   return { html, tokensUsed };
 }
@@ -130,6 +159,12 @@ function buildRefineMessage(
     lines.push('');
     lines.push('═══ DIRECTOR\'S BRIEF ═══');
     lines.push(ctx.directorBrief);
+  }
+
+  if (ctx.styleContext) {
+    lines.push('');
+    lines.push('═══ VIDEO STYLE CONTEXT ═══');
+    lines.push(ctx.styleContext);
   }
 
   if (ctx.manifestSummary) {

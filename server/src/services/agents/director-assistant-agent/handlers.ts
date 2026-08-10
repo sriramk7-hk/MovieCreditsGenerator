@@ -1087,11 +1087,14 @@ export async function handleAddSplitScreenSegment(args: Record<string, any>, ctx
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function handleGenerateAIHtmlScene(args: Record<string, any>, ctx: ActionContext): Promise<ToolResult> {
-  const { sequenceId, prompt, durationInSeconds } = args as {
-    sequenceId: string;
+  const { sequenceId, overlayId, prompt, durationInSeconds } = args as {
+    targetKind?: 'sequence' | 'overlay';
+    sequenceId?: string;
+    overlayId?: string;
     prompt: string;
     durationInSeconds?: number;
   };
+  const targetKind: 'sequence' | 'overlay' = args.targetKind ?? (overlayId ? 'overlay' : 'sequence');
 
   // Use lean + findByIdAndUpdate to avoid Mongoose's id virtual conflicting with
   // the schema's plain id:String field on subdocuments with _id:false.
@@ -1102,15 +1105,31 @@ export async function handleGenerateAIHtmlScene(args: Record<string, any>, ctx: 
   const videoIdx = videos.findIndex((v: any) => String(v._id) === ctx.videoId);
   if (videoIdx === -1) throw createError('Video not found', 404);
 
-  const sequences: any[] = videos[videoIdx].sequences ?? [];
-  const seqIdx = sequences.findIndex((s: any) => s.id === sequenceId);
-  if (seqIdx === -1) throw createError(`Sequence "${sequenceId}" not found in video`, 404);
+  // Locate the target — either a sequence or an overlay free element.
+  let target: any;
+  let basePath: string;
+  if (targetKind === 'overlay') {
+    if (!overlayId) throw createError('overlayId required when targetKind=overlay', 400);
+    const overlays: any[] = videos[videoIdx].freeElements ?? [];
+    const overlayIdx = overlays.findIndex((f: any) => f.id === overlayId);
+    if (overlayIdx === -1) throw createError(`Overlay "${overlayId}" not found in video`, 404);
+    target = overlays[overlayIdx];
+    if (target.type !== 'ai-html') throw createError(`Overlay "${overlayId}" is not type ai-html`, 400);
+    basePath = `videos.${videoIdx}.freeElements.${overlayIdx}`;
+  } else {
+    if (!sequenceId) throw createError('sequenceId required when targetKind=sequence', 400);
+    const sequences: any[] = videos[videoIdx].sequences ?? [];
+    const seqIdx = sequences.findIndex((s: any) => s.id === sequenceId);
+    if (seqIdx === -1) throw createError(`Sequence "${sequenceId}" not found in video`, 404);
+    target = sequences[seqIdx];
+    if (target.type !== 'ai-html') throw createError(`Sequence "${sequenceId}" is not type ai-html`, 400);
+    basePath = `videos.${videoIdx}.sequences.${seqIdx}`;
+  }
 
-  const sequence = sequences[seqIdx];
-  const resolvedDuration = durationInSeconds ?? sequence.durationInSeconds ?? 5;
+  const resolvedDuration = durationInSeconds ?? target.durationInSeconds ?? 5;
 
   // Resolve manifest to a human-readable summary for the AI
-  const manifest: any[] = sequence.renderManifest ?? [];
+  const manifest: any[] = target.renderManifest ?? [];
   const manifestLines: string[] = [];
   if (manifest.length > 0) {
     let creditDoc: any = null;
@@ -1145,18 +1164,21 @@ export async function handleGenerateAIHtmlScene(args: Record<string, any>, ctx: 
     directorBrief: (projectDoc as any).directorBrief ?? undefined,
   });
 
-  const base = `videos.${videoIdx}.sequences.${seqIdx}`;
-  const $set: Record<string, any> = { [`${base}.htmlConfig`]: { prompt, html } };
+  const $set: Record<string, any> = { [`${basePath}.htmlConfig`]: { prompt, html } };
   if (durationInSeconds !== undefined) {
-    $set[`${base}.durationInSeconds`] = durationInSeconds;
+    $set[`${basePath}.durationInSeconds`] = durationInSeconds;
   }
   await ProjectModel.findByIdAndUpdate(ctx.projectId, { $set });
 
-  const message = `Generated AI HTML scene for sequence "${sequenceId}" — ${prompt.slice(0, 80)}`;
+  const targetLabel = targetKind === 'overlay' ? `overlay "${overlayId}"` : `sequence "${sequenceId}"`;
+  const message = `Generated AI HTML scene for ${targetLabel} — ${prompt.slice(0, 80)}`;
   return {
     success: true,
     actionType: ChatActionType.MODIFICATIONS_UPDATED,
-    modifications: { updatedSequenceId: sequenceId, htmlConfig: { prompt, html } },
+    modifications:
+      targetKind === 'overlay'
+        ? { updatedOverlayId: overlayId, htmlConfig: { prompt, html } }
+        : { updatedSequenceId: sequenceId, htmlConfig: { prompt, html } },
     message,
     assistantContent: message,
   };

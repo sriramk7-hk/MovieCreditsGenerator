@@ -54,14 +54,33 @@ const StyleOverrideSchema = new Schema(
 
 StyleOverrideSchema.add(FontConfigSchema)
 
-// Standalone element (image, animated asset, or text) placed freely in the scroll flow
+const AIHTMLConfigSchema = new Schema(
+  {
+    prompt: String,
+    html: { type: String, default: '' },
+    chatHistory: {
+      type: [
+        {
+          role: { type: String, enum: ['user', 'model'], required: true },
+          text: { type: String, required: true },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
+  },
+  { _id: false }
+);
+
+// Standalone element (image, animated asset, text, or AI HTML overlay) placed freely in the timeline
 const FreeElementSchema = new Schema(
   {
     id: { type: String, required: true },
-    type: { type: String, enum: ['image', 'animation', 'text'], default: 'image' },
-    url: { type: String },           // required for image/animation; absent for text
+    type: { type: String, enum: ['image', 'animation', 'text', 'ai-html', 'backdrop', 'border'], default: 'image' },
+    url: { type: String },           // required for image/animation/backdrop/border; absent for text/ai-html
     text: String,                    // text content for type='text'
     fontConfig: { type: Schema.Types.Mixed }, // typography for type='text'
+    htmlConfig: { type: AIHTMLConfigSchema, default: undefined }, // for type='ai-html'
     x: { type: Number, default: 0 },
     y: { type: Number, default: 0 },
     width: Number,
@@ -73,6 +92,8 @@ const FreeElementSchema = new Schema(
     objectFit: { type: String, enum: ['contain', 'cover', 'fill', 'none'] },
     borderRadius: Number,
     opacity: Number,
+    blendMode: { type: String, enum: ['normal', 'multiply', 'overlay', 'soft-light', 'screen'] },
+    inset: Number,
     startTime: Number,
     durationInSeconds: Number,
   },
@@ -94,29 +115,15 @@ const CardTextElementSchema = new Schema(
 
 CardTextElementSchema.add(FontConfigSchema)
 
-const AIHTMLConfigSchema = new Schema(
-  {
-    prompt: String,
-    html: { type: String, default: '' },
-    chatHistory: {
-      type: [
-        {
-          role: { type: String, enum: ['user', 'model'], required: true },
-          text: { type: String, required: true },
-          _id: false,
-        },
-      ],
-      default: [],
-    },
-  },
-  { _id: false }
-);
-
 const SequenceOverridesSchema = new Schema({
   textElements: [CardTextElementSchema],
   freeElements: [FreeElementSchema],
   animationType: String,
-  backgroundColor: String
+  backgroundColor: String,
+  // Per-sequence layered backdrop overrides (see template.types.ts).
+  backdrop: { type: Schema.Types.Mixed },
+  borderOverlay: { type: Schema.Types.Mixed },
+  ornaments: { type: [Schema.Types.Mixed], default: undefined },
 })
 
 // Sequence block on the video timeline
@@ -129,6 +136,7 @@ const VideoSequenceSchema = new Schema(
       required: true,
     },
     durationInSeconds: { type: Number, required: true, min: 0.5 },
+    startTime: { type: Number },
     targetEntryId: { type: Schema.Types.ObjectId },
     label: String,
     sequenceOverrides: { type: SequenceOverridesSchema, default: {} },
@@ -148,6 +156,19 @@ const VideoSequenceSchema = new Schema(
         imageBorderRadius: Number,
         imageOpacity: Number,
         rowGroup: { type: String },
+        rowVariant: { type: String, enum: ['dense', 'hero', 'hero-multiscript'] },
+        scriptLabels: [
+          {
+            language: { type: String },
+            label: { type: String },
+            _id: false,
+          },
+        ],
+        ornament: {
+          top: String,
+          bottom: String,
+          divider: String,
+        },
       },
     ],
     splitScreenConfig: {
@@ -198,7 +219,9 @@ const VideoDeliverableSchema = new Schema({
   entryOverrides: [ElementOverrideSchema],
   freeElements: [FreeElementSchema],
   sequences: { type: [VideoSequenceSchema], default: [] },
-  layerOrder: { type: [String], default: [] },
+  // Nested rows (string[][]) — each inner array = one layer row of item IDs.
+  // Legacy flat string[] is accepted and normalized on read (see normalizeVideoTimeline).
+  layerOrder: { type: Schema.Types.Mixed, default: [] },
 
   renderStatus: {
     type: String,

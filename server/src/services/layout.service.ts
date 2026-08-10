@@ -1,6 +1,6 @@
 import { CreditSchema } from '../types/credit.types';
 import { TemplateObject, LayoutResult } from '../types/template.types';
-import { ElementOverride, VideoSequence } from '../types/project.types';
+import { ElementOverride, VideoSequence, FreeElement } from '../types/project.types';
 import {
   calculateTotalHeight as sharedCalcHeight,
   calculateLayout as sharedCalcLayout,
@@ -26,14 +26,16 @@ export function calculateTotalHeight(
 }
 
 /**
- * Layout result for a sequence-based video — duration is the sum of segment durations.
- * totalHeightPx and effectivePps are not meaningful in this mode.
+ * Layout result for a sequence-based video — duration is max(startTime+duration)
+ * across sequences AND overlays (freeElements). totalHeightPx and effectivePps
+ * are not meaningful in this mode.
  */
 export function calculateSequenceLayout(
   sequences: VideoSequence[],
   fps: number,
+  freeElements?: FreeElement[],
 ): LayoutResult {
-  const { totalDurationSeconds, totalFrames } = calculateFramesForSequences(sequences, fps);
+  const { totalDurationSeconds, totalFrames } = calculateFramesForSequences(sequences, fps, freeElements);
   return {
     totalHeightPx: 0,
     totalDurationSeconds,

@@ -18,6 +18,7 @@ import { ScrollSettings } from './settings/ScrollSettings';
 import { SpacingSettings } from './settings/SpacingSettings';
 import { SplitScreenSettings } from './settings/SplitScreenSettings';
 import { ColorField, NumberField } from './settings/sharedControls';
+import { CinematicBackdropSettings } from './settings/CinematicBackdropSettings';
 const GOOGLE_FONTS = ALL_FONT_NAMES;
 
 
@@ -772,6 +773,18 @@ export function StylePanel() {
           updateSpacing={(s) => updateTemplateModifications({ spacing: s })}
         />
       </div>
+
+      <CinematicBackdropSettings
+        template={{
+          ...(template as any),
+          fonts: { ...currentFonts, scriptFonts: (mods.fonts as any)?.scriptFonts ?? (template as any)?.fonts?.scriptFonts },
+          backdrop: (mods as any).backdrop ?? (template as any)?.backdrop,
+          borderOverlay: (mods as any).borderOverlay ?? (template as any)?.borderOverlay,
+          ornaments: (mods as any).ornaments ?? (template as any)?.ornaments ?? [],
+          motion: (mods as any).motion ?? (template as any)?.motion,
+        }}
+        updateTemplate={(patch) => updateTemplateModifications(patch as any)}
+      />
 
     </div>
   );

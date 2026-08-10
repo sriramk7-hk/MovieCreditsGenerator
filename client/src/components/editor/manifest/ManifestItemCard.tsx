@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { ManifestItem } from '@shared/types/project.types';
+import type { ManifestItem, ManifestRowVariant, ScriptLabel } from '@shared/types/project.types';
 import {
   itemCardStyle,
   ghostButtonStyle,
@@ -29,6 +29,10 @@ export interface ManifestItemCardProps {
   onWidthChange: (width: number | undefined) => void;
   onRemoveFromManifest?: () => void; // solo only
   onExtractFromGroup?: () => void;   // grouped only
+
+  // Optional patch handler so the card can edit hero-row fields directly.
+  // When omitted, hero-row controls are hidden.
+  onPatch?: (patch: Partial<ManifestItem>) => void;
 }
 
 // Guards drag-start so clicks inside inputs / buttons don't hijack into a drag.
@@ -45,9 +49,28 @@ function dragGuard(handler: (e: React.DragEvent) => void) {
 
 export const ManifestItemCard: React.FC<ManifestItemCardProps> = ({
   item, label, variant, dragHandleProps,
-  onWidthChange, onRemoveFromManifest, onExtractFromGroup,
+  onWidthChange, onRemoveFromManifest, onExtractFromGroup, onPatch,
 }) => {
   const isRole = item.itemType === 'role';
+  const rowVariant: ManifestRowVariant = item.rowVariant ?? 'dense';
+  const canShowHeroControls = variant === 'solo' && isRole && Boolean(onPatch);
+
+  const updateScriptLabel = (idx: number, patch: Partial<ScriptLabel>) => {
+    if (!onPatch) return;
+    const list = [...(item.scriptLabels ?? [])];
+    list[idx] = { ...list[idx], ...patch };
+    onPatch({ scriptLabels: list });
+  };
+  const removeScriptLabel = (idx: number) => {
+    if (!onPatch) return;
+    const list = [...(item.scriptLabels ?? [])];
+    list.splice(idx, 1);
+    onPatch({ scriptLabels: list });
+  };
+  const addScriptLabel = () => {
+    if (!onPatch) return;
+    onPatch({ scriptLabels: [...(item.scriptLabels ?? []), { language: 'ta', label: '' }] });
+  };
 
   return (
     <div
@@ -97,6 +120,92 @@ export const ManifestItemCard: React.FC<ManifestItemCardProps> = ({
           <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>px</span>
           {item.width != null && (
             <button onClick={() => onWidthChange(undefined)} style={{ ...ghostButtonStyle, fontSize: 9 }} data-no-drag>auto</button>
+          )}
+        </div>
+      )}
+
+      {canShowHeroControls && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--border-subtle)' }} data-no-drag>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>Row</span>
+            <select
+              value={rowVariant}
+              onChange={(e) => onPatch?.({ rowVariant: e.target.value as ManifestRowVariant })}
+              data-no-drag
+              style={{
+                background: 'var(--bg-canvas)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--r-xs)',
+                fontSize: 10,
+                padding: '2px 4px',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <option value="dense">Dense (default)</option>
+              <option value="hero">Hero</option>
+              <option value="hero-multiscript">Hero + script labels</option>
+            </select>
+          </div>
+
+          {rowVariant === 'hero-multiscript' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, paddingLeft: 24 }}>
+              {(item.scriptLabels ?? []).map((sl, idx) => (
+                <div key={idx} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <select
+                    value={sl.language}
+                    onChange={(e) => updateScriptLabel(idx, { language: e.target.value })}
+                    data-no-drag
+                    style={{
+                      background: 'var(--bg-canvas)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--r-xs)',
+                      fontSize: 10,
+                      padding: '2px 4px',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <option value="ta">Tamil</option>
+                    <option value="te">Telugu</option>
+                    <option value="hi">Hindi</option>
+                    <option value="jp">Japanese</option>
+                    <option value="kr">Korean</option>
+                    <option value="zh">Chinese</option>
+                    <option value="ar">Arabic</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={sl.label}
+                    onChange={(e) => updateScriptLabel(idx, { label: e.target.value })}
+                    placeholder="Label"
+                    data-no-drag
+                    style={{
+                      flex: 1,
+                      background: 'var(--bg-canvas)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--r-xs)',
+                      fontSize: 10,
+                      padding: '2px 5px',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <button
+                    onClick={() => removeScriptLabel(idx)}
+                    style={{ ...ghostButtonStyle, fontSize: 9 }}
+                    data-no-drag
+                    title="Remove"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button
+                onClick={addScriptLabel}
+                style={{ ...ghostButtonStyle, alignSelf: 'flex-start', fontSize: 10 }}
+                data-no-drag
+              >
+                + script label
+              </button>
+            </div>
           )}
         </div>
       )}

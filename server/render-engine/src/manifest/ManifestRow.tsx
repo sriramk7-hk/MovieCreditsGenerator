@@ -4,6 +4,8 @@ import { TemplateObject } from '@shared/types/template.types';
 import { DisplayRow } from '@shared/utils/manifestGrouping';
 import { buildOverrideMap, getOverride } from '@shared/utils/resolveOverride';
 import { ManifestItemRenderer } from './ManifestItemRenderer';
+import { HeroRow } from './HeroRow';
+import { HeroMultiscriptRow } from './HeroMultiscriptRow';
 
 // Renders a single DisplayRow.
 // Solo  → renders one ManifestItemRenderer with full-width flex basis.
@@ -23,6 +25,14 @@ export const ManifestRow: React.FC<ManifestRowProps> = ({
   const { spacing } = template;
 
   if (row.type === 'solo') {
+    // Hero variants only make sense as solo rows (they span full width).
+    const variant = row.item.rowVariant ?? 'dense';
+    if (variant === 'hero') {
+      return <HeroRow item={row.item} template={template} rolesMap={rolesMap} />;
+    }
+    if (variant === 'hero-multiscript') {
+      return <HeroMultiscriptRow item={row.item} template={template} rolesMap={rolesMap} />;
+    }
     return (
       <ManifestItemRenderer
         item={row.item}

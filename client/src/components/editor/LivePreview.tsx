@@ -44,7 +44,6 @@ export function LivePreview({
   const {
     project, activeVideoId,
     setElementOverride, updateFreeElement, addFreeElement, setSelectedFreeElement, selectedFreeElementId,
-    setLayerOrder,
     selectedCardElementId, setSelectedCardElementId,
     updateCardTextElement, updateCardFreeElement, addCardFreeElement,
     updateSequenceManifest,
@@ -56,18 +55,50 @@ export function LivePreview({
   }, [project, activeVideoId]);
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
 
-  // ── Layer order: compute above / below groups ─────────────────────────────
-  const effectiveLayerOrder = useMemo(() => {
-    const lo = activeVideo?.layerOrder;
-    const ids = (activeVideo?.freeElements ?? []).map((e: any) => e.id as string);
-    if (!lo || lo.length === 0) return ['sequences', ...ids];
-    const missing = ids.filter(id => !lo.includes(id));
-    return [...lo, ...missing];
-  }, [activeVideo]);
+  // ── Layer order (nested rows): split free elements into above/below sequence band ──
+  //   For preview parity with the render engine, an element is "above" if its row index
+  //   is smaller than the row of the first sequence; "below" otherwise. Legacy formats
+  //   (flat string[] and the 'sequences' marker) are expanded here defensively.
+  const effectiveRows = useMemo<string[][]>(() => {
+    const raw: any = activeVideo?.layerOrder;
+    const seqIds = sequences.map(s => s.id);
+    const freeIds = (activeVideo?.freeElements ?? []).map((e: any) => e.id as string);
+    const rows: string[][] = [];
+    const seen = new Set<string>();
+    const pushRow = (items: string[]) => {
+      const cleaned: string[] = [];
+      for (const id of items) {
+        if (id === 'sequences') {
+          for (const sid of seqIds) if (!seen.has(sid)) { rows.push([sid]); seen.add(sid); }
+          continue;
+        }
+        if (!seen.has(id)) { cleaned.push(id); seen.add(id); }
+      }
+      if (cleaned.length) rows.push(cleaned);
+    };
+    if (Array.isArray(raw) && raw.length) {
+      for (const entry of raw) {
+        if (Array.isArray(entry)) pushRow(entry as string[]);
+        else if (typeof entry === 'string') pushRow([entry]);
+      }
+    }
+    for (const id of seqIds) if (!seen.has(id)) { rows.push([id]); seen.add(id); }
+    for (const id of freeIds) if (!seen.has(id)) { rows.push([id]); seen.add(id); }
+    return rows;
+  }, [activeVideo, sequences]);
 
-  const seqLayerIdx = effectiveLayerOrder.indexOf('sequences');
+  // Row-index-of-item, for cheap lookup by id.
+  const rowIndexById = useMemo(() => {
+    const m = new Map<string, number>();
+    effectiveRows.forEach((row, i) => row.forEach(id => m.set(id, i)));
+    return m;
+  }, [effectiveRows]);
 
-  // Time-filter then split by layer position
+  const firstSeqRowIdx = useMemo(() => {
+    const seqIds = new Set(sequences.map(s => s.id));
+    return effectiveRows.findIndex(row => row.some(id => seqIds.has(id)));
+  }, [effectiveRows, sequences]);
+
   const visibleFreeElements = useMemo(() => {
     return (activeVideo?.freeElements ?? []).filter((el: any) => {
       if (el.startTime === undefined || el.durationInSeconds === undefined) return true;
@@ -77,26 +108,27 @@ export function LivePreview({
 
   const aboveElements = useMemo(
     () => visibleFreeElements
-      .filter((el: any) => effectiveLayerOrder.indexOf(el.id) < seqLayerIdx)
-      .sort((a: any, b: any) => effectiveLayerOrder.indexOf(a.id) - effectiveLayerOrder.indexOf(b.id)),
-    [visibleFreeElements, effectiveLayerOrder, seqLayerIdx],
+      .filter((el: any) => firstSeqRowIdx < 0 || (rowIndexById.get(el.id) ?? Infinity) < firstSeqRowIdx)
+      .sort((a: any, b: any) => (rowIndexById.get(a.id) ?? 0) - (rowIndexById.get(b.id) ?? 0)),
+    [visibleFreeElements, rowIndexById, firstSeqRowIdx],
   );
   const belowElements = useMemo(
     () => visibleFreeElements
-      .filter((el: any) => effectiveLayerOrder.indexOf(el.id) > seqLayerIdx)
-      .sort((a: any, b: any) => effectiveLayerOrder.indexOf(a.id) - effectiveLayerOrder.indexOf(b.id)),
-    [visibleFreeElements, effectiveLayerOrder, seqLayerIdx],
+      .filter((el: any) => firstSeqRowIdx >= 0 && (rowIndexById.get(el.id) ?? -1) > firstSeqRowIdx)
+      .sort((a: any, b: any) => (rowIndexById.get(a.id) ?? 0) - (rowIndexById.get(b.id) ?? 0)),
+    [visibleFreeElements, rowIndexById, firstSeqRowIdx],
   );
 
   // Scroll offset for relative free elements
   const currentScrollY = useMemo(() => {
-    let t = 0;
+    let cursor = 0;
     for (const seq of sequences) {
-      const end = t + seq.durationInSeconds;
-      if (elapsed >= t && elapsed < end && seq.type === 'scroll') {
-        return (elapsed - t) * (template?.layout.scrollSpeed ?? 0);
+      const start = typeof seq.startTime === 'number' ? seq.startTime : cursor;
+      const end = start + seq.durationInSeconds;
+      if (elapsed >= start && elapsed < end && seq.type === 'scroll') {
+        return (elapsed - start) * (template?.layout.scrollSpeed ?? 0);
       }
-      t = end;
+      cursor = Math.max(cursor, end);
     }
     return undefined;
   }, [sequences, elapsed, template]);
@@ -209,9 +241,10 @@ export function LivePreview({
     const frameAtElapsed = Math.floor(elapsed * fps);
     let alignedScrollY = 0;
     let inScrollSequence = false;
-    let segStartFrame = 0;
+    let cursorFrame = 0;
     for (const seq of sequences) {
       const segFrames = Math.ceil(seq.durationInSeconds * fps);
+      const segStartFrame = typeof seq.startTime === 'number' ? Math.floor(seq.startTime * fps) : cursorFrame;
       const segEndFrame = segStartFrame + segFrames;
       if (frameAtElapsed >= segStartFrame && frameAtElapsed < segEndFrame) {
         if (seq.type === 'scroll') {
@@ -220,7 +253,7 @@ export function LivePreview({
         }
         break;
       }
-      segStartFrame = segEndFrame;
+      cursorFrame = Math.max(cursorFrame, segEndFrame);
     }
 
     const x = visualX;
@@ -233,7 +266,7 @@ export function LivePreview({
       const item = JSON.parse(manifestRaw) as { targetId: string; itemType: string; textContent?: string };
       if (item.itemType === 'text-block') {
         addFreeElement({ id: newId, type: 'text', text: 'Text', x, y, width: 300, ...(fixed ? { fixed } : {}), startTime: elapsed, durationInSeconds: 5 });
-        setLayerOrder([newId, ...effectiveLayerOrder]);
+        // addFreeElement already places new element at the top of layerOrder.
       }
       return;
     }
@@ -242,7 +275,7 @@ export function LivePreview({
     if (!raw) return;
     const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
     addFreeElement({ id: newId, url, type, x, y, ...(fixed ? { fixed } : {}), startTime: elapsed, durationInSeconds: 5 });
-    setLayerOrder([newId, ...effectiveLayerOrder]);
+    // addFreeElement already places the new element at the top of layerOrder.
   }
 
   if (!schema || !template) return <div style={{ width: '100%', aspectRatio: `${baseW}/${baseH}`, background: '#000' }} />;

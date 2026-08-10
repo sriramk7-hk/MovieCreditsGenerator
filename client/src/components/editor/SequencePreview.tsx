@@ -172,10 +172,11 @@ interface ComputedSegment {
 
 function useComputedSegments(sequences: VideoSequence[]): ComputedSegment[] {
   return useMemo(() => {
-    let t = 0;
+    let cursor = 0;
     return sequences.map((seq) => {
-      const seg: ComputedSegment = { seq, startSec: t, endSec: t + seq.durationInSeconds };
-      t += seq.durationInSeconds;
+      const start = typeof seq.startTime === 'number' ? seq.startTime : cursor;
+      const seg: ComputedSegment = { seq, startSec: start, endSec: start + seq.durationInSeconds };
+      cursor = Math.max(cursor, start + seq.durationInSeconds);
       return seg;
     });
   }, [sequences]);

@@ -52,6 +52,7 @@ export const ManifestList: React.FC<ManifestListProps> = ({
                   dragHandleProps={dnd.soloHandlers(row.item.targetId)}
                   onWidthChange={(w) => onUpdateItem(row.item.targetId, { width: w })}
                   onRemoveFromManifest={() => onRemoveItem(row.item.targetId)}
+                  onPatch={(patch) => onUpdateItem(row.item.targetId, patch)}
                 />
               ) : (
                 <RowGroupContainer

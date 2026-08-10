@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { List, Palette, ChevronLeft, ChevronRight, Upload, LayoutGrid, Wrench } from 'lucide-react';
 import { VirtualizedCreditList } from './VirtualizedCreditList';
@@ -13,10 +13,60 @@ import { useProjectStore } from '../../store/projectStore';
 import { Button } from '@/components/ui/button';
 import { calculateCenteredYPositions } from '@shared/utils/calculateLayout';
 import { isTextBlock, type Role } from '@shared/types/credit.types';
+import { api } from '@/lib/api';
 
 type Tab = 'credits' | 'templates' | 'uploads' | 'elements' | 'tools';
 
 const CARD_TYPES = new Set(['card', 'opening-card', 'name-card', 'end-card']);
+
+// ── DirectorsBriefPanel ──────────────────────────────────────────────────────
+
+function DirectorsBriefPanel() {
+  const { project, setDirectorsBrief } = useProjectStore();
+  const [localBrief, setLocalBrief] = useState(project?.directorBrief ?? '');
+  const projectIdRef = useRef(project?.id ?? project?._id ?? '');
+
+  // Sync local state when project changes (e.g. on load)
+  const syncedProject = project;
+  React.useEffect(() => {
+    setLocalBrief(syncedProject?.directorBrief ?? '');
+    projectIdRef.current = syncedProject?.id ?? syncedProject?._id ?? '';
+  }, [syncedProject?._id, syncedProject?.id, syncedProject?.directorBrief]);
+
+  const handleBlur = useCallback(async () => {
+    setDirectorsBrief(localBrief);
+    const pid = projectIdRef.current;
+    if (!pid) return;
+    try {
+      await (api.projects as any).updateProject(pid, { directorBrief: localBrief });
+    } catch (e) {
+      console.error('[DirectorsBrief] save failed', e);
+    }
+  }, [localBrief, setDirectorsBrief]);
+
+  return (
+    <div style={{ padding: '14px 16px 10px', borderBottom: '1px solid var(--border-subtle)' }}>
+      <p style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+        Project Vision
+      </p>
+      <textarea
+        value={localBrief}
+        onChange={(e) => setLocalBrief(e.target.value)}
+        onBlur={handleBlur}
+        placeholder="Describe the overall cinematic vision — tone, palette, mood, references. This shapes every AI scene generation."
+        rows={4}
+        style={{
+          width: '100%', padding: '7px 10px', fontSize: 11,
+          background: 'var(--bg-input)', border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--r-sm)', color: 'var(--text-primary)', outline: 'none',
+          resize: 'vertical', lineHeight: 1.5, fontFamily: 'inherit',
+          boxSizing: 'border-box',
+        }}
+      />
+      <span style={{ fontSize: 9, color: 'var(--text-muted)', opacity: 0.7 }}>Saved on blur · Injected into every AI scene</span>
+    </div>
+  );
+}
 
 // ── SegmentToolsPanel ──────────────────────────────────────────────────────
 // Single unified panel that shows card or scroll tools based on selected segment.
@@ -476,7 +526,12 @@ export function EditorSideNav() {
                 {currentTab === 'templates' && <TemplateFinder />}
                 {currentTab === 'uploads' && <UploadsPanel />}
                 {currentTab === 'elements' && <ElementsPanel />}
-                {currentTab === 'tools' && <SegmentToolsPanel onSwitchTab={setActiveTab} />}
+                {currentTab === 'tools' && (
+                  <>
+                    <DirectorsBriefPanel />
+                    <SegmentToolsPanel onSwitchTab={setActiveTab} />
+                  </>
+                )}
               </div>
             </div>
           </motion.div>
