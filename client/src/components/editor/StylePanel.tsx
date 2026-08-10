@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useCreditsStore } from '../../store/creditsStore';
 import { useTemplateStore } from '../../store/templateStore';
 import { ALL_FONT_NAMES } from '@/lib/fonts';
@@ -11,6 +11,9 @@ import { isTextBlock, type Role, type ScrollTextBlock } from '@shared/types/cred
 
 import { useProjectStore } from '../../store/projectStore';
 import type { ManifestItem } from '@shared/types/project.types';
+
+import { FreeElementInspector } from './FreeElementInspector';
+import { SequenceInspector } from './SequenceInspector';
 
 // Modular Settings Components
 import { AspectRatioSettings } from './settings/AspectRatioSettings';
@@ -25,14 +28,33 @@ const GOOGLE_FONTS = ALL_FONT_NAMES;
 import { TypographySettings } from './settings/TypographySettings';
 import './settings/scrollingTabs.css';
 
-export function StylePanel() {
+type TabId = 'selection' | 'project' | 'typography' | 'timing' | 'layout' | 'cinematic';
+
+const TAB_ITEMS: { id: Exclude<TabId, 'selection'>; icon: string; label: string }[] = [
+  { id: 'project',    icon: '⚙',  label: 'Project'   },
+  { id: 'typography', icon: 'Aa', label: 'Type'      },
+  { id: 'timing',     icon: '⏱',  label: 'Timing'    },
+  { id: 'layout',     icon: '▢',  label: 'Layout'    },
+  { id: 'cinematic',  icon: '✦',  label: 'Cinema'    },
+];
+
+export function StylePanel({ currentScrollY }: { currentScrollY?: number } = {}) {
   const { template, syncCssVars } = useTemplateStore();
-  const [activeTypographyTarget, setActiveTypographyTarget] = React.useState('roleTitle');
+  const [activeTypographyTarget, setActiveTypographyTarget] = useState('roleTitle');
+  const [activeTab, setActiveTab] = useState<TabId>('project');
+  const tabStripRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   const schema = useCreditsStore((s) => s.schema);
   const selectedItem = useCreditsStore((s) => s.selectedItem);
 
-  const { project, activeVideoId, selectedSequenceId, updateTemplateModifications, setElementOverride, clearElementOverride, updateSequence, updateSequenceManifest } = useProjectStore();
+  const {
+    project, activeVideoId,
+    selectedSequenceId, selectedFreeElementId,
+    updateTemplateModifications, setElementOverride, clearElementOverride,
+    updateSequence, updateSequenceManifest,
+  } = useProjectStore();
 
   const activeVideo = project?.videos?.find(v => (v._id || v.id) === activeVideoId);
   const activeSeq = activeVideo?.sequences?.find(s => s.id === selectedSequenceId);
@@ -73,8 +95,6 @@ export function StylePanel() {
   }, [schema, selectedItem]);
 
   // Manifest-only item (text-block or image — not in credits schema).
-  // Search all sequences because selectedSequenceId tracks the timeline selection,
-  // which is independent of what the user clicked in the live preview.
   const selectedManifestContext = useMemo<{ item: ManifestItem; seqId: string } | null>(() => {
     if (!selectedItem) return null;
     const isManifestType = selectedItem.type === 'text-block' || selectedItem.type === 'manifest-image';
@@ -175,17 +195,87 @@ export function StylePanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mods, template, syncCssVars, currentFonts]);
 
+  // Auto-switch to Selection tab when anything becomes selected;
+  // fall back to Project tab only when a selection clears while Selection is active.
+  const hasSelection = !!(selectedFreeElementId || selectedSequenceId || activeSelection || selectedManifestContext);
+  const prevHasSelectionRef = useRef(hasSelection);
+  useEffect(() => {
+    const prev = prevHasSelectionRef.current;
+    prevHasSelectionRef.current = hasSelection;
+    if (!prev && hasSelection) {
+      setActiveTab('selection');
+    } else if (prev && !hasSelection && activeTab === 'selection') {
+      setActiveTab('project');
+    }
+  }, [hasSelection, activeTab]);
+
+  // Track scroll position of tab strip so we can show/hide arrows + fades.
+  useEffect(() => {
+    const el = tabStripRef.current;
+    if (!el) return;
+    const update = () => {
+      setCanScrollLeft(el.scrollLeft > 2);
+      setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    };
+    update();
+    el.addEventListener('scroll', update);
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => { el.removeEventListener('scroll', update); ro.disconnect(); };
+  }, [hasSelection]);
+
+  const scrollTabs = (dir: 'left' | 'right') => {
+    tabStripRef.current?.scrollBy({ left: dir === 'left' ? -120 : 120, behavior: 'smooth' });
+  };
+
   if (!template) return (
     <div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 13, textAlign: 'center' }}>
       No template selected
     </div>
   );
 
-  return (
-    <div style={{ padding: '0 16px' }}>
+  const tabButtonStyle = (isActive: boolean, isSelection = false): React.CSSProperties => ({
+    padding: '6px 8px',
+    fontSize: 10,
+    borderRadius: 'var(--r-sm)',
+    border: `1px solid ${
+      isActive
+        ? (isSelection ? 'var(--gold-30)' : 'var(--border-gold)')
+        : (isSelection ? 'var(--border-gold)' : 'var(--border-subtle)')
+    }`,
+    background: isActive ? 'var(--gold-glow)' : 'transparent',
+    color: isActive ? 'var(--gold-20)' : (isSelection ? 'var(--gold-30)' : 'var(--text-muted)'),
+    cursor: 'pointer',
+    fontWeight: isActive ? 600 : 500,
+    whiteSpace: 'nowrap',
+    flexShrink: 0,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 4,
+    lineHeight: 1,
+  });
 
-      {/* Selected Item Override Section */}
-      {activeSelection && (
+  // ── Selection tab body — routes by selection kind ────────────────────────────
+  const renderSelectionTab = () => {
+    // Inspectors own their internal horizontal padding, so cancel the outer 16px
+    // gutter to give typography and other controls their full width.
+    if (selectedFreeElementId) {
+      return (
+        <div style={{ marginLeft: -16, marginRight: -16 }}>
+          <FreeElementInspector currentScrollY={currentScrollY} />
+        </div>
+      );
+    }
+    if (selectedSequenceId) {
+      return (
+        <div style={{ marginLeft: -16, marginRight: -16 }}>
+          <SequenceInspector />
+        </div>
+      );
+    }
+
+    if (activeSelection) {
+      return (
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <p className="section-label" style={{ margin: 0 }}>Selected Override</p>
@@ -469,322 +559,437 @@ export function StylePanel() {
             )}
           </div>
         </div>
-      )}
+      );
+    }
 
-      {/* Manifest item editor — text-block or image inline items not in credits schema */}
-      {selectedManifestContext && (() => {
-        const { item: manifestItem, seqId } = selectedManifestContext;
-        const seq = activeVideo?.sequences?.find(s => s.id === seqId);
-        const patchManifest = (patch: Partial<ManifestItem>) => {
-          if (!seq?.renderManifest) return;
-          updateSequenceManifest(seqId, seq.renderManifest.map(m =>
-            m.targetId === manifestItem.targetId ? { ...m, ...patch } : m
-          ));
-        };
-        const removeFromManifest = () => {
-          if (!seq?.renderManifest) return;
-          updateSequenceManifest(seqId, seq.renderManifest
-            .filter(m => m.targetId !== manifestItem.targetId)
-            .map((m, i) => ({ ...m, order: i })));
-          useCreditsStore.getState().setSelectedItem(null);
-        };
+    if (selectedManifestContext) {
+      const { item: manifestItem, seqId } = selectedManifestContext;
+      const seq = activeVideo?.sequences?.find(s => s.id === seqId);
+      const patchManifest = (patch: Partial<ManifestItem>) => {
+        if (!seq?.renderManifest) return;
+        updateSequenceManifest(seqId, seq.renderManifest.map(m =>
+          m.targetId === manifestItem.targetId ? { ...m, ...patch } : m
+        ));
+      };
+      const removeFromManifest = () => {
+        if (!seq?.renderManifest) return;
+        updateSequenceManifest(seqId, seq.renderManifest
+          .filter(m => m.targetId !== manifestItem.targetId)
+          .map((m, i) => ({ ...m, order: i })));
+        useCreditsStore.getState().setSelectedItem(null);
+      };
 
-        if (manifestItem.itemType === 'image') {
-          return (
-            <div style={{ marginBottom: 20 }}>
-              <p className="section-label" style={{ marginBottom: 12 }}>Manifest Image</p>
-              <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, border: '1px solid var(--border-gold)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {/* <div>
-                  <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>Image URL</p>
-                  <input
-                    type="text"
-                    value={manifestItem.imageUrl ?? ''}
-                    onChange={(e) => patchManifest({ imageUrl: e.target.value })}
-                    placeholder="https://…"
-                    style={{ width: '100%', background: 'var(--bg-canvas)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--r-xs)', padding: '6px 10px', fontSize: 12, color: 'var(--text-primary)', fontFamily: 'inherit' }}
-                  />
-                </div> */}
-                <NumberField label="Max Width (px)" value={manifestItem.imageWidth ?? 600} min={10} max={1920}
-                  onChange={(v) => patchManifest({ imageWidth: v })} />
-                <NumberField label="Max Height (px)" value={manifestItem.imageHeight ?? 400} min={10} max={1080}
-                  onChange={(v) => patchManifest({ imageHeight: v })} />
-                <NumberField label="Border Radius (px)" value={manifestItem.imageBorderRadius ?? 0} min={0} max={100}
-                  onChange={(v) => patchManifest({ imageBorderRadius: v })} />
-                <div style={{ marginBottom: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Opacity</span>
-                    <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{((manifestItem.imageOpacity ?? 1) * 100).toFixed(0)}%</span>
-                  </div>
-                  <input type="range" min={0} max={100} value={Math.round((manifestItem.imageOpacity ?? 1) * 100)}
-                    onChange={(e) => patchManifest({ imageOpacity: parseInt(e.target.value) / 100 })}
-                    style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }}
-                  />
-                </div>
-                <div style={{ marginBottom: 8 }}>
-                  <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Object Fit</p>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {(['contain', 'cover', 'fill'] as const).map((fit) => (
-                      <Button key={fit} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
-                        variant={(manifestItem.imageObjectFit ?? 'contain') === fit ? 'gold' : 'secondary'}
-                        onClick={() => patchManifest({ imageObjectFit: fit })}
-                      >{fit}</Button>
-                    ))}
-                  </div>
-                </div>
-                <Button variant="destructive" size="sm" style={{ width: '100%', fontSize: 11 }} onClick={removeFromManifest}>
-                  Remove from Manifest
-                </Button>
-              </div>
-            </div>
-          );
-        }
-
+      if (manifestItem.itemType === 'image') {
         return (
           <div style={{ marginBottom: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <p className="section-label" style={{ margin: 0 }}>Manifest Text Block</p>
-              {manifestItem.styleOverride && Object.keys(manifestItem.styleOverride).length > 0 && (
-                <Button onClick={() => patchManifest({ styleOverride: undefined })} variant="ghost" size="xs" className="text-[10px]">
-                  Clear style
-                </Button>
-              )}
-            </div>
-            <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, border: '1px solid var(--border-gold)' }}>
-              <p style={{ fontSize: 10, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>text-block</p>
-              <NumberField
-                label="Width (px)"
-                value={manifestItem.width ?? 1920}
-                min={100}
-                max={1920}
-                onChange={(v) => patchManifest({ width: v })}
-              />
-              {manifestItem.width !== undefined && (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  style={{ fontSize: 10, marginTop: -6, marginBottom: 8, padding: '2px 8px' }}
-                  onClick={() => patchManifest({ width: undefined })}
-                >
-                  ↺ Reset to full width
-                </Button>
-              )}
-              <TypographySettings
-                title="Typography"
-                style={manifestItem.styleOverride ?? {}}
-                onStyleChange={(patch) => patchManifest({ styleOverride: { ...(manifestItem.styleOverride ?? {}), ...patch } })}
-                textValue={manifestItem.textContent ?? ''}
-                onTextChange={(v) => patchManifest({ textContent: v })}
-              />
+            <p className="section-label" style={{ marginBottom: 12 }}>Manifest Image</p>
+            <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, border: '1px solid var(--border-gold)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <NumberField label="Max Width (px)" value={manifestItem.imageWidth ?? 600} min={10} max={1920}
+                onChange={(v) => patchManifest({ imageWidth: v })} />
+              <NumberField label="Max Height (px)" value={manifestItem.imageHeight ?? 400} min={10} max={1080}
+                onChange={(v) => patchManifest({ imageHeight: v })} />
+              <NumberField label="Border Radius (px)" value={manifestItem.imageBorderRadius ?? 0} min={0} max={100}
+                onChange={(v) => patchManifest({ imageBorderRadius: v })} />
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Opacity</span>
+                  <span style={{ fontSize: 11, color: 'var(--gold-20)', fontWeight: 600 }}>{((manifestItem.imageOpacity ?? 1) * 100).toFixed(0)}%</span>
+                </div>
+                <input type="range" min={0} max={100} value={Math.round((manifestItem.imageOpacity ?? 1) * 100)}
+                  onChange={(e) => patchManifest({ imageOpacity: parseInt(e.target.value) / 100 })}
+                  style={{ width: '100%', accentColor: 'var(--gold-30)', height: 4 }}
+                />
+              </div>
+              <div style={{ marginBottom: 8 }}>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Object Fit</p>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {(['contain', 'cover', 'fill'] as const).map((fit) => (
+                    <Button key={fit} size="sm" style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                      variant={(manifestItem.imageObjectFit ?? 'contain') === fit ? 'gold' : 'secondary'}
+                      onClick={() => patchManifest({ imageObjectFit: fit })}
+                    >{fit}</Button>
+                  ))}
+                </div>
+              </div>
               <Button variant="destructive" size="sm" style={{ width: '100%', fontSize: 11 }} onClick={removeFromManifest}>
                 Remove from Manifest
               </Button>
             </div>
           </div>
         );
-      })()}
+      }
 
-      {/* Sort Section */}
-      <p className="section-label" style={{ marginBottom: 12 }}>Sort Order</p>
-      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>
-          Sorts names within every role across the entire project alphabetically.
-        </p>
-        <Button
-          size="sm"
-          variant="secondary"
-          style={{ width: '100%', fontSize: 11 }}
-          onClick={() => useCreditsStore.getState().sortAllEntriesAlphabetically()}
-        >
-          A → Z  Sort All Entries Alphabetically
-        </Button>
+      return (
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <p className="section-label" style={{ margin: 0 }}>Manifest Text Block</p>
+            {manifestItem.styleOverride && Object.keys(manifestItem.styleOverride).length > 0 && (
+              <Button onClick={() => patchManifest({ styleOverride: undefined })} variant="ghost" size="xs" className="text-[10px]">
+                Clear style
+              </Button>
+            )}
+          </div>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, border: '1px solid var(--border-gold)' }}>
+            <p style={{ fontSize: 10, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>text-block</p>
+            <NumberField
+              label="Width (px)"
+              value={manifestItem.width ?? 1920}
+              min={100}
+              max={1920}
+              onChange={(v) => patchManifest({ width: v })}
+            />
+            {manifestItem.width !== undefined && (
+              <Button
+                variant="ghost"
+                size="xs"
+                style={{ fontSize: 10, marginTop: -6, marginBottom: 8, padding: '2px 8px' }}
+                onClick={() => patchManifest({ width: undefined })}
+              >
+                ↺ Reset to full width
+              </Button>
+            )}
+            <TypographySettings
+              title="Typography"
+              style={manifestItem.styleOverride ?? {}}
+              onStyleChange={(patch) => patchManifest({ styleOverride: { ...(manifestItem.styleOverride ?? {}), ...patch } })}
+              textValue={manifestItem.textContent ?? ''}
+              onTextChange={(v) => patchManifest({ textContent: v })}
+            />
+            <Button variant="destructive" size="sm" style={{ width: '100%', fontSize: 11 }} onClick={removeFromManifest}>
+              Remove from Manifest
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    return null;
+  };
+
+  return (
+    <div style={{ padding: '0 16px' }}>
+
+      {/* ── Tab strip ─────────────────────────────────────────────────────── */}
+      <div style={{
+        position: 'sticky', top: 0, zIndex: 10,
+        background: 'var(--bg-canvas)',
+        marginLeft: -16, marginRight: -16, marginBottom: 14,
+        paddingTop: 4, paddingBottom: 8,
+      }}>
+        <div style={{ position: 'relative' }}>
+          <div ref={tabStripRef} className="scroll-wrapper" style={{ gap: 4, paddingLeft: 16, paddingRight: 16 }}>
+            {hasSelection && (
+              <button
+                onClick={() => setActiveTab('selection')}
+                style={tabButtonStyle(activeTab === 'selection', true)}
+                title="Selected item"
+              >
+                <span style={{ fontSize: 8, color: 'var(--gold-30)' }}>●</span>
+                Selection
+              </button>
+            )}
+            {TAB_ITEMS.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setActiveTab(t.id)}
+                style={tabButtonStyle(activeTab === t.id)}
+                title={t.label}
+              >
+                <span style={{ fontSize: 11 }}>{t.icon}</span>
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {canScrollLeft && (
+            <>
+              <button
+                onClick={() => scrollTabs('left')}
+                aria-label="Scroll tabs left"
+                style={{
+                  position: 'absolute', left: 0, top: 0, bottom: 0, width: 22,
+                  background: 'var(--bg-canvas)',
+                  border: 'none',
+                  cursor: 'pointer', color: 'var(--gold-30)',
+                  fontSize: 10, zIndex: 3, padding: 0,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+              >◀</button>
+              <div style={{
+                position: 'absolute', left: 22, top: 0, bottom: 0, width: 18,
+                pointerEvents: 'none', zIndex: 2,
+                background: 'linear-gradient(to right, var(--bg-canvas), transparent)',
+              }} />
+            </>
+          )}
+
+          {canScrollRight && (
+            <>
+              <div style={{
+                position: 'absolute', right: 22, top: 0, bottom: 0, width: 18,
+                pointerEvents: 'none', zIndex: 2,
+                background: 'linear-gradient(to left, var(--bg-canvas), transparent)',
+              }} />
+              <button
+                onClick={() => scrollTabs('right')}
+                aria-label="Scroll tabs right"
+                style={{
+                  position: 'absolute', right: 0, top: 0, bottom: 0, width: 22,
+                  background: 'var(--bg-canvas)',
+                  border: 'none',
+                  cursor: 'pointer', color: 'var(--gold-30)',
+                  fontSize: 10, zIndex: 3, padding: 0,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+              >▶</button>
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Split Screen Settings — shown when the selected sequence uses split-screen layout */}
-      {activeSeq?.type === 'split-screen' && (
+      {/* ── Selection tab ─────────────────────────────────────────────────── */}
+      {activeTab === 'selection' && renderSelectionTab()}
+
+      {/* ── Project tab ───────────────────────────────────────────────────── */}
+      {activeTab === 'project' && (
         <>
-          <p className="section-label" style={{ marginBottom: 12 }}>Split Screen</p>
+          <AspectRatioSettings
+            currentLayout={currentLayout}
+            currentSpacing={currentSpacing}
+            updateTemplateModifications={updateTemplateModifications}
+          />
+
+          <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>
           <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-            <SplitScreenSettings
-              currentLayout={{
-                ...currentLayout,
-                splitPosition: activeSeq.splitScreenConfig?.position ?? 'right',
-                splitRatio: activeSeq.splitScreenConfig?.brollRatio ?? 0.5,
-              } as any}
-              updateLayout={(newLayout) => {
-                if (!activeSeq.id) return;
-                updateSequence(activeSeq.id, {
-                  splitScreenConfig: {
-                    position: (newLayout as any).splitPosition ?? 'right',
-                    brollRatio: (newLayout as any).splitRatio ?? 0.5,
-                  },
-                });
-              }}
-            />
+            <ColorField label="Background" value={currentColors.background} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, background: v } as any })} />
+            <ColorField label="Entry Name Color" value={currentColors.entryName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, entryName: v } as any })} />
+            <ColorField label="Character Color" value={currentColors.characterName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, characterName: v } as any })} />
+            <ColorField label="Role Title Color" value={currentColors.roleTitle} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, roleTitle: v } as any })} />
+          </div>
+
+          {activeSeq?.type === 'split-screen' && (
+            <>
+              <p className="section-label" style={{ marginBottom: 12 }}>Split Screen</p>
+              <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+                <SplitScreenSettings
+                  currentLayout={{
+                    ...currentLayout,
+                    splitPosition: activeSeq.splitScreenConfig?.position ?? 'right',
+                    splitRatio: activeSeq.splitScreenConfig?.brollRatio ?? 0.5,
+                  } as any}
+                  updateLayout={(newLayout) => {
+                    if (!activeSeq.id) return;
+                    updateSequence(activeSeq.id, {
+                      splitScreenConfig: {
+                        position: (newLayout as any).splitPosition ?? 'right',
+                        brollRatio: (newLayout as any).splitRatio ?? 0.5,
+                      },
+                    });
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  style={{ width: '100%', marginTop: 16, fontSize: 11 }}
+                  onClick={() => {
+                    if (!activeSeq.id) return;
+                    updateSequence(activeSeq.id, { type: 'scroll', splitScreenConfig: undefined });
+                  }}
+                >
+                  ← Back to Scroll
+                </Button>
+              </div>
+            </>
+          )}
+
+          <p className="section-label" style={{ marginBottom: 12 }}>Sort Order</p>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>
+              Sorts names within every role across the entire project alphabetically.
+            </p>
             <Button
               size="sm"
               variant="secondary"
-              style={{ width: '100%', marginTop: 16, fontSize: 11 }}
-              onClick={() => {
-                if (!activeSeq.id) return;
-                updateSequence(activeSeq.id, { type: 'scroll', splitScreenConfig: undefined });
-              }}
+              style={{ width: '100%', fontSize: 11 }}
+              onClick={() => useCreditsStore.getState().sortAllEntriesAlphabetically()}
             >
-              ← Back to Scroll
+              A → Z  Sort All Entries Alphabetically
             </Button>
           </div>
         </>
       )}
 
-      {/* Layout Size Selector */}
-      <AspectRatioSettings
-        currentLayout={currentLayout}
-        currentSpacing={currentSpacing}
-        updateTemplateModifications={updateTemplateModifications}
-      />
-
-      {/* Template Modifications Section (Project Level) */}
-      <p className="section-label" style={{ marginBottom: 12 }}>Project Colors</p>
-      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        <ColorField label="Background" value={currentColors.background} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, background: v } as any })} />
-        <ColorField label="Entry Name Color" value={currentColors.entryName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, entryName: v } as any })} />
-        <ColorField label="Character Color" value={currentColors.characterName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, characterName: v } as any })} />
-        <ColorField label="Role Title Color" value={currentColors.roleTitle} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, roleTitle: v } as any })} />
-        {/* <ColorField label="Dept. Header" value={currentColors.departmentHeader} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, departmentHeader: v } as any })} /> */}
-      </div>
-
-      <p className="section-label" style={{ marginBottom: 12 }}>Typography Mods</p>
-      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)' }}>
-        <div style={{ padding: "14px" }}>
-          <div className="scroll-container">
-              <div className="scroll-wrapper" style={{ gap: 6 }}>
-              {(['roleTitle', 'entryName', 'characterName'] as const).map((target) => (
-                  <Button
-                  key={target}
-                  size="sm"
-                  style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
-                  variant={activeTypographyTarget === target ? 'gold' : 'secondary'}
-                  onClick={() => setActiveTypographyTarget(target)}
-                  >
-                  {target === 'roleTitle' ? 'Role Title' : target === 'entryName' ? 'Entry Name' : 'Character Name'}
-                  </Button>
-              ))}
+      {/* ── Typography tab ────────────────────────────────────────────────── */}
+      {activeTab === 'typography' && (
+        <>
+          <p className="section-label" style={{ marginBottom: 12 }}>Typography Mods</p>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)' }}>
+            <div style={{ padding: "14px" }}>
+              <div className="scroll-container">
+                  <div className="scroll-wrapper" style={{ gap: 6 }}>
+                  {(['roleTitle', 'entryName', 'characterName'] as const).map((target) => (
+                      <Button
+                      key={target}
+                      size="sm"
+                      style={{ flex: 1, fontSize: 10, padding: '0 4px' }}
+                      variant={activeTypographyTarget === target ? 'gold' : 'secondary'}
+                      onClick={() => setActiveTypographyTarget(target)}
+                      >
+                      {target === 'roleTitle' ? 'Role Title' : target === 'entryName' ? 'Entry Name' : 'Character Name'}
+                      </Button>
+                  ))}
+                  </div>
               </div>
+            </div>
+            <TypographySettings
+              style={(currentFonts as any)[activeTypographyTarget]}
+              defaultValues={(template.fonts as any)[activeTypographyTarget]}
+              onStyleChange={(patch) => {
+                const newFonts = {
+                  ...currentFonts,
+                  [activeTypographyTarget]: { ...(currentFonts as any)[activeTypographyTarget], ...patch },
+                };
+                updateTemplateModifications({ fonts: newFonts as any });
+              }}
+            />
           </div>
-        </div>
-        <TypographySettings
-          style={(currentFonts as any)[activeTypographyTarget]}
-          defaultValues={(template.fonts as any)[activeTypographyTarget]}
-          onStyleChange={(patch) => {
-            const newFonts = {
-              ...currentFonts,
-              [activeTypographyTarget]: { ...(currentFonts as any)[activeTypographyTarget], ...patch },
-            };
-            updateTemplateModifications({ fonts: newFonts as any });
-          }}
-        />
-      </div>
+        </>
+      )}
 
-      <p className="section-label" style={{ marginBottom: 12 }}>Timing &amp; Layout</p>
-      <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
-        {(() => {
-          const isNonLandscape = currentLayout.resolution.height >= currentLayout.resolution.width;
-          return (
-            <div style={{ marginBottom: 16, opacity: isNonLandscape ? 0.4 : 1, pointerEvents: isNonLandscape ? 'none' : 'auto' }}>
-              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Default Columns</p>
+      {/* ── Timing tab ────────────────────────────────────────────────────── */}
+      {activeTab === 'timing' && (
+        <>
+          <p className="section-label" style={{ marginBottom: 12 }}>Timing</p>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+            <ScrollSettings
+              currentLayout={currentLayout}
+              updateLayout={(newLayout) => {
+                const oldSpeed = currentLayout.scrollSpeed || 50;
+                const newSpeed = newLayout.scrollSpeed || 50;
+                if (newSpeed !== oldSpeed) {
+                  const updatedSpacing = {
+                    ...currentSpacing,
+                    topPadding: Math.round(currentSpacing.topPadding * newSpeed / oldSpeed),
+                    bottomPadding: Math.round(currentSpacing.bottomPadding * newSpeed / oldSpeed),
+                  };
+                  updateTemplateModifications({ layout: newLayout, spacing: updatedSpacing });
+                  return;
+                }
+                updateTemplateModifications({ layout: newLayout });
+              }}
+              currentSpacing={currentSpacing}
+              updateSpacing={(newSpacing) => {
+                const speed = currentLayout.scrollSpeed || 50;
+                const oldLeadSecs = (currentSpacing.topPadding + currentSpacing.bottomPadding) / speed;
+                const newLeadSecs = ((newSpacing.topPadding ?? currentSpacing.topPadding) + (newSpacing.bottomPadding ?? currentSpacing.bottomPadding)) / speed;
+                const deltaSecs = newLeadSecs - oldLeadSecs;
+                if (deltaSecs !== 0) {
+                  (activeVideo?.sequences ?? []).forEach(seq => {
+                    if (seq.type === 'scroll') {
+                      updateSequence(seq.id, { durationInSeconds: Math.max(1, Math.round((seq.durationInSeconds + deltaSecs) * 10) / 10) });
+                    }
+                  });
+                }
+                updateTemplateModifications({ spacing: newSpacing });
+              }}
+            />
+
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12, marginTop: 12 }}>
+              <NumberField
+                label="Seconds per Card"
+                value={currentLayout.secondsPerCard}
+                min={1}
+                max={30}
+                onChange={(v) => updateTemplateModifications({ layout: { ...currentLayout, secondsPerCard: v } as any })}
+              />
+              <NumberField
+                label="FPS"
+                value={currentLayout.fps}
+                min={12}
+                max={60}
+                onChange={(v) => updateTemplateModifications({ layout: { ...currentLayout, fps: v } as any })}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ── Layout tab ────────────────────────────────────────────────────── */}
+      {activeTab === 'layout' && (
+        <>
+          <p className="section-label" style={{ marginBottom: 12 }}>Layout</p>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+            {(() => {
+              const isNonLandscape = currentLayout.resolution.height >= currentLayout.resolution.width;
+              return (
+                <div style={{ marginBottom: 16, opacity: isNonLandscape ? 0.4 : 1, pointerEvents: isNonLandscape ? 'none' : 'auto' }}>
+                  <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Default Columns</p>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {([1, 2, 3] as const).map((c) => (
+                      <Button key={c} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
+                        variant={currentLayout.columns === c ? 'gold' : 'secondary'}
+                        onClick={() => updateTemplateModifications({ layout: { ...currentLayout, columns: c } as any })}
+                      >
+                        {c} col
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div style={{ marginBottom: 16 }}>
+              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Name Position</p>
               <div style={{ display: 'flex', gap: 6 }}>
-                {([1, 2, 3] as const).map((c) => (
-                  <Button key={c} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
-                    variant={currentLayout.columns === c ? 'gold' : 'secondary'}
-                    onClick={() => updateTemplateModifications({ layout: { ...currentLayout, columns: c } as any })}
+                {(['left', 'right'] as const).map((pos) => (
+                  <Button key={pos} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
+                    variant={currentLayout.characterPosition === pos ? 'gold' : 'secondary'}
+                    onClick={() => updateTemplateModifications({ layout: { ...currentLayout, characterPosition: pos } as any })}
                   >
-                    {c} col
+                    {pos === 'left' ? '← Left' : 'Right →'}
                   </Button>
                 ))}
               </div>
             </div>
-          );
-        })()}
 
-        <div style={{ marginBottom: 16 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Character Name Position</p>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {(['left', 'right'] as const).map((pos) => (
-              <Button key={pos} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
-                variant={currentLayout.characterPosition === pos ? 'gold' : 'secondary'}
-                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, characterPosition: pos } as any })}
-              >
-                {pos === 'left' ? '← Left' : 'Right →'}
-              </Button>
-            ))}
+            <div style={{ marginBottom: 16 }}>
+              <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Role Title Position</p>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {(['top', 'left'] as const).map((pos) => (
+                  <Button key={pos} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
+                    variant={currentLayout.roleTitlePosition === pos ? 'gold' : 'secondary'}
+                    onClick={() => updateTemplateModifications({ layout: { ...currentLayout, roleTitlePosition: pos } as any })}
+                  >
+                    {pos === 'top' ? '↓ Top' : '← Left'}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
+              <SpacingSettings
+                currentSpacing={currentSpacing}
+                updateSpacing={(s) => updateTemplateModifications({ spacing: s })}
+              />
+            </div>
           </div>
-        </div>
+        </>
+      )}
 
-        <div style={{ marginBottom: 16 }}>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>Role Title Position</p>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {(['top', 'left'] as const).map((pos) => (
-              <Button key={pos} size="sm" style={{ flex: 1, fontSize: 11, padding: '0 4px' }}
-                variant={currentLayout.roleTitlePosition === pos ? 'gold' : 'secondary'}
-                onClick={() => updateTemplateModifications({ layout: { ...currentLayout, roleTitlePosition: pos } as any })}
-              >
-                {pos === 'top' ? '↓ Top' : '← Left'}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16, marginBottom: 16 }} />
-
-        <ScrollSettings
-          currentLayout={currentLayout}
-          updateLayout={(newLayout) => {
-            const oldSpeed = currentLayout.scrollSpeed || 50;
-            const newSpeed = newLayout.scrollSpeed || 50;
-            if (newSpeed !== oldSpeed) {
-              const updatedSpacing = {
-                ...currentSpacing,
-                topPadding: Math.round(currentSpacing.topPadding * newSpeed / oldSpeed),
-                bottomPadding: Math.round(currentSpacing.bottomPadding * newSpeed / oldSpeed),
-              };
-              updateTemplateModifications({ layout: newLayout, spacing: updatedSpacing });
-              return;
-            }
-            updateTemplateModifications({ layout: newLayout });
+      {/* ── Cinematic tab ─────────────────────────────────────────────────── */}
+      {activeTab === 'cinematic' && (
+        <CinematicBackdropSettings
+          template={{
+            ...(template as any),
+            fonts: { ...currentFonts, scriptFonts: (mods.fonts as any)?.scriptFonts ?? (template as any)?.fonts?.scriptFonts },
+            backdrop: (mods as any).backdrop ?? (template as any)?.backdrop,
+            borderOverlay: (mods as any).borderOverlay ?? (template as any)?.borderOverlay,
+            ornaments: (mods as any).ornaments ?? (template as any)?.ornaments ?? [],
+            motion: (mods as any).motion ?? (template as any)?.motion,
           }}
-          currentSpacing={currentSpacing}
-          updateSpacing={(newSpacing) => {
-            const speed = currentLayout.scrollSpeed || 50;
-            const oldLeadSecs = (currentSpacing.topPadding + currentSpacing.bottomPadding) / speed;
-            const newLeadSecs = ((newSpacing.topPadding ?? currentSpacing.topPadding) + (newSpacing.bottomPadding ?? currentSpacing.bottomPadding)) / speed;
-            const deltaSecs = newLeadSecs - oldLeadSecs;
-            if (deltaSecs !== 0) {
-              (activeVideo?.sequences ?? []).forEach(seq => {
-                if (seq.type === 'scroll') {
-                  updateSequence(seq.id, { durationInSeconds: Math.max(1, Math.round((seq.durationInSeconds + deltaSecs) * 10) / 10) });
-                }
-              });
-            }
-            updateTemplateModifications({ spacing: newSpacing });
-          }}
+          updateTemplate={(patch) => updateTemplateModifications(patch as any)}
         />
-
-        <SpacingSettings
-          currentSpacing={currentSpacing}
-          updateSpacing={(s) => updateTemplateModifications({ spacing: s })}
-        />
-      </div>
-
-      <CinematicBackdropSettings
-        template={{
-          ...(template as any),
-          fonts: { ...currentFonts, scriptFonts: (mods.fonts as any)?.scriptFonts ?? (template as any)?.fonts?.scriptFonts },
-          backdrop: (mods as any).backdrop ?? (template as any)?.backdrop,
-          borderOverlay: (mods as any).borderOverlay ?? (template as any)?.borderOverlay,
-          ornaments: (mods as any).ornaments ?? (template as any)?.ornaments ?? [],
-          motion: (mods as any).motion ?? (template as any)?.motion,
-        }}
-        updateTemplate={(patch) => updateTemplateModifications(patch as any)}
-      />
+      )}
 
     </div>
   );

@@ -5,8 +5,6 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { StylePanel } from '../../../../components/editor/StylePanel';
 import { FreeElementsPanel } from '../../../../components/editor/FreeElementsPanel';
-import { FreeElementInspector } from '../../../../components/editor/FreeElementInspector';
-import { SequenceInspector } from '../../../../components/editor/SequenceInspector';
 import { TimelineEditor } from '../../../../components/editor/TimelineEditor';
 import { LivePreview } from '../../../../components/editor/LivePreview';
 import { DirectorAssistant } from '../../../../components/chat/DirectorAssistant';
@@ -396,12 +394,7 @@ export default function ScopedEditorPage() {
             <p className="section-label">Style Controls</p>
           </div>
           <div ref={rightPanelScrollRef} style={{ flex: 1, overflowY: 'auto', paddingTop: 16 }}>
-            {selectedSequenceId
-              ? <><SequenceInspector /><StylePanel /></>
-              : selectedFreeElementId
-                ? <><FreeElementInspector currentScrollY={currentScrollY} /><StylePanel /></>
-                : <StylePanel />
-            }
+            <StylePanel currentScrollY={currentScrollY} />
           </div>
         </div>
       </div>
