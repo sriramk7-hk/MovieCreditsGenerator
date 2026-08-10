@@ -368,6 +368,9 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
         <div style={{
           position: 'absolute',
           width: '100%',
+          paddingLeft: spacing.leftMargin ?? 0,
+          paddingRight: spacing.rightMargin ?? 0,
+          boxSizing: 'border-box',
           transform: `translate3d(0, ${translateY}px, 0)`,
           willChange: 'transform',
           backfaceVisibility: 'hidden',
@@ -409,6 +412,9 @@ export const CreditsRoll: React.FC<CreditsRollProps> = ({
       <div style={{
         position: 'absolute',
         width: '100%',
+        paddingLeft: spacing.leftMargin ?? 0,
+        paddingRight: spacing.rightMargin ?? 0,
+        boxSizing: 'border-box',
         transform: `translate3d(0, ${translateY}px, 0)`,
         willChange: 'transform',
         backfaceVisibility: 'hidden',

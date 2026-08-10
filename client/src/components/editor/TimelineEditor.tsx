@@ -830,7 +830,7 @@ export function TimelineEditor({
             {/* Drop zone — top of stack, new layers land above sequences */}
             <div
               style={{
-                height: DROP_ZONE_H, width: Math.max(seqsContentWidth, 120),
+                height: DROP_ZONE_H, width: timelineWidth,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 border: `1px dashed ${isDropTarget ? 'var(--gold-30)' : 'var(--border-subtle)'}`,
                 background: isDropTarget ? 'rgba(255,215,0,0.04)' : 'transparent',

@@ -1,27 +1,11 @@
 'use client';
 
 import React from 'react';
-import { Slider } from '@/components/ui/slider';
+import { SliderRow } from './sharedControls';
 
 interface SpacingSettingsProps {
   currentSpacing: any;
   updateSpacing: (spacing: any) => void;
-}
-
-function SliderRow({ label, value, min, max, step = 1, onChange, unit = '' }: any) {
-  return (
-    <div style={{ marginBottom: 14 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
-        <span style={{ fontSize: 12, color: 'var(--gold-20)' }}>{value}{unit}</span>
-      </div>
-      <Slider
-        value={[value]} min={min} max={max} step={step}
-        onValueChange={(val) => onChange(Array.isArray(val) ? val[0] : val)}
-        className="[&_[data-slot=slider-range]]:bg-[var(--gold-30)] [&_[data-slot=slider-thumb]]:border-[var(--gold-30)]"
-      />
-    </div>
-  );
 }
 
 export function SpacingSettings({ currentSpacing, updateSpacing }: SpacingSettingsProps) {

@@ -70,6 +70,8 @@ export interface SpacingConfig {
   titleEntryGap: number;    // px between role title and its entries block
   topPadding: number;       // px at start of credits (blank lead-in)
   bottomPadding: number;    // px at end of credits (blank trail-out)
+  leftMargin?: number;      // px inset from left canvas edge — shrinks usable content width
+  rightMargin?: number;     // px inset from right canvas edge
 }
 
 export interface ImageStyleConfig {
@@ -171,6 +173,8 @@ export const DEFAULT_TEMPLATE: Omit<TemplateObject, 'id' | 'createdAt' | 'update
     titleEntryGap: 24,
     topPadding: 0,
     bottomPadding: 1080,
+    leftMargin: 0,
+    rightMargin: 0,
   },
   layout: {
     columns: 1,

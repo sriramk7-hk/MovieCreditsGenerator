@@ -344,7 +344,7 @@ export function ManifestScrollContent({
   const displayRows = groupIntoDisplayRows(renderManifest);
 
   return (
-    <div style={{ position: 'absolute', width: '100%', top: '100%', transform: `translateY(-${currentY}px)`, textAlign: 'center', willChange: 'transform' }}>
+    <div style={{ position: 'absolute', width: '100%', top: '100%', paddingLeft: spacing.leftMargin ?? 0, paddingRight: spacing.rightMargin ?? 0, boxSizing: 'border-box', transform: `translateY(-${currentY}px)`, textAlign: 'center', willChange: 'transform' }}>
       <div style={{ height: spacing.topPadding }} />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: '100%', gap: 0 }}>
         {displayRows.map((row) => {
@@ -563,7 +563,7 @@ export function ScrollPreview({
 
   const scrollContent = (
     <div
-      style={{ position: 'absolute', width: '100%', top: '100%', transform: `translateY(-${currentY}px)`, textAlign: 'center', willChange: 'transform' }}
+      style={{ position: 'absolute', width: '100%', top: '100%', paddingLeft: template.spacing.leftMargin ?? 0, paddingRight: template.spacing.rightMargin ?? 0, boxSizing: 'border-box', transform: `translateY(-${currentY}px)`, textAlign: 'center', willChange: 'transform' }}
       onDragOver={handleScrollDragOver}
       onDragLeave={handleScrollDragLeave}
       onDrop={handleScrollDrop}

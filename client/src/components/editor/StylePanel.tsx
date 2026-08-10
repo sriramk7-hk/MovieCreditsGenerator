@@ -20,7 +20,7 @@ import { AspectRatioSettings } from './settings/AspectRatioSettings';
 import { ScrollSettings } from './settings/ScrollSettings';
 import { SpacingSettings } from './settings/SpacingSettings';
 import { SplitScreenSettings } from './settings/SplitScreenSettings';
-import { ColorField, NumberField } from './settings/sharedControls';
+import { ColorField, NumberField, SliderRow } from './settings/sharedControls';
 import { CinematicBackdropSettings } from './settings/CinematicBackdropSettings';
 const GOOGLE_FONTS = ALL_FONT_NAMES;
 
@@ -180,6 +180,8 @@ export function StylePanel({ currentScrollY }: { currentScrollY?: number } = {})
     titleEntryGap: mods.spacing?.titleEntryGap ?? template?.spacing.titleEntryGap ?? 16,
     topPadding: mods.spacing?.topPadding ?? template?.spacing.topPadding ?? 1080,
     bottomPadding: mods.spacing?.bottomPadding ?? template?.spacing.bottomPadding ?? 1080,
+    leftMargin: mods.spacing?.leftMargin ?? template?.spacing.leftMargin ?? 0,
+    rightMargin: mods.spacing?.rightMargin ?? template?.spacing.rightMargin ?? 0,
   };
   // Sync CSS vars dynamically incorporating modifications
   useEffect(() => {
@@ -765,6 +767,22 @@ export function StylePanel({ currentScrollY }: { currentScrollY?: number } = {})
             <ColorField label="Entry Name Color" value={currentColors.entryName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, entryName: v } as any })} />
             <ColorField label="Character Color" value={currentColors.characterName} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, characterName: v } as any })} />
             <ColorField label="Role Title Color" value={currentColors.roleTitle} onChange={(v) => updateTemplateModifications({ colors: { ...mods.colors, roleTitle: v } as any })} />
+          </div>
+
+          <p className="section-label" style={{ marginBottom: 12 }}>Canvas Margins</p>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+            <SliderRow
+              label="Left Margin"
+              value={currentSpacing.leftMargin}
+              min={0} max={400} unit="px"
+              onChange={(v) => updateTemplateModifications({ spacing: { ...currentSpacing, leftMargin: v } as any })}
+            />
+            <SliderRow
+              label="Right Margin"
+              value={currentSpacing.rightMargin}
+              min={0} max={400} unit="px"
+              onChange={(v) => updateTemplateModifications({ spacing: { ...currentSpacing, rightMargin: v } as any })}
+            />
           </div>
 
           {activeSeq?.type === 'split-screen' && (
