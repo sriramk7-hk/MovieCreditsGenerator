@@ -16,7 +16,7 @@ export function MediaCard({ item, onDelete }: MediaCardProps) {
     e.dataTransfer.effectAllowed = 'copy';
     e.dataTransfer.setData(
       'application/x-media',
-      JSON.stringify({ url: item.url, type: item.type }),
+      JSON.stringify({ url: item.url, type: item.type, category: item.category }),
     );
   }
 

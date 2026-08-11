@@ -5,11 +5,24 @@ import { MediaCard } from './media/MediaCard';
 import { useMediaLibrary, uploadMediaFile, deleteMediaItem } from './media/useMediaLibrary';
 import { Button } from '@/components/ui/button';
 
+const CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: '',            label: 'Auto (default)' },
+  { value: 'backdrop',    label: 'Backdrop' },
+  { value: 'border',      label: 'Border' },
+  { value: 'ornament',    label: 'Ornament' },
+  { value: 'image',       label: 'Image' },
+  { value: 'logo',        label: 'Logo' },
+  { value: 'divider',     label: 'Divider' },
+  { value: 'lower-third', label: 'Lower third' },
+  { value: 'overlay',     label: 'Overlay' },
+];
+
 export function UploadsPanel() {
   const { items, isLoading, error, refresh } = useMediaLibrary('user_upload');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [category, setCategory] = useState<string>('');
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -19,7 +32,7 @@ export function UploadsPanel() {
     setIsUploading(true);
     setUploadError(null);
     try {
-      await uploadMediaFile(file);
+      await uploadMediaFile(file, category || undefined);
       await refresh();
     } catch (err: any) {
       setUploadError(err.message ?? 'Upload failed');
@@ -40,7 +53,7 @@ export function UploadsPanel() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Upload button */}
-      <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
+      <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <input
           ref={fileInputRef}
           type="file"
@@ -48,6 +61,20 @@ export function UploadsPanel() {
           style={{ display: 'none' }}
           onChange={handleFileChange}
         />
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          disabled={isUploading}
+          style={{
+            width: '100%', padding: '5px 8px', borderRadius: 'var(--r-sm)',
+            border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)',
+            color: 'var(--text-primary)', fontSize: 11,
+          }}
+        >
+          {CATEGORY_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
         <Button
           variant="gold"
           size="sm"

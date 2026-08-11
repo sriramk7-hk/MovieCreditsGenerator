@@ -6,7 +6,10 @@ export enum MediaCategory {
   Animation = 'animation',
   Image = 'image',
   Emojis = 'emojis',
-  CuteAnimals = 'cute-animals'
+  CuteAnimals = 'cute-animals',
+  Backdrop = 'backdrop',
+  Border = 'border',
+  Ornament = 'ornament'
 }
 
 /** Keyword → category map used by the chat agent to infer category from natural-language prompts. */
@@ -17,7 +20,12 @@ export const PROMPT_CATEGORY_KEYWORDS: Record<string, MediaCategory> = {
   'lower-third': MediaCategory.LowerThird,
   overlay: MediaCategory.Overlay,
   watermark: MediaCategory.Logo,
-  background: MediaCategory.Overlay,
+  background: MediaCategory.Backdrop,
+  backdrop: MediaCategory.Backdrop,
+  border: MediaCategory.Border,
+  frame: MediaCategory.Border,
+  ornament: MediaCategory.Ornament,
+  emblem: MediaCategory.Ornament,
   animation: MediaCategory.Animation,
   gif: MediaCategory.Animation,
   image: MediaCategory.Image,

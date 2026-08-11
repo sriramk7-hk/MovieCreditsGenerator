@@ -6,6 +6,7 @@ import type { FreeElement, FontConfig } from '@shared/types/project.types';
 import { Button } from '@/components/ui/button';
 import { TypographySettings } from './settings/TypographySettings';
 import { AIScenePanel } from './ai-scene';
+import { AssetPickerField } from './media/AssetPickerField';
 
 const ANIM_TYPE_OPTS = [
   { value: 'none',    label: 'None'    },
@@ -21,6 +22,44 @@ const BLEND_MODE_OPTS = [
   { value: 'soft-light', label: 'Soft Light' },
   { value: 'screen',     label: 'Screen'     },
 ] as const;
+
+// Canvas anchor grid — matches the 7 preset positions the old ornaments UI offered.
+const CANVAS_W = 1920;
+const CANVAS_H = 1080;
+const PLACEMENT_PRESETS = [
+  { value: 'custom',        label: 'Custom' },
+  { value: 'top-left',      label: 'Top left' },
+  { value: 'top-center',    label: 'Top center' },
+  { value: 'top-right',     label: 'Top right' },
+  { value: 'center',        label: 'Center' },
+  { value: 'bottom-left',   label: 'Bottom left' },
+  { value: 'bottom-center', label: 'Bottom center' },
+  { value: 'bottom-right',  label: 'Bottom right' },
+] as const;
+type PlacementPreset = typeof PLACEMENT_PRESETS[number]['value'];
+
+function resolvePreset(preset: Exclude<PlacementPreset, 'custom'>, w: number, h: number): { x: number; y: number } {
+  switch (preset) {
+    case 'top-left':      return { x: 0,                    y: 0 };
+    case 'top-center':    return { x: (CANVAS_W - w) / 2,   y: 0 };
+    case 'top-right':     return { x: CANVAS_W - w,         y: 0 };
+    case 'center':        return { x: (CANVAS_W - w) / 2,   y: (CANVAS_H - h) / 2 };
+    case 'bottom-left':   return { x: 0,                    y: CANVAS_H - h };
+    case 'bottom-center': return { x: (CANVAS_W - w) / 2,   y: CANVAS_H - h };
+    case 'bottom-right':  return { x: CANVAS_W - w,         y: CANVAS_H - h };
+  }
+}
+
+function detectPreset(x: number, y: number, w: number, h: number): PlacementPreset {
+  const eps = 2;
+  const match = (a: number, b: number) => Math.abs(a - b) <= eps;
+  for (const p of PLACEMENT_PRESETS) {
+    if (p.value === 'custom') continue;
+    const target = resolvePreset(p.value, w, h);
+    if (match(x, target.x) && match(y, target.y)) return p.value;
+  }
+  return 'custom';
+}
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -119,21 +158,13 @@ export function FreeElementInspector({ currentScrollY }: { currentScrollY?: numb
         </div>
 
         <div style={sectionStyle}>
-          {/* URL */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <FieldLabel>Image URL</FieldLabel>
-            <input
-              type="text"
-              value={el.url ?? ''}
-              onChange={(e) => patch({ url: e.target.value })}
-              placeholder="https://…"
-              style={{
-                width: '100%', padding: '5px 8px', borderRadius: 'var(--r-sm)',
-                border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)',
-                color: 'var(--text-primary)', fontSize: 12,
-              }}
-            />
-          </div>
+          {/* Asset picker — choose from Elements/Uploads instead of pasting a URL */}
+          <AssetPickerField
+            label={isBackdrop ? 'Backdrop image' : 'Border image'}
+            value={el.url}
+            onChange={(url) => patch({ url })}
+            preferCategory={isBackdrop ? 'backdrop' : 'border'}
+          />
 
           {/* Blend mode */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -242,21 +273,13 @@ export function FreeElementInspector({ currentScrollY }: { currentScrollY?: numb
       </div>
 
       <div style={sectionStyle}>
-        {/* URL */}
-        {/* <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <FieldLabel>URL</FieldLabel>
-          <input
-            type="text"
+        {(el.type === 'image' || el.type === 'animation') && (
+          <AssetPickerField
+            label="Asset"
             value={el.url}
-            onChange={e => patch({ url: e.target.value })}
-            placeholder="https://…"
-            style={{
-              width: '100%', padding: '5px 8px', borderRadius: 'var(--r-sm)',
-              border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)',
-              color: 'var(--text-primary)', fontSize: 12,
-            }}
+            onChange={(url) => patch({ url })}
           />
-        </div> */}
+        )}
 
         {/* Animation controls */}
         {el.type === 'animation' && (
@@ -408,6 +431,34 @@ export function FreeElementInspector({ currentScrollY }: { currentScrollY?: numb
       {/* Fixed placement — always at the bottom */}
       <div style={{ ...sectionStyle, borderBottom: 'none' }}>
         <FieldLabel>Placement</FieldLabel>
+
+        {/* Preset anchor — snaps x/y to a canvas corner/edge/center. */}
+        {(() => {
+          const w = el.width ?? 200;
+          const h = el.height ?? 200;
+          const current = detectPreset(el.x, el.y, w, h);
+          return (
+            <select
+              value={current}
+              onChange={(e) => {
+                const p = e.target.value as PlacementPreset;
+                if (p === 'custom') return;
+                const { x, y } = resolvePreset(p, w, h);
+                patch({ x, y, ...(el.fixed ? {} : { fixed: true }) });
+              }}
+              style={{
+                width: '100%', padding: '5px 8px', borderRadius: 'var(--r-sm)',
+                border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)',
+                color: 'var(--text-primary)', fontSize: 12,
+              }}
+            >
+              {PLACEMENT_PRESETS.map((p) => (
+                <option key={p.value} value={p.value}>{p.label}</option>
+              ))}
+            </select>
+          );
+        })()}
+
         <div style={{ display: 'flex', gap: 4 }}>
           {([{ value: false, label: 'Relative' }, { value: true, label: 'Fixed' }] as const).map(opt => (
             <button

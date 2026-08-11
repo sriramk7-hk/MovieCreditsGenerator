@@ -620,12 +620,25 @@ export function TimelineEditor({
     setIsDropTarget(false);
     const raw = e.dataTransfer.getData('application/x-media');
     if (!raw) return;
-    const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
+    const { url, type, category } = JSON.parse(raw) as { url: string; type: 'image' | 'animation'; category?: string };
     const el = scrollRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const startTime = Math.max(0, Math.round(((e.clientX - rect.left + el.scrollLeft) / PX_PER_SECOND) * 2) / 2);
     const newId = generateObjectId();
+
+    // Cinematic categories become fullscreen backdrop/border layers. The store
+    // fills in fullscreen width/height/x/y/fixed defaults for these types.
+    const cinematicType = category === 'backdrop' ? 'backdrop'
+                        : category === 'border'   ? 'border'
+                        : null;
+    if (cinematicType) {
+      addFreeElement(
+        { id: newId, url, type: cinematicType, x: 0, y: 0, startTime } as any,
+        cinematicType === 'backdrop' ? 'bottom' : 'top',
+      );
+      return;
+    }
 
     // Compute scroll offset at startTime using frame-based arithmetic (mirrors LivePreview drop handler)
     const fps = mergedTemplate?.layout.fps ?? 30;

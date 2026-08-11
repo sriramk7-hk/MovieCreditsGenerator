@@ -45,9 +45,10 @@ export function useMediaLibrary(source: 'user_upload' | 'preinstalled') {
   return { items, isLoading, error, refresh };
 }
 
-export async function uploadMediaFile(file: File): Promise<MediaItem> {
+export async function uploadMediaFile(file: File, category?: string): Promise<MediaItem> {
   const formData = new FormData();
   formData.append('file', file);
+  if (category) formData.append('category', category);
 
   const res = await fetch(`${BASE_URL}/media/upload`, {
     method: 'POST',

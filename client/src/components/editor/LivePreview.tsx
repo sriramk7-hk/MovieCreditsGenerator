@@ -273,7 +273,20 @@ export function LivePreview({
 
     const raw = e.dataTransfer.getData('application/x-media');
     if (!raw) return;
-    const { url, type } = JSON.parse(raw) as { url: string; type: 'image' | 'animation' };
+    const { url, type, category } = JSON.parse(raw) as { url: string; type: 'image' | 'animation'; category?: string };
+
+    // Cinematic categories become fullscreen backdrop/border layers regardless of drop position.
+    const cinematicType = category === 'backdrop' ? 'backdrop'
+                        : category === 'border'   ? 'border'
+                        : null;
+    if (cinematicType) {
+      addFreeElement(
+        { id: newId, url, type: cinematicType, x: 0, y: 0, startTime: elapsed } as any,
+        cinematicType === 'backdrop' ? 'bottom' : 'top',
+      );
+      return;
+    }
+
     addFreeElement({ id: newId, url, type, x, y, ...(fixed ? { fixed } : {}), startTime: elapsed, durationInSeconds: 5 });
     // addFreeElement already places the new element at the top of layerOrder.
   }
