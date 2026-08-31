@@ -110,6 +110,10 @@ export interface TemplateObject {
   name: string;
   description?: string;
   genre?: string;           // 'thriller' | 'romance' | 'horror' | 'classic' | etc.
+  // Natural-language intent hint sent to the smart-apply agent every time this
+  // template is applied. Author-typed when the developer publishes; otherwise
+  // auto-derived at save time from the composition structure. Not user-facing.
+  applyPrompt?: string;
   fonts: {
     departmentHeader: FontConfig;
     roleTitle: FontConfig;

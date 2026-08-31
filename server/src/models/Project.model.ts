@@ -1,40 +1,26 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { ProjectSchema, VideoDeliverable, ElementOverride } from '../types/project.types';
+import { fontFields } from './_shared/fontFields';
+import {
+  BackdropSchema,
+  BorderOverlaySchema,
+  OrnamentSchema,
+  TemplateOverridesSchema,
+} from './Template.model';
 
 export interface ProjectDocument extends Omit<ProjectSchema, 'id' | '_id'>, Document { }
 
-export const FontConfigSchema =  new Schema({
-  color: String,
-  fontSize: Number,
-  fontWeight: { type: Number, default: 400, enum: [100, 200, 300, 400, 500, 600, 700, 800, 900] },
-  fontFamily: String,
-  fontStyle: { type: String, enum: ['normal', 'italic'] },
-  textDecoration: { type: String, enum: ['none', 'underline', 'line-through'] },
-  textDecorationStyle: { type: String, enum: ['solid', 'dashed', 'dotted', 'wavy', 'double'] },
-  textDecorationColor: String,
-  textDecorationThickness: Number,
-  underlineOffset: Number,
-  letterSpacing: Number,
-  textTransform: { type: String, enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
-  textAlign: { type: String, enum: ['left' , 'center' , 'right'] },
-  isHighlighted: Boolean,
-  textShadowOffsetX: Number,
-  textShadowOffsetY: Number,
-  textShadowBlur:    Number,
-  textShadowColor:   String,
-  strokeWidth: Number,
-  strokeColor: String,
-  gradientColors: [String],
-  gradientAngle:  Number,
-  glowColor:  String,
-  glowSize:   Number,
-  glowLayers: Number,
-})
+// Legacy alias — Template.model still imports this name, and external callers
+// may reference it. Composed from `fontFields` so it stays in lockstep with the
+// other schemas that spread the same object.
+export const FontConfigSchema = new Schema(fontFields, { _id: false });
 
-// The centralized override schema for granular control
+// The centralized override schema for granular control.
+// Composed by spreading `fontFields` — do NOT `.add()` an external schema here,
+// because `.add()` mutates the shared object across every consumer.
 const StyleOverrideSchema = new Schema(
   {
-    
+    ...fontFields,
     offsetX: { type: Number, default: 0 },
     offsetY: { type: Number, default: 0 },
     zIndex: { type: Number, default: 1 },
@@ -52,8 +38,6 @@ const StyleOverrideSchema = new Schema(
   { _id: false }
 );
 
-StyleOverrideSchema.add(FontConfigSchema)
-
 const AIHTMLConfigSchema = new Schema(
   {
     prompt: String,
@@ -67,6 +51,20 @@ const AIHTMLConfigSchema = new Schema(
         },
       ],
       default: [],
+    },
+    // Version history of AI-generated HTML — matches the shared AISceneHistoryEntry
+    // type. Previously absent from the Mongoose schema, so `history` writes were
+    // silently dropped.
+    history: {
+      type: [
+        {
+          html: String,
+          prompt: String,
+          timestamp: Number,
+          _id: false,
+        },
+      ],
+      default: undefined,
     },
   },
   { _id: false }
@@ -102,6 +100,7 @@ const FreeElementSchema = new Schema(
 
 const CardTextElementSchema = new Schema(
   {
+    ...fontFields,
     id: { type: String, required: true },
     text: { type: String, default: '' },
     x: { type: Number, },
@@ -113,18 +112,64 @@ const CardTextElementSchema = new Schema(
   { _id: false }
 );
 
-CardTextElementSchema.add(FontConfigSchema)
+// Per-sequence style + element overrides. Reuses the same Backdrop / Border /
+// Ornament schemas as Template so a sequence-level tweak can't drift out of
+// shape from a template-level one.
+const SequenceOverridesSchema = new Schema(
+  {
+    textElements: [CardTextElementSchema],
+    freeElements: [FreeElementSchema],
+    animationType: {
+      type: String,
+      enum: ['none', 'fade', 'slide', 'slideHorizontal', 'zoom', 'blur', 'flip'],
+    },
+    animationDurationSec: Number,
+    backgroundColor: String,
+    backdrop: BackdropSchema,
+    borderOverlay: BorderOverlaySchema,
+    ornaments: { type: [OrnamentSchema], default: undefined },
+  },
+  { _id: false }
+);
 
-const SequenceOverridesSchema = new Schema({
-  textElements: [CardTextElementSchema],
-  freeElements: [FreeElementSchema],
-  animationType: String,
-  backgroundColor: String,
-  // Per-sequence layered backdrop overrides (see template.types.ts).
-  backdrop: { type: Schema.Types.Mixed },
-  borderOverlay: { type: Schema.Types.Mixed },
-  ornaments: { type: [Schema.Types.Mixed], default: undefined },
-})
+const ManifestOrnamentSchema = new Schema(
+  {
+    top: String,
+    bottom: String,
+    divider: String,
+  },
+  { _id: false }
+);
+
+const ScriptLabelSchema = new Schema(
+  {
+    language: String,
+    label: String,
+  },
+  { _id: false }
+);
+
+const RenderManifestItemSchema = new Schema(
+  {
+    targetId: { type: String, required: true }, // ObjectId string for schema roles; UUID for inline items
+    itemType: { type: String, enum: ['role', 'text-block', 'image'], required: true },
+    order: { type: Number, required: true },
+    textContent: String,
+    styleOverride: StyleOverrideSchema,
+    width: { type: Number },
+    imageUrl: String,
+    imageWidth: Number,
+    imageHeight: Number,
+    imageObjectFit: { type: String, enum: ['contain', 'cover', 'fill', 'none'] },
+    imageBorderRadius: Number,
+    imageOpacity: Number,
+    rowGroup: { type: String },
+    rowVariant: { type: String, enum: ['dense', 'hero', 'hero-multiscript'] },
+    scriptLabels: [ScriptLabelSchema],
+    ornament: ManifestOrnamentSchema,
+  },
+  { _id: false }
+);
 
 // Sequence block on the video timeline
 const VideoSequenceSchema = new Schema(
@@ -139,38 +184,9 @@ const VideoSequenceSchema = new Schema(
     startTime: { type: Number },
     targetEntryId: { type: Schema.Types.ObjectId },
     label: String,
-    sequenceOverrides: { type: SequenceOverridesSchema, default: {} },
+    sequenceOverrides: { type: SequenceOverridesSchema, default: () => ({}) },
     isSelectiveScroll: { type: Boolean, default: false },
-    renderManifest: [
-      {
-        targetId: { type: String, required: true }, // ObjectId string for schema roles; UUID for inline items
-        itemType: { type: String, enum: ['role', 'text-block', 'image'], required: true },
-        order: { type: Number, required: true },
-        textContent: String,
-        styleOverride: { type: Schema.Types.Mixed },
-        width: { type: Number },
-        imageUrl: String,
-        imageWidth: Number,
-        imageHeight: Number,
-        imageObjectFit: { type: String, enum: ['contain', 'cover', 'fill', 'none'] },
-        imageBorderRadius: Number,
-        imageOpacity: Number,
-        rowGroup: { type: String },
-        rowVariant: { type: String, enum: ['dense', 'hero', 'hero-multiscript'] },
-        scriptLabels: [
-          {
-            language: { type: String },
-            label: { type: String },
-            _id: false,
-          },
-        ],
-        ornament: {
-          top: String,
-          bottom: String,
-          divider: String,
-        },
-      },
-    ],
+    renderManifest: [RenderManifestItemSchema],
     splitScreenConfig: {
       position: { type: String, enum: ['left', 'right', 'top', 'bottom'] },
       brollRatio: { type: Number, min: 0.2, max: 0.8 },
@@ -211,7 +227,15 @@ const RenderRecordSchema = new Schema(
 const VideoDeliverableSchema = new Schema({
   videoName: { type: String, required: true },
   baseTemplateId: { type: Schema.Types.ObjectId, ref: 'Template', required: true },
-  templateModifications: { type: Schema.Types.Mixed, default: {} },
+  // Real all-optional mirror of TemplateModelSchema — replaces the previous
+  // Schema.Types.Mixed so writes are shape-validated against the actual
+  // template contract and the two schemas can't drift.
+  templateModifications: { type: TemplateOverridesSchema, default: () => ({}) },
+
+  // Free-string layout preset id (see client/packages/shared/layout-presets/types.ts
+  // `LayoutPresetId`). Persisted so the picker can highlight the active card
+  // after a reload. Not enumified here so adding a new preset only touches shared TS.
+  appliedLayoutPresetId: { type: String, default: null },
 
   // Separated arrays for strict targeting based on the ObjectIds from the Credit collection
   departmentOverrides: [ElementOverrideSchema],

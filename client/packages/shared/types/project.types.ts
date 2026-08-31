@@ -216,6 +216,10 @@ export interface VideoDeliverable {
   videoName: string;
   baseTemplateId: string | TemplateObject;
   templateModifications?: Partial<TemplateObject>;
+  // Which layout preset was last applied to this video (if any). Used purely to
+  // highlight the "active" card in the preset picker; render pipeline ignores it.
+  // Stored as free string in the DB so future presets don't need a schema change.
+  appliedLayoutPresetId?: string | null;
   departmentOverrides?: ElementOverride[];
   roleOverrides?: ElementOverride[];
   entryOverrides?: ElementOverride[];
