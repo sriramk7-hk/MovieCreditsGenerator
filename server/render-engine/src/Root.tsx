@@ -312,7 +312,12 @@ export const RemotionRoot: React.FC = () => {
         defaultProps={textProps}
         calculateMetadata={({ props }: any) => {
           const fps = (props.fps as number) || 30;
-          const seqs: Array<{ durationInSeconds: number }> = props.sequences ?? [];
+          const seqs: Array<{ durationInSeconds: number }> | undefined = props.sequences;
+          // Sequences is a required, non-empty invariant since the legacy
+          // credit-height-driven render path was retired.
+          if (!seqs || seqs.length === 0) {
+            throw new Error('SequenceTimeline requires non-empty sequences[] — legacy no-sequence path was retired');
+          }
           const totalSec = seqs.reduce((s, seg) => s + seg.durationInSeconds, 0);
           const res = (props.template as any)?.layout?.resolution;
           return {

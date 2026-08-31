@@ -3,7 +3,6 @@ import { TemplateObject, LayoutResult } from '../types/template.types';
 import { ElementOverride, VideoSequence, FreeElement } from '../types/project.types';
 import {
   calculateTotalHeight as sharedCalcHeight,
-  calculateLayout as sharedCalcLayout,
   calculateFramesForSequences,
   LAYOUT_CHUNK_DURATION_SECONDS,
 } from '@shared/utils/calculateLayout';
@@ -29,6 +28,10 @@ export function calculateTotalHeight(
  * Layout result for a sequence-based video — duration is max(startTime+duration)
  * across sequences AND overlays (freeElements). totalHeightPx and effectivePps
  * are not meaningful in this mode.
+ *
+ * The legacy `calculateLayout` (credit-height-driven) server wrapper was retired
+ * — the render pipeline is sequence-only. The shared `@shared/utils/calculateLayout`
+ * still exists for the client-side editor's empty-project preview (useLayoutEngine).
  */
 export function calculateSequenceLayout(
   sequences: VideoSequence[],
@@ -46,19 +49,6 @@ export function calculateSequenceLayout(
     chunkCount: Math.max(1, Math.ceil(totalDurationSeconds / CHUNK_DURATION_SECONDS)),
     chunkDurationSeconds: CHUNK_DURATION_SECONDS,
   };
-}
-
-export function calculateLayout(
-  schema: CreditSchema,
-  template: TemplateObject,
-  targetAudioDurationSeconds?: number,
-  overrides?: {
-    department?: ElementOverride[];
-    role?: ElementOverride[];
-    entry?: ElementOverride[];
-  }
-): LayoutResult {
-  return sharedCalcLayout(schema, template, targetAudioDurationSeconds, overrides, CHUNK_DURATION_SECONDS);
 }
 
 /**

@@ -3,7 +3,7 @@ import mongoose, { Types } from 'mongoose';
 import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
-import { calculateLayout, calculateSequenceLayout } from '../services/layout.service';
+import { calculateSequenceLayout } from '../services/layout.service';
 import { enqueueRenderJob } from '../services/render.service';
 import { createError } from '../middleware/error.middleware';
 import { TemplateObject } from '../types/template.types';
@@ -55,20 +55,11 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
     
     const template = mergeTemplate(dbTemplate.toObject() as unknown as TemplateObject, video.templateModifications);
 
-    // Calculate layout — sequence mode or legacy single-composition mode
-    const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
-    const layout = hasSequences
-      ? calculateSequenceLayout(video.sequences, template.layout.fps)
-      : calculateLayout(
-          credit.toObject() as Parameters<typeof calculateLayout>[0],
-          template,
-          audioDuration,
-          {
-            department: video.departmentOverrides,
-            role: video.roleOverrides,
-            entry: video.entryOverrides,
-          }
-        );
+    // sequences is a non-empty invariant — legacy calculateLayout branch was retired.
+    if (!Array.isArray(video.sequences) || video.sequences.length === 0) {
+      throw createError('Video has no sequences — run the migration script (migrate-project-schema.ts).', 500);
+    }
+    const layout = calculateSequenceLayout(video.sequences, template.layout.fps);
 
     // Plan-gated resolution: cap based on plan, prefer client-selected resolution within allowed range
     const templateResolution = template.layout.resolution ?? { width: 1920, height: 1080 };
@@ -161,34 +152,22 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
 export async function previewLayout(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { projectId, videoId } = req.params;
-    const { audioDuration } = req.query as { audioDuration?: string };
 
-    const project = await ProjectModel.findById(projectId).populate('creditId');
+    const project = await ProjectModel.findById(projectId);
     if (!project) throw createError('Project not found', 404);
 
     const video = (project.videos as any).id(videoId);
     if (!video) throw createError('Video not found', 404);
-
-    const credit = project.creditId as any;
 
     const dbTemplate = await TemplateModel.findById(video.baseTemplateId);
     if (!dbTemplate) throw createError('Base Template not found', 404);
 
     const template = mergeTemplate(dbTemplate.toObject() as unknown as TemplateObject, video.templateModifications);
 
-    const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
-    const layout = hasSequences
-      ? calculateSequenceLayout(video.sequences, template.layout.fps)
-      : calculateLayout(
-          credit.toObject() as Parameters<typeof calculateLayout>[0],
-          template,
-          audioDuration ? Number(audioDuration) : undefined,
-          {
-            department: video.departmentOverrides,
-            role: video.roleOverrides,
-            entry: video.entryOverrides,
-          }
-        );
+    if (!Array.isArray(video.sequences) || video.sequences.length === 0) {
+      throw createError('Video has no sequences — run the migration script (migrate-project-schema.ts).', 500);
+    }
+    const layout = calculateSequenceLayout(video.sequences, template.layout.fps);
 
     res.json({ success: true, data: layout });
   } catch (error) {

@@ -21,7 +21,7 @@ import { RenderChunkJobData, RenderAssembleJobData, JobStatus, RenderJobData } f
 import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
 import { normalizeVideoTimeline } from '@shared/utils/timelineNormalize';
-import { calculateLayout, calculateSequenceLayout } from '../services/layout.service';
+import { calculateSequenceLayout } from '../services/layout.service';
 
 import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
@@ -115,20 +115,11 @@ const chunkWorker = new Worker<RenderChunkJobData>(
     // 3. Ensure bundle is ready
     const currentBundle = await ensureBundle();
 
-    // 4. Calculate Layout (sequence mode or legacy single-composition mode)
-    const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
-    const layout = hasSequences
-      ? calculateSequenceLayout(video.sequences, template.layout.fps, video.freeElements)
-      : calculateLayout(
-          credit.toObject() as any,
-          template,
-          undefined,
-          {
-            department: video.departmentOverrides,
-            role: video.roleOverrides,
-            entry: video.entryOverrides,
-          }
-        );
+    // 4. Calculate Layout — sequences is a non-empty invariant.
+    if (!Array.isArray(video.sequences) || video.sequences.length === 0) {
+      throw new Error(`Video ${videoId} has no sequences — run migrate-project-schema.ts`);
+    }
+    const layout = calculateSequenceLayout(video.sequences, template.layout.fps, video.freeElements);
 
     const chunkPath = path.join(outputDir, `${videoId}_chunk_${chunkIndex}.${outputFormat}`);
 
@@ -157,7 +148,7 @@ const chunkWorker = new Worker<RenderChunkJobData>(
         scrollSpeed: layout.effectivePps,
         columns: layout.columns,
         fps: template.layout.fps,
-        sequences: hasSequences ? video.sequences : undefined,
+        sequences: video.sequences,
         departmentOverrides: video.departmentOverrides,
         roleOverrides: video.roleOverrides,
         entryOverrides: video.entryOverrides,

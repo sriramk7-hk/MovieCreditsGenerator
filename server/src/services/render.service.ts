@@ -6,12 +6,11 @@ import {
   RenderChunkJobData,
   RenderAssembleJobData
 } from '../types/job.types';
-import { CreditModel } from '../models/Credit.model';
 import { TemplateModel } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
 import { DEFAULT_TEMPLATE, TemplateObject } from '../types/template.types';
 import { mergeTemplate } from '@shared/utils/mergeTemplate';
-import { calculateLayout, calculateSequenceLayout } from './layout.service';
+import { calculateSequenceLayout } from './layout.service';
 
 // ---- BullMQ Queues ----
 export const parseQueue = new Queue<ParseJobData>('parse', {
@@ -70,7 +69,7 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'free' | 'basi
 
   // 1. Fetch data for layout calculation
   const [project, dbTemplate] = await Promise.all([
-    ProjectModel.findById(projectId).populate('creditId'),
+    ProjectModel.findById(projectId),
     templateId !== 'default' ? TemplateModel.findById(templateId) : null,
   ]);
 
@@ -79,8 +78,6 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'free' | 'basi
   const video = (project.videos as any).id(videoId);
   if (!video) throw new Error(`Video ${videoId} not found`);
 
-  const credit = project.creditId as any;
-
   const baseTemplate = dbTemplate?.toObject() ?? {
     ...DEFAULT_TEMPLATE,
     id: 'default',
@@ -88,21 +85,11 @@ export async function enqueueRenderJob(data: RenderJobData, plan: 'free' | 'basi
 
   const template = mergeTemplate(baseTemplate as unknown as TemplateObject, video.templateModifications);
 
-  // 2. Calculate Layout — sequence mode uses sum of segment durations,
-  //    legacy mode uses credit-roll height to derive duration.
-  const hasSequences = Array.isArray(video.sequences) && video.sequences.length > 0;
-  const layout = hasSequences
-    ? calculateSequenceLayout(video.sequences, template.layout.fps)
-    : calculateLayout(
-        credit.toObject() as any,
-        template,
-        undefined,
-        {
-          department: video.departmentOverrides,
-          role: video.roleOverrides,
-          entry: video.entryOverrides,
-        }
-      );
+  // 2. Calculate Layout — sequences is a non-empty invariant.
+  if (!Array.isArray(video.sequences) || video.sequences.length === 0) {
+    throw new Error(`Video ${videoId} has no sequences — run migrate-project-schema.ts`);
+  }
+  const layout = calculateSequenceLayout(video.sequences, template.layout.fps);
 
   const chunkDurationFrames = Math.ceil(
     layout.chunkDurationSeconds * template.layout.fps

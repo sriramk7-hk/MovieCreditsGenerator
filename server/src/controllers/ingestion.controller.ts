@@ -205,20 +205,20 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
           departmentOverrides: [],
           roleOverrides: [],
           entryOverrides: [],
-          // No brief → default full-credits scroll so the editor is ready immediately.
-          // With brief → empty; the director agent will build sequences via tool calls.
-          sequences: hasBrief
-            ? []
-            : [
-                {
-                  id: uuidv4(),
-                  type: 'scroll',
-                  durationInSeconds: 120,
-                  label: 'Credits Roll',
-                  isSelectiveScroll: true,
-                  renderManifest,
-                },
-              ],
+          // Always seed a default full-credits scroll so `video.sequences` is a
+          // non-empty invariant across the pipeline (see plan: retire legacy
+          // non-sequence render path). When a brief is present the director
+          // agent replaces this wholesale in its tool calls.
+          sequences: [
+            {
+              id: uuidv4(),
+              type: 'scroll',
+              durationInSeconds: 120,
+              label: 'Credits Roll',
+              isSelectiveScroll: true,
+              renderManifest,
+            },
+          ],
         },
       ],
     });
