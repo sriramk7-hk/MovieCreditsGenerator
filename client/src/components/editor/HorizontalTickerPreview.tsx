@@ -40,21 +40,25 @@ export function HorizontalTickerPreview({
       //   </span>
       // );
 
-      dept.roles.forEach((item) => {
+      dept.roles.forEach((item, itemIdx) => {
         if (isTextBlock(item)) return;
         const role = item as Role;
-        const entryNames = role.entries.map((entry: any) => (
-          <span key={entry.id} style={{
-            color: template.colors.entryName,
-            fontFamily: getFontFamily(template.fonts.entryName.fontFamily || ""),
-            fontWeight: 400,
-          }}>
-            {entry.name}
-          </span>
-        ));
+        const roleKey = (role._id ?? role.id) || `role-${deptIdx}-${itemIdx}`;
+        const entryNames = role.entries.map((entry: any, entryIdx: number) => {
+          const entryKey = (entry._id ?? entry.id) || `entry-${deptIdx}-${itemIdx}-${entryIdx}`;
+          return (
+            <span key={entryKey} style={{
+              color: template.colors.entryName,
+              fontFamily: getFontFamily(template.fonts.entryName.fontFamily || ""),
+              fontWeight: 400,
+            }}>
+              {entry.name}
+            </span>
+          );
+        });
 
         elements.push(
-          <span key={`role-${role.id}`} style={{ marginRight: 40, display: 'inline-block' }}>
+          <span key={`role-${roleKey}`} style={{ marginRight: 40, display: 'inline-block' }}>
             <span style={{
               color: template.colors.roleTitle,
               fontFamily: getFontFamily(template.fonts.roleTitle.fontFamily || ""),

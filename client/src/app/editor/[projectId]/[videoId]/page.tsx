@@ -228,6 +228,7 @@ export default function ScopedEditorPage() {
           freeElements: video.freeElements,
           sequences: video.sequences,
           layerOrder: video.layerOrder,
+          appliedLayoutPresetId: video.appliedLayoutPresetId ?? null,
         }));
       }
 

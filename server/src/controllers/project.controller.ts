@@ -379,6 +379,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
       layerOrder,
       videoName,
       baseTemplateId,
+      appliedLayoutPresetId,
     } = req.body;
 
     const project = await ProjectModel.findOne({ _id: projectId, userId: authReq.userId });
@@ -398,6 +399,7 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
     if (freeElements !== undefined) video.freeElements = freeElements;
     if (sequences !== undefined) video.sequences = sequences;
     if (layerOrder !== undefined) video.layerOrder = layerOrder;
+    if (appliedLayoutPresetId !== undefined) video.appliedLayoutPresetId = appliedLayoutPresetId;
 
     await project.save();
 

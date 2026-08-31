@@ -26,6 +26,7 @@ const GOOGLE_FONTS = ALL_FONT_NAMES;
 
 
 import { TypographySettings } from './settings/TypographySettings';
+import { LayoutPresetPicker } from './LayoutPresetPicker';
 import './settings/scrollingTabs.css';
 
 type TabId = 'selection' | 'project' | 'typography' | 'timing' | 'layout' | 'cinematic';
@@ -935,6 +936,13 @@ export function StylePanel({ currentScrollY }: { currentScrollY?: number } = {})
       {/* ── Layout tab ────────────────────────────────────────────────────── */}
       {activeTab === 'layout' && (
         <>
+          {/* Preset picker — rewrites sequences + layerOrder wholesale. Sits
+              above the manual layout controls so users can start from a preset
+              and then fine-tune below. */}
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
+            <LayoutPresetPicker />
+          </div>
+
           <p className="section-label" style={{ marginBottom: 12 }}>Layout</p>
           <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 20 }}>
             {(() => {

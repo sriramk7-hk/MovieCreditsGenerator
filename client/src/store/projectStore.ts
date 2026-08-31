@@ -4,6 +4,11 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import type { CardTextElement, FreeElement, ProjectSchema, VideoDeliverable, ElementOverride, VideoSequence, ManifestItem } from '@shared/types/project.types';
 import type { TemplateObject } from '@shared/types/template.types';
 import { normalizeVideoTimeline } from '@shared/utils/timelineNormalize';
+import { mergeTemplate } from '@shared/utils/mergeTemplate';
+import { LAYOUT_PRESETS } from '@shared/layout-presets/registry';
+import type { LayoutPresetId } from '@shared/layout-presets/types';
+import { useCreditsStore } from './creditsStore';
+import { useTemplateStore } from './templateStore';
 import { api } from '@/lib/api';
 
 // ── Undo / Redo history (module-level, cleared on video switch) ───────────────
@@ -83,6 +88,7 @@ interface ProjectState {
     roleOverrides?: ElementOverride[];
     entryOverrides?: ElementOverride[];
   }) => void;
+  applyLayoutPresetToActiveVideo: (presetId: LayoutPresetId) => void;
   setElementOverride: (type: 'department' | 'role' | 'entry', targetId: string, overrides: Partial<ElementOverride['overrides']>) => void;
   clearElementOverride: (type: 'department' | 'role' | 'entry', targetId: string) => void;
   // `placement`:
@@ -272,6 +278,62 @@ export const useProjectStore = create<ProjectState>()(
           video.roleOverrides = (payload.roleOverrides ?? []) as any;
           video.entryOverrides = (payload.entryOverrides ?? []) as any;
           normalizeVideoTimeline(video as any);
+          state.isDirty = true;
+        });
+      },
+
+      applyLayoutPresetToActiveVideo: (presetId) => {
+        const spec = LAYOUT_PRESETS[presetId];
+        if (!spec) {
+          console.warn(`[applyLayoutPresetToActiveVideo] unknown preset: ${presetId}`);
+          return;
+        }
+        const curr = get();
+        const video = curr.project?.videos.find(v => (v._id || v.id) === curr.activeVideoId);
+        if (!video) return;
+
+        // Resolve inputs to the recipe. Base template comes from templateStore
+        // (already loaded by the editor page); credit schema from creditsStore.
+        // Merging here means recipes always see the effective template values.
+        const baseTemplate = useTemplateStore.getState().template;
+        const credit = useCreditsStore.getState().schema;
+        if (!baseTemplate) {
+          console.warn('[applyLayoutPresetToActiveVideo] no active template — cannot apply preset');
+          return;
+        }
+        const currentTemplate = mergeTemplate(
+          baseTemplate,
+          (video.templateModifications ?? {}) as Partial<TemplateObject>,
+        );
+
+        const output = spec.recipe({
+          credit,
+          currentVideo: {
+            sequences: video.sequences,
+            freeElements: video.freeElements,
+            layerOrder: video.layerOrder,
+            templateModifications: video.templateModifications,
+            baseTemplateId: video.baseTemplateId,
+          },
+          currentTemplate,
+        });
+
+        snap(video);
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const v = state.project.videos.find(x => (x._id || x.id) === state.activeVideoId);
+          if (!v) return;
+          v.templateModifications = output.templateModifications;
+          v.sequences = output.sequences as any;
+          v.layerOrder = output.layerOrder as any;
+          // A preset re-authors the composition from the credit schema — stale
+          // overrides would target roles the new manifest may not reference.
+          v.departmentOverrides = [];
+          v.roleOverrides = [];
+          v.entryOverrides = [];
+          v.freeElements = v.freeElements ?? [];
+          v.appliedLayoutPresetId = presetId;
+          normalizeVideoTimeline(v as any);
           state.isDirty = true;
         });
       },
