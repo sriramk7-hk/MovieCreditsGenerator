@@ -70,13 +70,13 @@ export function AssetPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="max-w-2xl p-0!">
+        <DialogHeader className="px-6! pt-6! pb-4!">
           <DialogTitle>Choose asset</DialogTitle>
         </DialogHeader>
 
         {/* Source tabs */}
-        <div style={{ display: 'flex', gap: 4, padding: '10px 16px 0' }}>
+        <div style={{ display: 'flex', gap: 4, padding: '12px 24px 0' }}>
           {(['preinstalled', 'user_upload'] as const).map((s) => (
             <button
               key={s}
@@ -94,7 +94,10 @@ export function AssetPickerDialog({
           ))}
         </div>
 
-        <DialogBody style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '60vh', overflow: 'hidden' }}>
+        <DialogBody
+          className="px-6! py-4!"
+          style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '60vh', overflow: 'hidden', padding: '16px 24px' }}
+        >
           {/* Search */}
           <input
             type="text"

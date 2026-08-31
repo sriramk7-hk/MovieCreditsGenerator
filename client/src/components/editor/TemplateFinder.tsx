@@ -5,8 +5,9 @@ import { useTemplateStore } from '../../store/templateStore';
 import { useProjectStore } from '../../store/projectStore';
 import { api } from '../../lib/api';
 import type { TemplateObject } from '../../types/template.types';
-import type { ProjectSchema, VideoDeliverable } from '@shared/types/project.types';
-import { Search, CheckCircle2 } from 'lucide-react';
+import type { ProjectSchema, VideoDeliverable, ElementOverride } from '@shared/types/project.types';
+import { cloneVideoComposition } from '@shared/utils/cloneVideoComposition';
+import { Search, CheckCircle2, Sparkles } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
@@ -16,10 +17,12 @@ interface BuiltInProject extends ProjectSchema {
 
 export function TemplateFinder() {
   const { setTemplate, syncCssVars, template: activeTemplate } = useTemplateStore();
-  const { project, setBaseTemplate } = useProjectStore();
+  const { project, activeVideoId, applyBuiltInToActiveVideo } = useProjectStore();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [builtInProjects, setBuiltInProjects] = React.useState<BuiltInProject[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
+  const [applyingId, setApplyingId] = React.useState<string | null>(null);
+  const [applyError, setApplyError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setIsLoading(true);
@@ -38,14 +41,69 @@ export function TemplateFinder() {
     );
   });
 
-  const handleSelect = (builtInProject: BuiltInProject) => {
-    const templateObj = builtInProject.videos[0]?.baseTemplateId;
+  const handleSelect = async (builtInProject: BuiltInProject) => {
+    const srcVideo = builtInProject.videos[0];
+    const templateObj = srcVideo?.baseTemplateId;
     if (!templateObj || !project) return;
 
+    const activeVideo = project.videos.find(v => (v._id || v.id) === activeVideoId);
+    const hasContent =
+      (activeVideo?.sequences?.length ?? 0) > 0 ||
+      (activeVideo?.freeElements?.length ?? 0) > 0;
+    if (hasContent && !window.confirm('Apply this template? Existing sequences and overlays on this video will be replaced.')) {
+      return;
+    }
+
     const templateId = String(templateObj._id || templateObj.id);
-    setTemplate(templateObj);
-    syncCssVars(templateObj);
-    setBaseTemplate(templateId);
+    const sourceProjectId = String(builtInProject._id || builtInProject.id || '');
+    const projectId = String(project._id || project.id || '');
+    if (!sourceProjectId || !projectId || !activeVideoId) return;
+
+    setApplyError(null);
+    setApplyingId(sourceProjectId);
+
+    try {
+      // Smart apply via server-side AI agent: does deterministic remap + refines.
+      const result = await api.projects.applySmartTemplate(projectId, activeVideoId, sourceProjectId);
+      const v = result.video as VideoDeliverable | undefined;
+      if (!v) throw new Error('Smart apply returned no video');
+      applyBuiltInToActiveVideo({
+        sequences:             v.sequences,
+        freeElements:          v.freeElements,
+        layerOrder:            v.layerOrder as string[][] | undefined,
+        templateModifications: v.templateModifications,
+        baseTemplateId:        templateId,
+        departmentOverrides:   v.departmentOverrides as ElementOverride[] | undefined,
+        roleOverrides:         v.roleOverrides as ElementOverride[] | undefined,
+        entryOverrides:        v.entryOverrides as ElementOverride[] | undefined,
+      });
+      setTemplate(templateObj);
+      syncCssVars(templateObj);
+    } catch (err: any) {
+      console.error('[TemplateFinder] smart apply failed, falling back to clone:', err);
+      setApplyError(err?.message ?? 'Smart apply failed — used basic apply instead.');
+      // Fallback: dumb client-side clone (no AI, no override remap).
+      const cloned = cloneVideoComposition(
+        {
+          sequences:             srcVideo.sequences,
+          freeElements:          srcVideo.freeElements,
+          layerOrder:            srcVideo.layerOrder as any,
+          templateModifications: srcVideo.templateModifications,
+        },
+        { newBaseTemplateId: templateId, regenerateIds: true, resetCreditReferences: true },
+      );
+      applyBuiltInToActiveVideo({
+        sequences:             cloned.sequences,
+        freeElements:          cloned.freeElements,
+        layerOrder:            cloned.layerOrder as string[][] | undefined,
+        templateModifications: cloned.templateModifications,
+        baseTemplateId:        templateId,
+      });
+      setTemplate(templateObj);
+      syncCssVars(templateObj);
+    } finally {
+      setApplyingId(null);
+    }
   };
 
   const activeTemplateId = String(activeTemplate?._id || activeTemplate?.id || '');
@@ -67,6 +125,11 @@ export function TemplateFinder() {
 
       {/* Grid List */}
       <div className="flex-1 overflow-y-auto !p-4 !space-y-3 custom-scrollbar">
+        {applyError && (
+          <div className="mb-3 !p-3 rounded-md border border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-200">
+            {applyError}
+          </div>
+        )}
         <h3 className="section-label mb-4 !px-1">Studio Library</h3>
 
         {isLoading ? (
@@ -83,10 +146,12 @@ export function TemplateFinder() {
                 const projectId = builtInProject._id || builtInProject.id || '';
                 const isActive = activeTemplateId === String(tmpl._id || tmpl.id);
 
+                const isApplying = applyingId === projectId;
                 return (
                   <button
                     key={projectId}
                     onClick={() => handleSelect(builtInProject)}
+                    disabled={!!applyingId}
                     className={cn(
                       "group relative flex flex-col !space-y-2 !p-4 rounded-xl border transition-all duration-300 text-left active:scale-[0.98] disabled:opacity-60 disabled:cursor-wait",
                       isActive
@@ -94,6 +159,16 @@ export function TemplateFinder() {
                         : "border-cinema-border-subtle bg-cinema-card hover:border-cinema-border-strong hover:bg-cinema-elevated"
                     )}
                   >
+                    {isApplying && (
+                      <div className="absolute inset-0 z-20 rounded-xl bg-cinema-canvas/85 backdrop-blur-sm flex flex-col items-center justify-center gap-2">
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-gold-30 animate-pulse" />
+                          <div className="w-4 h-4 border-2 border-gold-30 border-t-transparent rounded-full animate-spin" />
+                        </div>
+                        <p className="text-[10px] text-gold-20 tracking-widest uppercase">Adapting…</p>
+                        <p className="text-[9px] text-cinema-text-muted">This can take up to a minute</p>
+                      </div>
+                    )}
                     {/* Name + status */}
                     <div className="flex items-center justify-between w-full mb-3">
                       <span className={cn(

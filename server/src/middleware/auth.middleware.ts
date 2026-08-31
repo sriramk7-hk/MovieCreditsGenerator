@@ -19,6 +19,7 @@ export async function authMiddleware(
     }
 
     (req as any).userId = session.user.id;
+    (req as any).email = (session.user as any).email ?? '';
     (req as any).plan = ((session.user as any).plan as PLANS) ?? 'free';
     next();
   } catch {

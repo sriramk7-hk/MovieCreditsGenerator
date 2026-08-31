@@ -102,6 +102,30 @@ export const api = {
       request<{ project: unknown }>(`/projects/${projectId}`, { method: 'PATCH', body: JSON.stringify(body) }),
     addVideo: (projectId: string, body: { videoName: string; baseTemplateId: string }) => request<{ project: unknown }>(`/projects/${projectId}/videos`, { method: 'POST', body: JSON.stringify(body) }),
     updateVideo: (projectId: string, videoId: string, body: Record<string, unknown>) => request<{ data: unknown }>(`/projects/${projectId}/videos/${videoId}`, { method: 'PUT', body: JSON.stringify(body) }),
+    developerStatus: () => request<{ isDeveloper: boolean }>('/projects/me/developer-status'),
+    saveAsBuiltIn: (body: {
+      sourceProjectId: string;
+      sourceVideoId: string;
+      name: string;
+      description?: string;
+      genre?: string;
+      applyPrompt?: string;
+    }) => request<{ project: unknown; templateId: string; projectId: string }>('/projects/built-in', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+    deleteBuiltIn: (projectId: string) =>
+      request<{ deleted: string }>(`/projects/built-in/${projectId}`, { method: 'DELETE' }),
+    applySmartTemplate: (projectId: string, videoId: string, sourceProjectId: string) =>
+      request<{
+        video: unknown;
+        summary: string;
+        notes: string;
+        tokensUsed: number;
+      }>(`/projects/${projectId}/videos/${videoId}/apply-template`, {
+        method: 'POST',
+        body: JSON.stringify({ sourceProjectId }),
+      }),
   },
 
   chat: {

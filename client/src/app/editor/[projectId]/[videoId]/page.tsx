@@ -9,6 +9,7 @@ import { TimelineEditor } from '../../../../components/editor/TimelineEditor';
 import { LivePreview } from '../../../../components/editor/LivePreview';
 import { DirectorAssistant } from '../../../../components/chat/DirectorAssistant';
 import { EditorSideNav } from '../../../../components/editor/EditorSideNav';
+import { SaveAsTemplateButton } from '../../../../components/editor/SaveAsTemplateButton';
 import { useCreditsStore } from '../../../../store/creditsStore';
 import { useTemplateStore } from '../../../../store/templateStore';
 import { useProjectStore } from '../../../../store/projectStore';
@@ -332,6 +333,11 @@ export default function ScopedEditorPage() {
           >
             {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? '✓ Saved' : saveStatus === 'error' ? '⚠ Retry Save' : 'Save Video'}
           </Button>
+          <SaveAsTemplateButton
+            projectId={projectId}
+            videoId={videoId}
+            disabled={isAnythingDirty}
+          />
           <Button
             id="export-credits-btn"
             variant="gold"

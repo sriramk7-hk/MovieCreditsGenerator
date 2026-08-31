@@ -71,6 +71,18 @@ interface ProjectState {
   // Video Modifications
   updateTemplateModifications: (mods: Partial<TemplateObject>) => void;
   setBaseTemplate: (templateId: string) => void;
+  applyBuiltInToActiveVideo: (payload: {
+    sequences?: VideoSequence[];
+    freeElements?: FreeElement[];
+    layerOrder?: string[][];
+    templateModifications?: Partial<TemplateObject>;
+    baseTemplateId?: string;
+    // When provided (smart apply from server), these replace the video's overrides.
+    // When omitted (dumb client-side clone fallback), overrides are wiped.
+    departmentOverrides?: ElementOverride[];
+    roleOverrides?: ElementOverride[];
+    entryOverrides?: ElementOverride[];
+  }) => void;
   setElementOverride: (type: 'department' | 'role' | 'entry', targetId: string, overrides: Partial<ElementOverride['overrides']>) => void;
   clearElementOverride: (type: 'department' | 'role' | 'entry', targetId: string) => void;
   // `placement`:
@@ -240,6 +252,27 @@ export const useProjectStore = create<ProjectState>()(
             video.templateModifications = {};
             state.isDirty = true;
           }
+        });
+      },
+
+      applyBuiltInToActiveVideo: (payload) => {
+        const curr = get();
+        const video = curr.project?.videos.find(v => (v._id || v.id) === curr.activeVideoId);
+        if (video) snap(video);
+        set((state) => {
+          if (!state.project || !state.activeVideoId) return;
+          const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
+          if (!video) return;
+          if (payload.baseTemplateId !== undefined) video.baseTemplateId = payload.baseTemplateId;
+          video.templateModifications = payload.templateModifications ?? {};
+          video.sequences = (payload.sequences ?? []) as any;
+          video.freeElements = (payload.freeElements ?? []) as any;
+          video.layerOrder = (payload.layerOrder ?? []) as any;
+          video.departmentOverrides = (payload.departmentOverrides ?? []) as any;
+          video.roleOverrides = (payload.roleOverrides ?? []) as any;
+          video.entryOverrides = (payload.entryOverrides ?? []) as any;
+          normalizeVideoTimeline(video as any);
+          state.isDirty = true;
         });
       },
 
@@ -425,11 +458,14 @@ export const useProjectStore = create<ProjectState>()(
       removeSequence: (id) => {
         const curr = get();
         const video = curr.project?.videos.find(v => (v._id || v.id) === curr.activeVideoId);
-        if (video) snap(video);
+        // sequences must stay non-empty — the render pipeline no longer supports
+        // the legacy "no sequences" path. Silently refuse the last-sequence delete.
+        if (!video?.sequences || video.sequences.length <= 1) return;
+        snap(video);
         set((state) => {
           if (!state.project || !state.activeVideoId) return;
           const video = state.project.videos.find(v => (v._id || v.id) === state.activeVideoId);
-          if (!video?.sequences) return;
+          if (!video?.sequences || video.sequences.length <= 1) return;
           video.sequences = video.sequences.filter(s => s.id !== id) as any;
           if (video.layerOrder) video.layerOrder = removeIdFromRows(video.layerOrder as any, id);
           state.isDirty = true;
