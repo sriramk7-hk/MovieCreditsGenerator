@@ -88,8 +88,14 @@ export async function listProjects(req: Request, res: Response, next: NextFuncti
 
 export async function getBuiltInProjects(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
+    // Populate `creditId` so the templates gallery can inject the built-in's
+    // own Credit into the preview store — `renderManifest.targetId` values in
+    // the built-in's sequences reference the cloned Credit's role IDs (see
+    // `cloneCreditForTemplate` in template-apply.service). Without this,
+    // manifest-driven previews resolve to nothing.
     const projects = await ProjectModel.find({ isBuiltIn: true })
       .populate('videos.baseTemplateId')
+      .populate('creditId')
       .sort({ createdAt: 1 });
     res.status(200).json({ success: true, data: { projects } });
   } catch (error) {

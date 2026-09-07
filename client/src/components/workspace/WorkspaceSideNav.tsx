@@ -5,7 +5,6 @@ import { useRouter, usePathname } from 'next/navigation';
 import { ChevronLeft, ChevronRight, FolderOpen, Palette, TrendingUp } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
-import { TemplatesModal } from './TemplatesModal';
 import { ProfileSection } from './ProfileSection';
 
 function Logo() {
@@ -25,7 +24,6 @@ export function WorkspaceSideNav() {
   const router = useRouter();
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
-  const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const isActive = (path: string) => pathname?.startsWith(path) ?? false;
 
@@ -96,8 +94,12 @@ export function WorkspaceSideNav() {
                   <span className="text-sm font-medium">Projects</span>
                 </button>
                 <button
-                  onClick={() => setTemplatesOpen(true)}
-                  className="flex items-center gap-3 w-full h-10 !px-3 rounded-[var(--r-md)] border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-all duration-200"
+                  onClick={() => router.push('/templates')}
+                  className={`flex items-center gap-3 w-full h-10 !px-3 rounded-[var(--r-md)] border transition-all duration-200 ${
+                    isActive('/templates')
+                      ? 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
                   <Palette className="size-4 shrink-0" />
                   <span className="text-sm font-medium">Templates</span>
@@ -132,8 +134,12 @@ export function WorkspaceSideNav() {
 
                 <Tooltip>
                   <TooltipTrigger
-                    onClick={() => setTemplatesOpen(true)}
-                    className="flex items-center justify-center w-11 h-11 rounded-[var(--r-md)] border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] hover:border-[var(--border-subtle)] transition-all duration-200 cursor-pointer bg-transparent"
+                    onClick={() => router.push('/templates')}
+                    className={`flex items-center justify-center w-11 h-11 rounded-[var(--r-md)] border transition-all duration-200 cursor-pointer bg-transparent ${
+                      isActive('/templates')
+                        ? 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] hover:border-[var(--border-subtle)]'
+                    }`}
                   >
                     <Palette className="size-5" />
                   </TooltipTrigger>
@@ -167,8 +173,6 @@ export function WorkspaceSideNav() {
         {/* Profile at the bottom */}
         <ProfileSection expanded={expanded} />
       </nav>
-
-      <TemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
     </>
   );
 }

@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { CreditModel } from '../models/Credit.model';
-import { TemplateModel } from '../models/Template.model';
+import { TemplateModel, type TemplateDocument } from '../models/Template.model';
 import { ProjectModel } from '../models/Project.model';
 import { ChatSessionModel } from '../models/ChatSession.model';
 import { geminiService } from '../services/gemini.service';
@@ -140,11 +140,15 @@ export async function getParseResult(req: Request, res: Response, next: NextFunc
 export async function confirmIngest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const authReq = req as AuthRequest;
-    const { parseResult, projectName, directorBrief, referenceUrls } = req.body as {
+    const { parseResult, projectName, directorBrief, referenceUrls, baseTemplateId } = req.body as {
       parseResult: ParseResult;
       projectName: string;
       directorBrief?: string;
       referenceUrls?: string[];
+      // Optional — when the ingest was kicked off from the /templates page with
+      // a specific template pre-selected. Falls back to the first built-in
+      // template if absent, missing, or the fetched doc isn't accessible.
+      baseTemplateId?: string;
     };
 
     if (!parseResult || !Array.isArray(parseResult.departments)) {
@@ -184,18 +188,37 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
       }
     }
 
-    // 2. Resolve default built-in template
-    const defaultTemplate = await TemplateModel.findOne({ isBuiltIn: true });
+    // 2. Resolve template — prefer the client-provided baseTemplateId (from the
+    //    /templates page), fall back to the first built-in template. Accepts
+    //    both built-in templates and templates owned by this user; other
+    //    users' private templates fall back silently.
+    let resolvedTemplate: TemplateDocument | null = null;
+    if (baseTemplateId) {
+      const candidate = await TemplateModel.findById(baseTemplateId);
+      if (candidate && (candidate.isBuiltIn || candidate.userId === authReq.userId)) {
+        resolvedTemplate = candidate;
+      }
+    }
+    const defaultTemplate = resolvedTemplate ?? await TemplateModel.findOne({ isBuiltIn: true });
     if (!defaultTemplate) throw createError('No built-in template found. Please seed templates first.', 500);
 
+    // If the resolved template carries an author-intent applyPrompt, prepend it
+    // to the user's directorBrief so the initial director-agent run (below)
+    // produces sequences aligned with the template's intent. User's own brief
+    // wins at the end because it appears after the template's hint.
+    const templateApplyPrompt = ((defaultTemplate as any).applyPrompt as string | undefined)?.trim();
+    const effectiveBrief = [templateApplyPrompt, directorBrief?.trim()]
+      .filter(Boolean)
+      .join('\n\n');
+
     // 3. Create Project (with optional director's brief)
-    const hasBrief = Boolean(directorBrief?.trim());
+    const hasBrief = Boolean(effectiveBrief);
     const finalName = (projectName ?? '').trim() || parseResult.projectName || 'Untitled Project';
     const project = new ProjectModel({
       userId: authReq.userId,
       projectName: finalName,
       creditId: credit._id,
-      ...(hasBrief ? { directorBrief: directorBrief!.trim() } : {}),
+      ...(hasBrief ? { directorBrief: effectiveBrief } : {}),
       ...(referenceUrls?.length ? { referenceUrls } : {}),
       videos: [
         {
@@ -245,7 +268,7 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
         })),
       }));
 
-      const relevantAssets = await retrieveAssets(directorBrief!, undefined, 5).catch(() => []);
+      const relevantAssets = await retrieveAssets(effectiveBrief, undefined, 5).catch(() => []);
 
       const contextBlock = [
         relevantAssets.length > 0
@@ -263,13 +286,13 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
         projectId: project._id,
         videoId,
         userId,
-        title: directorBrief!.substring(0, 50),
+        title: effectiveBrief.substring(0, 50),
         messages: [],
       });
 
       const agentResult = await runDirectorAgent({
         sessionId: `brief-${projectId}`,
-        userPrompt: directorBrief!,
+        userPrompt: effectiveBrief,
         referenceUrls: referenceUrls ?? [],
         contextBlock,
         projectId,
@@ -284,7 +307,7 @@ export async function confirmIngest(req: Request, res: Response, next: NextFunct
         $push: {
           messages: {
             $each: [
-              { role: 'user', content: directorBrief, creditsUsed: 0, timestamp: new Date() },
+              { role: 'user', content: effectiveBrief, creditsUsed: 0, timestamp: new Date() },
               { role: 'assistant', content: assistantMsg, creditsUsed: agentResult.tokensUsed, timestamp: new Date() },
             ],
           },

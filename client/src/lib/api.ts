@@ -67,10 +67,16 @@ export const api = {
     loadMock: () => request<{ parseResult: ParseResult }>('/ingest/mock', { method: 'POST' }),
     getParseResult: (jobId: string) =>
       request<{ status: string; parseResult?: ParseResult; progress?: number; message?: string; error?: string }>(`/ingest/parse-result/${jobId}`),
-    confirmIngest: (parseResult: ParseResult, projectName: string, directorBrief?: string, referenceUrls?: string[]) =>
+    confirmIngest: (
+      parseResult: ParseResult,
+      projectName: string,
+      directorBrief?: string,
+      referenceUrls?: string[],
+      baseTemplateId?: string,
+    ) =>
       request<{ creditId: string; projectId: string; videoId: string }>('/ingest/confirm', {
         method: 'POST',
-        body: JSON.stringify({ parseResult, projectName, directorBrief, referenceUrls }),
+        body: JSON.stringify({ parseResult, projectName, directorBrief, referenceUrls, baseTemplateId }),
       }),
     chat: (prompt: string, projectId?: string, videoId?: string) =>
       request<{ template: Record<string, unknown>; project: Record<string, unknown>; templateId: string; message: string }>('/ingest/chat', {
