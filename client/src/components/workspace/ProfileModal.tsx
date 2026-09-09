@@ -93,6 +93,85 @@ function getPlanMeta(plan: string) {
   };
 }
 
+// ── Billing row (Settings tab) ───────────────────────────────────────────────
+// Free users see "Upgrade" which opens /plans. Paid users see "Manage" which
+// fetches a fresh signed portal URL from the server and redirects to the
+// hosted customer portal (LSq handles cancel / plan change / payment methods).
+function BillingRow({ plan, planLabel }: { plan: string; planLabel: string }) {
+  const router = useRouter();
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [testMode, setTestMode] = React.useState(false);
+  const isPaid = plan === 'basic' || plan === 'pro';
+
+  // Fetch subscription snapshot on mount to surface the TEST MODE indicator.
+  // Cheap read (single user-doc lookup on the server) — keeps devs from
+  // mistaking a test-mode purchase for a real one.
+  React.useEffect(() => {
+    if (!isPaid) return;
+    let cancelled = false;
+    api.billing.getSubscription()
+      .then((sub) => { if (!cancelled) setTestMode(sub.testMode === true); })
+      .catch(() => { /* non-critical — silently skip */ });
+    return () => { cancelled = true; };
+  }, [isPaid]);
+
+  async function handleManage() {
+    setError(null);
+    setLoading(true);
+    try {
+      const { url } = await api.billing.createPortal();
+      window.location.href = url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open billing portal.');
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-3 !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+        <CreditCard className="size-4 text-[var(--text-muted)] shrink-0" />
+        <div className="flex flex-col gap-0.5 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-[var(--text-primary)]">Billing & Plan</span>
+            {testMode && (
+              <span
+                className="text-[9px] font-bold tracking-widest !px-1.5 !py-0.5 rounded-full border"
+                style={{ color: '#f59e0b', borderColor: '#f59e0b', background: 'rgba(245, 158, 11, 0.08)' }}
+                title="This subscription came from Lemon Squeezy test mode."
+              >
+                TEST MODE
+              </span>
+            )}
+          </div>
+          <span className="text-xs text-[var(--text-secondary)]">{planLabel}</span>
+        </div>
+        {isPaid ? (
+          <button
+            onClick={handleManage}
+            disabled={loading}
+            className="shrink-0 !px-3 !py-1.5 text-xs font-medium rounded-[var(--r-md)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-all disabled:opacity-60 cursor-pointer"
+          >
+            {loading ? 'Opening…' : 'Manage'}
+          </button>
+        ) : (
+          <button
+            onClick={() => router.push('/plans')}
+            className="shrink-0 !px-3 !py-1.5 text-xs font-semibold rounded-[var(--r-md)] transition-all cursor-pointer"
+            style={{ background: 'linear-gradient(135deg, var(--gold-40), var(--gold-30))', color: '#07070F' }}
+          >
+            Upgrade
+          </button>
+        )}
+      </div>
+      {error && (
+        <span className="text-[11px] !pl-3" style={{ color: 'var(--error)' }}>{error}</span>
+      )}
+    </div>
+  );
+}
+
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 
 function SettingsTab({ user, onSignOut }: { user: any; onSignOut: () => void }) {
@@ -142,17 +221,8 @@ function SettingsTab({ user, onSignOut }: { user: any; onSignOut: () => void }) 
             <Toggle checked={emailNotifs} onChange={setEmailNotifs} />
           </div> */}
 
-          {/* Billing & Plan — Stripe not yet integrated */}
-          <div className="flex items-center gap-3 !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-            <CreditCard className="size-4 text-[var(--text-muted)] shrink-0" />
-            <div className="flex flex-col gap-0.5 flex-1">
-              <span className="text-sm text-[var(--text-primary)]">Billing & Plan</span>
-              <span className="text-xs text-[var(--text-secondary)]">{planLabel}</span>
-            </div>
-            <span className="text-[10px] font-semibold !px-2 !py-0.5 rounded-full border" style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}>
-              Coming soon
-            </span>
-          </div>
+          {/* Billing & Plan */}
+          <BillingRow plan={plan} planLabel={planLabel} />
 
           {/* Default template */}
           {/* <button className="flex items-center gap-3 w-full !p-3 rounded-[var(--r-md)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-default)] hover:bg-[var(--bg-card)] transition-all text-left cursor-pointer">
@@ -237,12 +307,13 @@ function UsageTab({ user }: { user: any }) {
           </div>
           <p className="text-xs text-[var(--text-secondary)] !mb-3">{meta.desc}</p>
           {!isPro && (
-            <div
-              className="w-full !py-2.5 text-sm font-semibold text-center rounded-[var(--r-md)] border select-none"
-              style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)', opacity: 0.6, cursor: 'not-allowed' }}
+            <button
+              onClick={() => (window.location.href = '/plans')}
+              className="w-full !py-2.5 text-sm font-semibold text-center rounded-[var(--r-md)] transition-all cursor-pointer"
+              style={{ background: 'linear-gradient(135deg, var(--gold-40), var(--gold-30))', color: '#07070F' }}
             >
-              Paid plans coming soon
-            </div>
+              Upgrade plan
+            </button>
           )}
         </div>
       </section>

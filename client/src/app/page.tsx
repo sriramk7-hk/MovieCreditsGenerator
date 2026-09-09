@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession, signOut } from '@/lib/auth-client';
+import { api } from '@/lib/api';
 import { PricingPlans } from '@/components/workspace/PricingPlans';
 
 // ── Mobile hook ───────────────────────────────────────────────────────────────
@@ -562,14 +563,14 @@ function PricingSection() {
   const { data: session } = useSession();
   const currentPlan = (session?.user as any)?.plan ?? 'free';
 
-  // function handleUpgrade(plan: 'basic' | 'pro') {
-  //   if (!session?.user) {
-  //     router.push('/sign-up');
-  //     return;
-  //   }
-  //   void plan;
-  //   alert('Stripe billing coming soon. Configure STRIPE_SECRET_KEY to enable.');
-  // }
+  async function handleSelectPlan(plan: 'basic' | 'pro') {
+    if (!session?.user) {
+      router.push('/sign-up');
+      return;
+    }
+    const { url } = await api.billing.createCheckout(plan);
+    window.location.href = url;
+  }
 
   return (
     <section
@@ -581,7 +582,7 @@ function PricingSection() {
       }}
     >
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        <PricingPlans currentPlan={currentPlan} />
+        <PricingPlans currentPlan={currentPlan} onSelectPlan={handleSelectPlan} />
       </div>
     </section>
   );

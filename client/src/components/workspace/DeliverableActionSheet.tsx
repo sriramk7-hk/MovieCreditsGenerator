@@ -169,6 +169,16 @@ export function DeliverableActionSheet({ project, video, onClose, onProjectRefre
     video.renderStatus === 'rendering' ? (video.currentJobId ?? null) : null
   );
 
+  // useRenderJob only tracks socket-driven progress in a hook-local state — the
+  // sheet's visible status still reads from video.renderStatus on the prop. When
+  // the job finishes (or fails), pull fresh server state so the badge, LIVE
+  // overlay, and Render History reflect the new record without a manual reload.
+  useEffect(() => {
+    if (jobState.status === 'completed' || jobState.status === 'failed') {
+      onProjectRefresh();
+    }
+  }, [jobState.status, onProjectRefresh]);
+
   const [previewRender, setPreviewRender] = useState<{ render: RenderRecord; version: number } | null>(null);
   const [archiving, setArchiving] = useState(false);
 

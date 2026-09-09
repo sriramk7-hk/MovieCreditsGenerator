@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSideNav } from '@/components/workspace/WorkspaceSideNav';
 import { ProjectCard } from '@/components/projects/ProjectCard';
 import { NewProjectIngestFlow } from '@/components/workspace/NewProjectIngestFlow';
+import { UpgradeConfirmationBanner } from '@/components/workspace/UpgradeConfirmationBanner';
 
 // Two page modes: the workspace grid, or the ingest flow. The ingest flow's
 // own upload/parse/review sub-states live inside `<NewProjectIngestFlow>`.
@@ -14,6 +15,8 @@ type PageMode = 'workspace' | 'ingest';
 
 export default function ProjectsDashboard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const showUpgradeConfirm = searchParams.get('upgraded') === 'true';
   const [projects, setProjects] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [mode, setMode] = useState<PageMode>('workspace');
@@ -51,6 +54,12 @@ export default function ProjectsDashboard() {
 
       <main style={{ flex: 1, overflowY: 'auto', padding: '40px 0' }}>
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 32px' }}>
+
+          {showUpgradeConfirm && (
+            <UpgradeConfirmationBanner
+              onDone={() => router.replace('/projects')}
+            />
+          )}
 
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 40 }}>

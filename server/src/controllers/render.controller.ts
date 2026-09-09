@@ -41,6 +41,15 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
       throw createError('ProRes codecs require a Pro plan', 403);
     }
 
+    // ProRes only muxes with .mov (Remotion defaults its audio codec to pcm-16
+    // which .mp4 can't carry). Coerce silently so the render succeeds even if a
+    // stale client sends the invalid combo; the UI also blocks it upstream.
+    let effectiveOutputFormat: 'mp4' | 'mov' = outputFormat;
+    if ((codec === 'prores422' || codec === 'prores4444') && effectiveOutputFormat !== 'mov') {
+      console.warn(`[startRender] Coercing outputFormat ${effectiveOutputFormat} → mov for codec=${codec}`);
+      effectiveOutputFormat = 'mov';
+    }
+
     const project = await ProjectModel.findOne({ _id: projectId, userId: authReq.userId }).populate('creditId');
     if (!project) throw createError('Project not found', 404);
 
@@ -109,7 +118,7 @@ export async function startRender(req: Request, res: Response, next: NextFunctio
         projectId: String(project._id),
         videoId: String(video._id),
         templateId: String(video.baseTemplateId),
-        outputFormat,
+        outputFormat: effectiveOutputFormat,
         codec,
         resolution,
         scale,

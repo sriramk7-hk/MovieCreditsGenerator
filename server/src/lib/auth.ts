@@ -38,31 +38,78 @@ export function initAuth(): void {
     },
     user: {
       additionalFields: {
+        // ── Plan tier ────────────────────────────────────────────────────
         plan: {
           type: 'string',
           defaultValue: 'free',
           input: false,
         },
-        stripeCustomerId: {
+
+        // ── Provider-agnostic subscription state ─────────────────────────
+        // billingProvider identifies which provider owns the subscription
+        // (e.g. 'lemonsqueezy'). The *Id fields are opaque strings from
+        // that provider; do not parse them.
+        billingProvider: {
           type: 'string',
           required: false,
           input: false,
         },
-        stripeSubscriptionId: {
+        billingCustomerId: {
           type: 'string',
           required: false,
           input: false,
         },
-        activeStripePriceId: {
+        billingSubscriptionId: {
+          type: 'string',
+          required: false,
+          input: false,
+        },
+        activeVariantId: {
           type: 'string',
           required: false,
           input: false,
         },
         subscriptionStatus: {
           type: 'string',
-          defaultValue: 'trialing',
+          defaultValue: 'active',
           input: false,
         },
+        // ms epoch — next renewal
+        currentPeriodEnd: {
+          type: 'number',
+          required: false,
+          input: false,
+        },
+        // ms epoch — end of grace period after cancellation. Access remains
+        // granted until this timestamp even though status is 'cancelled'.
+        subscriptionEndsAt: {
+          type: 'number',
+          required: false,
+          input: false,
+        },
+        // ms epoch — end of free trial
+        trialEndsAt: {
+          type: 'number',
+          required: false,
+          input: false,
+        },
+        // ms epoch — updated_at of the last webhook event we applied. Used
+        // for monotonic ordering so a late event can't clobber newer state.
+        billingUpdatedAt: {
+          type: 'number',
+          required: false,
+          input: false,
+        },
+        // true when the most recent webhook came from LSq test mode. Surfaces
+        // a TEST MODE badge in the UI so devs don't mistake test purchases
+        // for real ones.
+        billingTestMode: {
+          type: 'boolean',
+          required: false,
+          input: false,
+        },
+
+        // ── Usage counters (reset monthly except storage) ────────────────
         rendersUsed: {
           type: 'number',
           defaultValue: 0,
@@ -76,11 +123,6 @@ export function initAuth(): void {
         aiCreditsUsed: {
           type: 'number',
           defaultValue: 0,
-          input: false,
-        },
-        currentPeriodEnd: {
-          type: 'number',
-          required: false,
           input: false,
         },
         storageUsedGb: {

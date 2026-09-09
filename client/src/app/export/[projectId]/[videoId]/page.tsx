@@ -39,10 +39,25 @@ export default function ExportPage() {
   const videoId = params.videoId as string;
 
   const { data: session } = useSession();
-  const userPlan: string = (session?.user as any)?.plan ?? 'free';
+  // better-auth's useSession reads a cached snapshot on first client render but
+  // returns null during SSR. Reading `session.user.plan` directly causes a
+  // hydration mismatch on the plan-gated codec/resolution inputs (SSR renders
+  // them enabled/disabled based on 'free', client renders based on the real
+  // plan). Gate behind `mounted` so both first renders agree, then re-render
+  // once the effect fires.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  const userPlan: string = mounted ? ((session?.user as any)?.plan ?? 'free') : 'free';
 
   const [codec, setCodec] = useState('h264');
   const [outputFormat, setOutputFormat] = useState<'mp4' | 'mov'>('mp4');
+  // ProRes must be muxed into .mov (Remotion defaults its audio codec to pcm-16
+  // which .mp4 can't carry). Whenever the user picks a ProRes codec, snap the
+  // container to .mov; the .mp4 radio below is disabled while ProRes is active.
+  const isProres = codec === 'prores422' || codec === 'prores4444';
+  useEffect(() => {
+    if (isProres && outputFormat !== 'mov') setOutputFormat('mov');
+  }, [isProres, outputFormat]);
   const [selectedResolution, setSelectedResolution] = useState<typeof RESOLUTION_OPTIONS[number]>(RESOLUTION_OPTIONS[0]);
   const [audioDuration] = useState<number | undefined>();
   const [jobId, setJobId] = useState<string | null>(null);
@@ -177,23 +192,36 @@ export default function ExportPage() {
             <div style={{ marginBottom: 28 }}>
               <p className="section-label" style={{ marginBottom: 14 }}>Output Container</p>
               <div style={{ display: 'flex', gap: 12 }}>
-                {(['mp4', 'mov'] as const).map((f) => (
-                  <label key={f} style={{
-                    flex: 1, padding: '14px 18px',
-                    borderRadius: 'var(--r-md)',
-                    border: `1px solid ${outputFormat === f ? 'var(--gold-30)' : 'var(--border-default)'}`,
-                    background: outputFormat === f ? 'var(--gold-glow)' : 'var(--bg-elevated)',
-                    cursor: 'pointer',
-                    display: 'flex', gap: 12, alignItems: 'center',
-                    transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
-                  }}>
-                    <input type="radio" name="format" value={f} checked={outputFormat === f} onChange={() => setOutputFormat(f)} style={{ accentColor: 'var(--gold-30)' }} />
-                    <div>
-                      <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>.{f.toUpperCase()}</p>
-                      <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>{f === 'mp4' ? 'Web & broadcast' : 'Cinema & post'}</p>
-                    </div>
-                  </label>
-                ))}
+                {(['mp4', 'mov'] as const).map((f) => {
+                  const locked = f === 'mp4' && isProres;
+                  return (
+                    <label key={f} style={{
+                      flex: 1, padding: '14px 18px',
+                      borderRadius: 'var(--r-md)',
+                      border: `1px solid ${outputFormat === f ? 'var(--gold-30)' : 'var(--border-default)'}`,
+                      background: outputFormat === f ? 'var(--gold-glow)' : 'var(--bg-elevated)',
+                      cursor: locked ? 'not-allowed' : 'pointer',
+                      opacity: locked ? 0.45 : 1,
+                      pointerEvents: locked ? 'none' : 'auto',
+                      display: 'flex', gap: 12, alignItems: 'center',
+                      transition: 'all 120ms cubic-bezier(0.4, 0, 0.2, 1)',
+                    }}>
+                      <input
+                        type="radio" name="format" value={f}
+                        checked={outputFormat === f}
+                        disabled={locked}
+                        onChange={() => !locked && setOutputFormat(f)}
+                        style={{ accentColor: 'var(--gold-30)' }}
+                      />
+                      <div>
+                        <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>.{f.toUpperCase()}</p>
+                        <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          {locked ? 'ProRes requires .MOV' : f === 'mp4' ? 'Web & broadcast' : 'Cinema & post'}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
               </div>
             </div>
 

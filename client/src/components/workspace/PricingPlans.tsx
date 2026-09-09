@@ -1,11 +1,19 @@
 'use client';
 
 import React from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, X, Loader2 } from 'lucide-react';
 import { PLANS_CONFIG, type PlanConfig } from '@shared/config/plans.config';
+
+type PaidPlan = 'basic' | 'pro';
 
 interface PricingPlansProps {
   currentPlan?: string;
+  /**
+   * Called when the user clicks a paid plan's CTA. If not provided, the
+   * component falls back to redirecting to /sign-in — useful on public
+   * landing pages where the visitor may be signed out.
+   */
+  onSelectPlan?: (plan: PaidPlan) => void | Promise<void>;
 }
 
 interface PlanCardProps {
@@ -13,9 +21,11 @@ interface PlanCardProps {
   config: PlanConfig;
   isCurrent: boolean;
   isPopular: boolean;
+  isLoading: boolean;
+  onSelect?: () => void;
 }
 
-function PlanCard({ planKey, config, isCurrent, isPopular }: PlanCardProps) {
+function PlanCard({ planKey, config, isCurrent, isPopular, isLoading, onSelect }: PlanCardProps) {
   const isHighlighted = isPopular;
 
   return (
@@ -111,13 +121,33 @@ function PlanCard({ planKey, config, isCurrent, isPopular }: PlanCardProps) {
             >
               Current Plan
             </div>
-          ) : (
+          ) : planKey === 'free' ? (
             <div
               className="w-full !py-2.5 text-sm font-semibold text-center rounded-[var(--r-md)] border select-none"
-              style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)', opacity: 0.55, cursor: 'not-allowed' }}
+              style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
             >
-              Coming Soon
+              Free tier
             </div>
+          ) : (
+            <button
+              onClick={onSelect}
+              disabled={isLoading || !onSelect}
+              className="w-full !py-2.5 text-sm font-semibold text-center rounded-[var(--r-md)] border transition-all cursor-pointer disabled:cursor-not-allowed"
+              style={{
+                background: isHighlighted ? 'linear-gradient(135deg, var(--gold-40), var(--gold-30))' : 'transparent',
+                color: isHighlighted ? '#07070F' : 'var(--text-primary)',
+                borderColor: isHighlighted ? 'var(--gold-40)' : 'var(--border-default)',
+                opacity: isLoading ? 0.6 : 1,
+              }}
+            >
+              {isLoading ? (
+                <span className="inline-flex items-center gap-1.5 justify-center">
+                  <Loader2 className="size-3.5 animate-spin" /> Redirecting…
+                </span>
+              ) : (
+                `Upgrade to ${config.planName}`
+              )}
+            </button>
           )}
         </div>
       </div>
@@ -125,8 +155,23 @@ function PlanCard({ planKey, config, isCurrent, isPopular }: PlanCardProps) {
   );
 }
 
-export function PricingPlans({ currentPlan = 'free' }: PricingPlansProps) {
+export function PricingPlans({ currentPlan = 'free', onSelectPlan }: PricingPlansProps) {
   const planEntries = (Object.entries(PLANS_CONFIG) as Array<['free' | 'basic' | 'pro', PlanConfig]>);
+  const [loadingPlan, setLoadingPlan] = React.useState<PaidPlan | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  async function handleSelect(plan: PaidPlan) {
+    if (!onSelectPlan) return;
+    setError(null);
+    setLoadingPlan(plan);
+    try {
+      await onSelectPlan(plan);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      setLoadingPlan(null);
+    }
+    // Don't clear loadingPlan on success — the page is redirecting away.
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -139,7 +184,7 @@ export function PricingPlans({ currentPlan = 'free' }: PricingPlansProps) {
           Plans
         </h2>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Paid plans coming soon. You are on the free plan during our beta.
+          Cancel or change plan anytime from your account. Prices in USD, VAT/tax handled at checkout.
         </p>
       </div>
 
@@ -152,14 +197,21 @@ export function PricingPlans({ currentPlan = 'free' }: PricingPlansProps) {
             config={config}
             isCurrent={currentPlan === key}
             isPopular={key === 'pro'}
+            isLoading={loadingPlan === key}
+            onSelect={key === 'free' ? undefined : () => handleSelect(key)}
           />
         ))}
       </div>
 
+      {error && (
+        <p className="text-center text-xs" style={{ color: 'var(--error)' }}>
+          {error}
+        </p>
+      )}
+
       {/* Footer note */}
       <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>
-        All plans will include SSL, automatic backups, and 24/7 infrastructure monitoring.
-        Prices in USD.
+        All plans include SSL, automatic backups, and 24/7 infrastructure monitoring.
       </p>
     </div>
   );

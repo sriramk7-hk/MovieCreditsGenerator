@@ -2,8 +2,20 @@ import type { TemplateObject } from '../types/template.types';
 
 // Shallow-merge helper for nested subobjects: mods wins per-key when defined,
 // otherwise the base value is kept. Returns a fresh object.
+//
+// Skips undefined values on the mods side because `video.templateModifications`
+// on the server is a Mongoose subdocument whose schema-defined paths are
+// enumerable getters that return `undefined` for unset fields. A naïve
+// `{ ...base, ...mods }` would overwrite the base's real values with those
+// undefineds and blank out every color/font the user didn't explicitly change.
 function mergeObj<T extends Record<string, any> | undefined>(base: T, mods: T): T {
-  return { ...(base ?? {}), ...(mods ?? {}) } as T;
+  const out: Record<string, any> = { ...(base ?? {}) };
+  if (mods) {
+    for (const [k, v] of Object.entries(mods)) {
+      if (v !== undefined) out[k] = v;
+    }
+  }
+  return out as T;
 }
 
 /**

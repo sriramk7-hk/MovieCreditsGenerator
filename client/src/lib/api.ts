@@ -148,6 +148,34 @@ export const api = {
       }),
   },
 
+  billing: {
+    // Server creates the hosted checkout and returns its URL — the client just
+    // redirects. The provider (LSq / Stripe / ...) is chosen server-side via
+    // BILLING_PROVIDER, so the client doesn't know or care which it is.
+    createCheckout: (planId: 'basic' | 'pro') =>
+      request<{ url: string }>('/billing/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ planId }),
+      }),
+    // Signed portal URL — expires (24h for LSq). Always fetch fresh on click,
+    // never persist.
+    createPortal: () =>
+      request<{ url: string }>('/billing/portal', { method: 'POST' }),
+    // Read-only subscription snapshot. Used after a successful checkout to
+    // poll until the webhook lands.
+    getSubscription: () =>
+      request<{
+        plan: string;
+        status: string | null;
+        currentPeriodEnd: number | null;
+        endsAt: number | null;
+        trialEndsAt: number | null;
+        variantId: string | null;
+        provider: string | null;
+        testMode: boolean | null;
+      }>('/billing/subscription'),
+  },
+
   render: {
     previewLayout: (projectId: string, videoId: string, audioDuration?: number) => {
       const params = new URLSearchParams();

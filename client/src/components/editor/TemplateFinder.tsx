@@ -4,8 +4,7 @@ import React from 'react';
 import { useTemplateStore } from '../../store/templateStore';
 import { useProjectStore } from '../../store/projectStore';
 import { api } from '../../lib/api';
-import type { TemplateObject } from '../../types/template.types';
-import type { VideoDeliverable, ElementOverride } from '@shared/types/project.types';
+import type { ProjectSchema } from '@shared/types/project.types';
 import { cloneVideoComposition } from '@shared/utils/cloneVideoComposition';
 import { Search, CheckCircle2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -22,6 +21,16 @@ export function TemplateFinder() {
   const [previewingProject, setPreviewingProject] = React.useState<BuiltInProject | null>(null);
   const [applying, setApplying] = React.useState(false);
   const [applyError, setApplyError] = React.useState<string | null>(null);
+  // Snapshot of the real editor context taken when the preview modal is opened.
+  // The modal swaps the projectStore's project/activeVideoId to a dummy for preview
+  // rendering; without this snapshot we'd read the dummy ids at apply time and POST
+  // them to the server (404) and mutate the dummy on the fallback client-side path.
+  const [snapshot, setSnapshot] = React.useState<{ project: ProjectSchema; videoId: string } | null>(null);
+  // Tells the preview modal to skip its projectStore restore on close. Used on the
+  // apply paths (success + fallback) so the fresh post-apply state we push into the
+  // store isn't overwritten by the modal cleanup restoring the pre-apply snapshot.
+  // Reset to false in openPreview so the next Cancel still restores normally.
+  const [suppressModalRestore, setSuppressModalRestore] = React.useState(false);
 
   React.useEffect(() => {
     setIsLoading(true);
@@ -41,19 +50,34 @@ export function TemplateFinder() {
   });
 
   const activeVideo = project?.videos.find(v => (v._id || v.id) === activeVideoId);
+  // While the preview modal is open the reactive `project` is the dummy — read
+  // from the snapshot instead so this reflects the real editor state.
+  const snapshotActiveVideo = snapshot?.project?.videos?.find(v => (v._id || v.id) === snapshot.videoId);
+  const contentSourceVideo = snapshot ? snapshotActiveVideo : activeVideo;
   const activeVideoHasContent =
-    (activeVideo?.sequences?.length ?? 0) > 0 ||
-    (activeVideo?.freeElements?.length ?? 0) > 0;
+    (contentSourceVideo?.sequences?.length ?? 0) > 0 ||
+    (contentSourceVideo?.freeElements?.length ?? 0) > 0;
+
+  const openPreview = (bip: BuiltInProject) => {
+    if (!project || !activeVideoId) return;
+    setSuppressModalRestore(false);
+    setSnapshot({ project, videoId: activeVideoId });
+    setPreviewingProject(bip);
+  };
 
   const closePreview = () => {
     if (applying) return;
     setPreviewingProject(null);
+    setSnapshot(null);
     setApplyError(null);
   };
 
   const handleApplyFromModal = async () => {
     const builtInProject = previewingProject;
-    if (!builtInProject || !project) return;
+    // Read the REAL editor context from the snapshot taken at preview-open time.
+    // `project`/`activeVideoId` from the store are the dummy while the modal is open.
+    const snap = snapshot;
+    if (!builtInProject || !snap) return;
 
     const srcVideo = builtInProject.videos[0];
     const templateObj = srcVideo?.baseTemplateId;
@@ -61,34 +85,38 @@ export function TemplateFinder() {
 
     const templateId = String(templateObj._id || templateObj.id);
     const sourceProjectId = String(builtInProject._id || builtInProject.id || '');
-    const projectId = String(project._id || project.id || '');
-    if (!sourceProjectId || !projectId || !activeVideoId) return;
+    const realProjectId = String(snap.project._id || snap.project.id || '');
+    const realVideoId = snap.videoId;
+    if (!sourceProjectId || !realProjectId || !realVideoId) return;
 
     setApplyError(null);
     setApplying(true);
 
     try {
       // Smart apply via server-side AI agent: does deterministic remap + refines.
-      const result = await api.projects.applySmartTemplate(projectId, activeVideoId, sourceProjectId);
-      const v = result.video as VideoDeliverable | undefined;
-      if (!v) throw new Error('Smart apply returned no video');
-      applyBuiltInToActiveVideo({
-        sequences:             v.sequences,
-        freeElements:          v.freeElements,
-        layerOrder:            v.layerOrder as string[][] | undefined,
-        templateModifications: v.templateModifications,
-        baseTemplateId:        templateId,
-        departmentOverrides:   v.departmentOverrides as ElementOverride[] | undefined,
-        roleOverrides:         v.roleOverrides as ElementOverride[] | undefined,
-        entryOverrides:        v.entryOverrides as ElementOverride[] | undefined,
-      });
+      // Persists the result on the server, so we can just refetch the project.
+      await api.projects.applySmartTemplate(realProjectId, realVideoId, sourceProjectId);
+
+      // Pull server-authoritative state — same mechanism the editor page uses on
+      // mount (page.tsx `load()`). This is safer than trying to reconcile the
+      // response with the dummy currently in the store.
+      const fresh = ((await api.projects.get(realProjectId)) as { project: ProjectSchema }).project;
+
+      // Push the fresh project into the store, then close the modal with restore
+      // suppressed so the cleanup can't overwrite it with the pre-apply snapshot.
+      useProjectStore.setState({ project: fresh, activeVideoId: realVideoId });
       setTemplate(templateObj);
       syncCssVars(templateObj);
+      setSuppressModalRestore(true);
       setPreviewingProject(null);
+      setSnapshot(null);
     } catch (err: any) {
       console.error('[TemplateFinder] smart apply failed, falling back to clone:', err);
       setApplyError(err?.message ?? 'Smart apply failed — used basic apply instead.');
-      // Fallback: dumb client-side clone (no AI, no override remap).
+      // Fallback: dumb client-side clone (no AI, no override remap). The server
+      // wasn't updated, so we apply locally: restore the real project into the
+      // store, mutate the real video, then close with restore suppressed so the
+      // mutation survives the modal cleanup.
       const cloned = cloneVideoComposition(
         {
           sequences:             srcVideo.sequences,
@@ -98,6 +126,7 @@ export function TemplateFinder() {
         },
         { newBaseTemplateId: templateId, regenerateIds: true, resetCreditReferences: true },
       );
+      useProjectStore.setState({ project: snap.project, activeVideoId: realVideoId });
       applyBuiltInToActiveVideo({
         sequences:             cloned.sequences,
         freeElements:          cloned.freeElements,
@@ -107,7 +136,9 @@ export function TemplateFinder() {
       });
       setTemplate(templateObj);
       syncCssVars(templateObj);
+      setSuppressModalRestore(true);
       setPreviewingProject(null);
+      setSnapshot(null);
     } finally {
       setApplying(false);
     }
@@ -156,7 +187,7 @@ export function TemplateFinder() {
                 return (
                   <button
                     key={projectId}
-                    onClick={() => setPreviewingProject(builtInProject)}
+                    onClick={() => openPreview(builtInProject)}
                     className={cn(
                       "group relative flex flex-col !space-y-2 !p-4 rounded-xl border transition-all duration-300 text-left active:scale-[0.98]",
                       isActive
@@ -236,6 +267,7 @@ export function TemplateFinder() {
         hasContent={activeVideoHasContent}
         applying={applying}
         applyError={applyError}
+        suppressRestoreOnClose={suppressModalRestore}
         onClose={closePreview}
         onApply={handleApplyFromModal}
       />

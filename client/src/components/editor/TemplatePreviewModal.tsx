@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, AlertTriangle } from 'lucide-react';
 import { useCreditsStore } from '@/store/creditsStore';
 import { useProjectStore } from '@/store/projectStore';
@@ -30,6 +30,11 @@ export interface TemplatePreviewModalProps {
   hasContent: boolean;      // true when the current video already has sequences/overlays
   applying: boolean;
   applyError?: string | null;
+  // When true, the effect cleanup skips restoring projectStore's project + activeVideoId
+  // on close. Used by the parent's apply-success path so it can push server-fresh state
+  // into the store and close the modal without that state getting overwritten by the
+  // restore. The credit schema is still restored either way (it's regenerated on next open).
+  suppressRestoreOnClose?: boolean;
   onClose(): void;
   onApply(): void | Promise<void>;
 }
@@ -48,6 +53,7 @@ export function TemplatePreviewModal({
   hasContent,
   applying,
   applyError,
+  suppressRestoreOnClose,
   onClose,
   onApply,
 }: TemplatePreviewModalProps) {
@@ -57,6 +63,13 @@ export function TemplatePreviewModal({
   const setSchema = useCreditsStore((s) => s.setSchema);
   const setProject = useProjectStore((s) => s.setProject);
   const setActiveVideoId = useProjectStore((s) => s.setActiveVideoId);
+
+  // The cleanup runs after render + commit, but reads closure values captured at
+  // effect-creation time — so it can't see the latest `suppressRestoreOnClose` prop
+  // via closure. Mirror it into a ref updated synchronously in render so the cleanup
+  // reads the value that was current when React decided to run the cleanup.
+  const suppressRef = useRef(!!suppressRestoreOnClose);
+  suppressRef.current = !!suppressRestoreOnClose;
 
   // Snapshot on open; restore on close. Restore also runs when the component
   // unmounts (e.g. user navigates away with the modal open), so the editor's
@@ -70,7 +83,9 @@ export function TemplatePreviewModal({
 
     return () => {
       if (snapSchema) setSchema(snapSchema);
-      useProjectStore.setState({ project: snapProject, activeVideoId: snapVideoId });
+      if (!suppressRef.current) {
+        useProjectStore.setState({ project: snapProject, activeVideoId: snapVideoId });
+      }
     };
   }, [open, setSchema]);
 

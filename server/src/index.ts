@@ -13,7 +13,7 @@ import { InitializeServer } from './utils/util';
 import DB from './utils/db';
 import { init as initSocket } from './utils/socket';
 import { initAuth, getAuth } from './lib/auth';
-// import { handleWebhook } from './controllers/billing.controller'; // Uncomment when Stripe keys are configured
+import { handleBillingWebhook } from './controllers/billing.controller';
 import morgan from 'morgan';
 import { httpMetricsMiddleware, metricsEndpoint } from './middleware/metrics.middleware';
 import { startQueueStatsCollector, METRICS_ENABLED } from './lib/metrics';
@@ -36,8 +36,15 @@ const io = initSocket(httpServer);
 // ---- Middleware ----
 app.use(morgan('dev'));
 
-// Stripe webhook — must be registered BEFORE express.json() to receive the raw body
-// app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), handleWebhook);
+// Billing webhook — MUST be registered BEFORE express.json() to receive the raw
+// body. Also lives outside the auth-guarded router (no cookie / CSRF on provider
+// requests). The controller is provider-agnostic — swap providers via the
+// BILLING_PROVIDER env var, not by touching this route.
+app.post(
+  '/api/webhooks/billing',
+  express.raw({ type: 'application/json' }),
+  handleBillingWebhook,
+);
 
 // CORS — allow the client origin with credentials so Better-Auth cookies work
 const corsOrigin: string = CLIENT_URL;

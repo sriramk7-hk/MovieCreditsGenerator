@@ -8,6 +8,44 @@ export interface UserUsage {
   currentPeriodEnd?: number;
 }
 
+// ── Access decision ───────────────────────────────────────────────────────────
+// Provider-agnostic. Reads the subscription state fields written by the
+// billing event handler.
+//
+// The single most common bug in these integrations is treating 'cancelled' as
+// "revoke now". It is not — the customer paid for the period and can resume
+// during it. Access remains until `subscriptionEndsAt`.
+export interface SubscriptionSnapshot {
+  status?: string;
+  endsAt?: number;
+  trialEndsAt?: number;
+  currentPeriodEnd?: number;
+}
+
+export function hasActiveAccess(snap: SubscriptionSnapshot | null | undefined): boolean {
+  if (!snap) return false;
+  const now = Date.now();
+
+  switch (snap.status) {
+    case 'on_trial':
+      return snap.trialEndsAt ? snap.trialEndsAt > now : true;
+    case 'active':
+      return true;
+    case 'past_due':
+      // Dunning in progress — provider still retrying. Revoking here punishes
+      // an expired card during a normal retry window.
+      return true;
+    case 'cancelled':
+      // Grace period until endsAt.
+      return snap.endsAt ? snap.endsAt > now : false;
+    case 'paused':
+    case 'unpaid':
+    case 'expired':
+    default:
+      return false;
+  }
+}
+
 function userCollection() {
   return mongoose.connection.collection('user');
 }
