@@ -14,6 +14,7 @@
     "start:worker:render": "node dist/server/src/jobs/render.worker.js",
     "type-check": "tsc --noEmit",
     "migrate:userId": "tsx scripts/migrate-userId.ts",
+    "wipe:user-data": "tsx scripts/wipe-user-data.ts",
     "postinstall": "patch-package"
   },
   "dependencies": {
