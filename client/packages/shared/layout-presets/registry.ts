@@ -20,6 +20,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'One centered role|name column. The classic cinematic scroll.',
     thumbnail: '/layout-presets/single-gutter.png',
     aspect: 'any',
+    category: 'scroll',
     recipe: singleGutterRecipe,
   },
   'hanging-role': {
@@ -28,6 +29,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'Role label with a long list of names stacked beneath it.',
     thumbnail: '/layout-presets/hanging-role.png',
     aspect: 'any',
+    category: 'scroll',
     recipe: hangingRoleRecipe,
   },
   'two-up-gutter': {
@@ -36,6 +38,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'Two gutter blocks side-by-side. Great for cast pairs.',
     thumbnail: '/layout-presets/two-up-gutter.png',
     aspect: 'landscape',
+    category: 'scroll',
     recipe: twoUpGutterRecipe,
   },
   'three-up-gutter': {
@@ -44,6 +47,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'Three gutter blocks side-by-side. Dense reading, wide canvas.',
     thumbnail: '/layout-presets/three-up-gutter.png',
     aspect: 'landscape',
+    category: 'scroll',
     recipe: threeUpGutterRecipe,
   },
   'left-flush-ledger': {
@@ -52,6 +56,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'Big left-aligned department headers with indented role|name pairs.',
     thumbnail: '/layout-presets/left-flush-ledger.png',
     aspect: 'any',
+    category: 'scroll',
     recipe: leftFlushLedgerRecipe,
   },
   'dense-two-panel': {
@@ -60,6 +65,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'Split-screen wall of small type — end-of-film crew density.',
     thumbnail: '/layout-presets/dense-two-panel.png',
     aspect: 'landscape',
+    category: 'scroll',
     recipe: denseTwoPanelRecipe,
   },
   'pairs-over-footage': {
@@ -68,6 +74,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'Compressed role pairs anchored to the bottom; top area reserved for footage.',
     thumbnail: '/layout-presets/pairs-over-footage.png',
     aspect: 'landscape',
+    category: 'scroll',
     recipe: pairsOverFootageRecipe,
   },
   'stacked-triad': {
@@ -76,6 +83,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'Three centered label|name pairs per card, arranged horizontally.',
     thumbnail: '/layout-presets/stacked-triad.png',
     aspect: 'any',
+    category: 'card',
     recipe: stackedTriadRecipe,
   },
   'stacked-pair-column': {
@@ -84,6 +92,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPresetSpec> = {
     description: 'One label|name per card, revealed in sequence. Cinematic reveal.',
     thumbnail: '/layout-presets/stacked-pair-column.png',
     aspect: 'any',
+    category: 'card',
     recipe: stackedPairColumnRecipe,
   },
 };

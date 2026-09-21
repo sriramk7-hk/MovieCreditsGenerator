@@ -52,7 +52,10 @@ export interface LayoutPresetSpec {
   description: string;
   // Path under /public served by Next static — e.g. '/layout-presets/single-gutter.png'.
   thumbnail: string;
-  // UI filter chip. 'any' presets show up in both Landscape and Portrait chip filters.
+  // Reserved — retained for future filtering; no current UI consumer.
   aspect: 'landscape' | 'portrait' | 'any';
+  // Picker grouping. 'scroll' = credits roll continuously (incl. split-screen);
+  // 'card' = discrete cards cut in sequence.
+  category: 'scroll' | 'card';
   recipe: LayoutPresetRecipe;
 }
