@@ -8,7 +8,10 @@ let _auth: any = null;
 
 export function initAuth(): void {
   _auth = betterAuth({
-    secret: process.env.BETTER_AUTH_SECRET ?? 'dev-secret-change-in-production',
+    secret: (() => {
+      if (!process.env.BETTER_AUTH_SECRET) throw new Error('BETTER_AUTH_SECRET env var must be set');
+      return process.env.BETTER_AUTH_SECRET;
+    })(),
     baseURL: process.env.BETTER_AUTH_REDIRECT ?? `http://localhost:${process.env.SERVER_PORT ?? 5000}`,
     trustedOrigins: [process.env.CLIENT_URL ?? 'http://localhost:3000'],
     database: mongodbAdapter(mongoose.connection.db!),
@@ -47,8 +50,8 @@ export function initAuth(): void {
 
         // ── Provider-agnostic subscription state ─────────────────────────
         // billingProvider identifies which provider owns the subscription
-        // (e.g. 'lemonsqueezy'). The *Id fields are opaque strings from
-        // that provider; do not parse them.
+        // (e.g. 'dodo'). The *Id fields are opaque strings from that
+        // provider; do not parse them.
         billingProvider: {
           type: 'string',
           required: false,
@@ -100,9 +103,9 @@ export function initAuth(): void {
           required: false,
           input: false,
         },
-        // true when the most recent webhook came from LSq test mode. Surfaces
-        // a TEST MODE badge in the UI so devs don't mistake test purchases
-        // for real ones.
+        // true when the most recent webhook came from the provider's test
+        // mode. Surfaces a TEST MODE badge in the UI so devs don't mistake
+        // test purchases for real ones.
         billingTestMode: {
           type: 'boolean',
           required: false,
